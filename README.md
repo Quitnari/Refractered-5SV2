@@ -1,7 +1,9 @@
-# Refractered-5-C-2
+<div align="center">
+  <img src="assets/logo.gif" width="200" alt="Refractered">
+  <h1>Refractered-5SV2</h1>
+</div>
 
 Máquina virtual de 32 bits sin lógica en el anfitrión. Bootloader, verificador de módulos, sintetizador evolutivo, biblioteca y persistencia en disco corren en ensamblador dentro de la imagen.
-
 ## Archivos
 
 - `emu.py` — Emulador en Python (CPU + disco DMA + consola + `CLOCK`).
