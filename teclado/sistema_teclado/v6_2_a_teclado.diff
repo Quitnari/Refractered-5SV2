@@ -1,5 +1,5 @@
 --- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ /tmp/w/p/kernel_tk9.asm	2026-12-15 19:44:23.047886227 -0300
++++ /tmp/w/p/kernel_tk11.asm	2026-12-15 19:57:52.847629059 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -24,7 +24,52 @@
      CALL cargar_estado
      JNZ r1, m_rest
      LI r1, str_nuevo
-@@ -4945,7 +4955,7 @@
+@@ -2707,6 +2717,9 @@
+     LI r1, 0
+     ST r1, r0, V_DOS
+     ST r1, r0, V_ES
++.if TECLADO
++    ST r1, r0, TK_ASEL         ; primera pasada: A es una cadena
++.endif
+ bp_s:
+     LI r1, 0
+     ST r1, r0, V_EO
+@@ -2716,7 +2729,18 @@
+ bp_p:
+     LD r1, r0, V_PA
+     ST r1, r0, V_SLOT
++.if TECLADO
++    LD r1, r0, TK_ASEL
++    JZ r1, bp_pc
++    LD r1, r0, V_EP2
++    SLTI r1, 2
++    JZ r1, bp_nx                ; segunda pasada: A es un selector máx/mín (2 orientaciones)
++    CALL cand_selector
++    JMP bp_pa
++bp_pc:
++.endif
+     CALL cand_cadena            ; primer paso A
++bp_pa:
+     CALL aplicar                ; con verificación
+     JNZ r1, bp_nx
+     LI r1, 0
+@@ -2818,6 +2842,15 @@
+     LD r2, r0, V_EN
+     SLT r1, r2
+     JNZ r1, bp_s
++.if TECLADO
++    LD r1, r0, TK_ASEL
++    JNZ r1, bpr_f
++    LI r1, 1                    ; no hubo par con A cadena: se repite con A selector (máx/mín de dos entradas)
++    ST r1, r0, TK_ASEL
++    LI r1, 0
++    ST r1, r0, V_ES
++    JMP bp_s
++.endif
+ bpr_f:
+     POP lr
+     RET
+@@ -4945,7 +4978,7 @@
      LI r1, OP_ANDI
      LI r2, 3
      LI r3, 0
@@ -33,7 +78,7 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -8581,6 +8591,750 @@
+@@ -8581,6 +8614,751 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -61,6 +106,7 @@
 +.equ TK_CONF,   TKV+10           ; 1 = la persona confirmó (probó y no corrigió) la regla actual
 +.equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 +.equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
++.equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
 +.equ TMAGIC,    0x53595354       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 +.equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
 +.equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla

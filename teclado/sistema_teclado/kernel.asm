@@ -2717,6 +2717,9 @@ bpr_b:
     LI r1, 0
     ST r1, r0, V_DOS
     ST r1, r0, V_ES
+.if TECLADO
+    ST r1, r0, TK_ASEL         ; primera pasada: A es una cadena
+.endif
 bp_s:
     LI r1, 0
     ST r1, r0, V_EO
@@ -2726,7 +2729,18 @@ bp_o:
 bp_p:
     LD r1, r0, V_PA
     ST r1, r0, V_SLOT
+.if TECLADO
+    LD r1, r0, TK_ASEL
+    JZ r1, bp_pc
+    LD r1, r0, V_EP2
+    SLTI r1, 2
+    JZ r1, bp_nx                ; segunda pasada: A es un selector máx/mín (2 orientaciones)
+    CALL cand_selector
+    JMP bp_pa
+bp_pc:
+.endif
     CALL cand_cadena            ; primer paso A
+bp_pa:
     CALL aplicar                ; con verificación
     JNZ r1, bp_nx
     LI r1, 0
@@ -2828,6 +2842,15 @@ bp_nx:
     LD r2, r0, V_EN
     SLT r1, r2
     JNZ r1, bp_s
+.if TECLADO
+    LD r1, r0, TK_ASEL
+    JNZ r1, bpr_f
+    LI r1, 1                    ; no hubo par con A cadena: se repite con A selector (máx/mín de dos entradas)
+    ST r1, r0, TK_ASEL
+    LI r1, 0
+    ST r1, r0, V_ES
+    JMP bp_s
+.endif
 bpr_f:
     POP lr
     RET
@@ -8615,6 +8638,7 @@ gd_l:
 .equ TK_CONF,   TKV+10           ; 1 = la persona confirmó (probó y no corrigió) la regla actual
 .equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 .equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
+.equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
 .equ TMAGIC,    0x53595354       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
 .equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
