@@ -1,0 +1,20 @@
+episodios train/test: T1 200/470 T2 200/470 T3 558/1134 A 200/470 B 558/1134
+T1 aprendida desde cero: SÍ; primera solución tras 14836562 candidatos (se revisaron 23052113; 15 variantes guardadas)
+   política: (c1 ? (c0<c6) : (c6==0))   c6 := c0
+T2 aprendida desde cero: SÍ; primera solución tras 4576 candidatos (se revisaron 204001; 33 variantes guardadas)
+   política: ((c2 mod 3) ? c0 : 2)   c6 := (sin cambio)
+T3 aprendida desde cero: SÍ; primera solución tras 13876479 candidatos (se revisaron 23052113; 3 variantes guardadas)
+   política: (c6 ? c2 : (c1 ? 2 : c0))   c6 := (c1|c6)
+
+Tarea A (periódico + solo distancia, con reloj): composición de variantes de T2 con adaptadores de variantes de T1
+  candidato 6 (variantes Q#0 P1#0): entrena OK, prueba OK
+    política: ((c2 mod 3) ? (c1 ? (c0<c6) : (c6==0)) : 2)
+    c6 := ((c2 mod 3) ? c0 : c6)
+  candidatos evaluados: 6  -> RESUELTA
+
+Tarea B (puerta + solo distancia): composición de variantes de T3 con adaptadores de variantes de T1
+  candidato 668 (variantes Q#0 P1#5): entrena OK, prueba OK
+    política: (c6 ? ((c2<c4) ? c1 : (c1==0)) : ((c0==0) ? 2 : ((c0<c4) ? c1 : (c1==0))))
+    c4 := (c6 ? c2 : ((c0==0) ? c4 : c0))
+    c6 := ((c0==0)|c6)
+  candidatos evaluados: 668  -> RESUELTA

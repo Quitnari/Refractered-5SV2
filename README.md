@@ -4,44 +4,59 @@
 </div>
 
 Máquina virtual de 32 bits sin lógica en el anfitrión. Bootloader, verificador de módulos, sintetizador evolutivo, biblioteca y persistencia en disco corren en ensamblador dentro de la imagen.
-## Archivos
 
-- `emu.py` — Emulador en Python (CPU + disco DMA + consola + `CLOCK`).
-- `maquina.c` — Mismo emulador en C.
-- `ensam.py` — Ensamblador de dos pasadas.
-- `v7/kernel7t.asm` — Código fuente del kernel.
-- `v7/disco-o.img` — Imagen compilada.
+## Estado actual (2026-12-14)
 
-## Uso
+- **Versión vigente: v6** (carpeta `v6/`). Resuelve las 21 misiones fijas, pasa 22 autotests del verificador y luego inventa y resuelve misiones nuevas por su cuenta, guardando lo aprendido en el disco.
+- **Port a hardware: PC x86** (carpeta `hardware_x86/`). Arranca por BIOS sin sistema operativo, en QEMU y desde una imagen de disco; la salida es idéntica a la del simulador. Aún no probado en una PC física.
+- `v7/` es la línea anterior del kernel (`kernel7t.asm`), conservada.
 
-Cada ejecución escribe el estado guardado sobre el archivo `.img` pasado por argumento; usar una copia para conservar el original.
+## Carpetas
 
-### Con C
+- `v6/` — versión estable v6: `kernel.asm`, `ensamblador.py`, `maquina.c`, `maquina.py`, prototipos en C, pruebas y `README.md` propio. Los discos no se versionan (`*.img` está ignorado): se generan con el ensamblador.
+- `hardware_x86/` — `boot.asm` (arranque BIOS), `hw.c` (la máquina sin sistema operativo), `link.ld`, `build.sh`.
+- `v7/` — `kernel7t.asm` y `disco-o.img` (línea anterior).
+- `emu.py`, `maquina.c`, `ensam.py` — emulador en Python, emulador en C y ensamblador de dos pasadas (usados con `v7/`; el kernel de `v6/` usa su propio `ensamblador.py`).
+
+## Uso: v6
+
+Cada ejecución escribe el estado guardado sobre el `.img` pasado por argumento: usar siempre una copia.
+
+```bash
+cd v6
+python3 ensamblador.py kernel.asm disco.img                                 # misiones 0..20
+python3 ensamblador.py kernel.asm disco_inventor.img -D MIS_INICIO=21       # modo inventor
+python3 ensamblador.py kernel.asm disco_interactivo.img -D MODO=1 -D NMIS=8 -D MAX_GEN=40
+gcc -O2 -o maquina_c maquina.c
+cp disco.img /tmp/d.img && ./maquina_c /tmp/d.img
+```
+
+Al final del resumen debe aparecer `misiones cumplidas: 21 de 21`. Volver a ejecutar sobre la misma imagen reanuda desde el último estado guardado.
+
+## Uso: hardware x86
+
+Requiere `nasm`, `gcc`, `binutils` y, para probar, `qemu-system-x86`.
+
+```bash
+cd hardware_x86
+cp ../v6/disco.img .               # o cualquier disco generado como arriba
+./build.sh disco.img arranque.img
+qemu-system-i386 -drive file=arranque.img,format=raw,if=ide -serial stdio -m 32
+```
+
+Para una PC física, grabar `arranque.img` en un **pendrive dedicado** (`dd` borra todo el contenido) y arrancar en modo Legacy/BIOS/CSM, no UEFI. El sistema escribe su estado en el dispositivo de arranque. Limitaciones: sin teclado, solo BIOS, probado únicamente en QEMU.
+
+## Uso: v7 (línea anterior)
 
 ```bash
 gcc -O2 -o maquina maquina.c
 cp v7/disco-o.img disco.img
 ./maquina disco.img --max-pasos 3000000000
-```
-
-### Con Python
-
-```bash
-cp v7/disco-o.img disco.img
-python3 emu.py disco.img
-```
-
-Volver a ejecutar sobre `disco.img` reanuda desde el último estado guardado.
-
-## Compilar imagen desde el fuente
-
-```bash
+# o con Python:  python3 emu.py disco.img
 python3 ensam.py v7/kernel7t.asm disco_nuevo.img
-python3 ensam.py v7/kernel7t.asm disco_inv.img -D MIS_INICIO=21
-python3 ensam.py v7/kernel7t.asm disco_seed.img -D SEED0=123456789
 ```
 
-## Estructura del ASM (`v7/kernel7t.asm`)
+## Estructura del ASM (`v7/kernel7t.asm`; v6 conserva el mismo esquema)
 
 - **ISA (32 bits):** `[op:8][rd:4][rs:4][imm:16]`. 16 registros (`r0=0`, `r1..r7` uso libre de módulos, `r8..r15` reservados para el kernel, `lr=r14`, `sp=r15`).
 - **Memoria (65536 palabras):**
@@ -50,11 +65,18 @@ python3 ensam.py v7/kernel7t.asm disco_seed.img -D SEED0=123456789
   - `0x4000` (`VARS`): variables volátiles.
   - `0x4100` (`CH`): 8 canales (`c0..c7`; entrada desde `c0`, salida en `c7`).
   - `0x4200..0x43FF`: buffers de propuesta, respaldo (`BACKUP`) y mejor estado (`BESTC`).
-  - `0x4400` (`PERS`): 1024 palabras persistentes (sectores `128..131` en disco).
+  - `0x4400` (`PERS`): 1024 palabras persistentes.
   - `0xFF00..0xFF30`: E/S mapeada (`DISK_*`, `CON_OUT`, `POWER`, `CLOCK`).
 - **Componentes:**
   - `verificar` + `autotest`: validación estática de módulos (escritura solo en `c1..c7`, sin tocar `r0`/`r8..r15`, saltos adelante o bucle único con cota `<= 15`, fin en `RET`; 22 casos al arranque).
   - `evaluar` / `validar_prueba`: aptitud en entrenamiento y validación en prueba separada.
   - `proponer` / `voraz_multi` / `buscar_pares`: cadenas, selectores, bucles acotados, combinación de biblioteca y búsqueda de pares.
-  - `podar` / `biblioteca_guardar`: limpieza de slots sobrantes de atrás hacia adelante y almacenamiento de piezas (16 huecos).
-  - `generar_mision`: síntesis de misiones nuevas (niveles 1..3) tras completar o agotar las 21 fijas.
+  - `podar` / `biblioteca_guardar`: limpieza de slots sobrantes y almacenamiento de piezas.
+  - `generar_mision`: síntesis de misiones nuevas tras completar o agotar las 21 fijas.
+- **Novedades en v6:** biblioteca de piezas levantadas (`P_RLIB`), operadores `MAPRED` / `PARES` / `BUCLE` con estencilas, y descarte rápido de candidatos sin pérdida de resultados.
+
+## Límites conocidos
+
+- Operadores, estencilas y semillas puestos a mano: el sistema aún no inventa operadores por sí solo.
+- La biblioteca `P_RLIB` tiene 18 lugares y descarta piezas nuevas cuando se llena.
+- Hardware: solo probado en QEMU; falta PC física, teclado y UEFI.

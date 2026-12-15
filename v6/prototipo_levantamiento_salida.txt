@@ -1,0 +1,12 @@
+Espacio de candidatos por LEVANTAMIENTO: 39 (MAPRED 10 + PARES 25 + BUCLE 4)
+
+11 suma de 4               RESUELTO tras   1 candidatos: MAPRED(id, suma2)                test OK, ~9 instrucciones (1 módulo)
+12 máximo de 3            RESUELTO tras   3 candidatos: MAPRED(id, max2)                 test OK, ~13 instrucciones (1 módulo)
+17 impares entre 4         RESUELTO tras   6 candidatos: MAPRED(paridad, suma2)           test OK, ~13 instrucciones (1 módulo)
+19 ordenados (4)           RESUELTO tras  34 candidatos: PARES(ord2, prod2)               test OK, ~16 instrucciones (1 módulo)
+20 suma de pares hasta x   RESUELTO tras  39 candidatos: BUCLE(filtro=paridad negado)     test OK, ~10 instrucciones (1 módulo)
+13 siguiente aritmética   sin solución por levantamiento (39 candidatos): hace falta una pieza nueva
+15 siguiente geométrica   sin solución por levantamiento (39 candidatos): hace falta una pieza nueva
+
+MISIONES INVENTADAS componiendo la biblioteca:
+  candidatos probados 80, misiones válidas y distintas 71 (de ellas 18 necesitan más de un slot)

@@ -1,0 +1,12 @@
+mision                             operador  estencila pieza      combina     cand instr entra(<=16)
+ordenados de 4 (ya cubierto)       del kernel ADJ      menorIgual prod          38    16 si
+suma de 4 (ya cubierto)            del kernel SINGLE   id         suma           1     9 si
+impares entre 4 (ya cubierto)      del kernel SINGLE   paridad    suma           4    13 si
+mayor suma de vecinos (4)          del kernel ADJ      suma       max            9    19 NO
+todos iguales al primero (4)       del kernel ADJ      igual      prod          44    13 si
+sin repetidos (3)                  NUEVO     ALLPAIRS distinto   prod         242    16 si
+ninguno supera al ultimo (4)       NUEVO     LAST     menorIgual prod         182    16 si
+cuantos superan al primero (4)     NUEVO     FIRST    menor      suma         127    13 si
+c0<=c2 y c1<=c3 (4)                NUEVO     SKIP2    menorIgual prod          86    11 si
+
+espacio: 54 candidatos con las 2 estencilas del kernel, 192 mas con las 4 nuevas
