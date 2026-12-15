@@ -1,0 +1,52 @@
+# Modo teclado: vos das los ejemplos, el sistema busca la regla
+
+Kernel v6.2 + una bandera nueva `-D TECLADO=1` (sobre MODO=0). Con TECLADO=0 (por defecto) la imagen es BYTE A BYTE igual a la v6.2; MODO=1 sigue igual a v3.
+
+## Qué hace
+1. Pregunta cuántas entradas tiene tu problema (1, 2 o 3).
+2. Le vas dando ejemplos, uno por línea: las entradas y después la salida (ej. `3 5 16`). Mínimo 3, máximo 20. Enter vacío = listo.
+3. Guarda los ejemplos como una misión (MGEN) y la resuelve con el MISMO buscador de siempre (voraz + pares + piezas levantadas).
+4. Si encuentra una regla, la muestra y después te deja probarla con entradas nuevas (`= resultado`). Si no, dice que no encontró.
+5. **Corrección por contraejemplos:** después de cada prueba pregunta `Es correcto?`. Enter = sí. Si escribís la salida correcta, la agrega a los ejemplos (máx. 20) y busca de nuevo. Si con ese ejemplo no hay regla (por ejemplo, contradice uno anterior), lo descarta y restaura la regla anterior desde una copia (sin buscar de nuevo, así que es determinista). Si lo que escribís coincide con lo que dio el sistema, no cambia nada.
+Los números son decimales sin signo (hasta 59999). Un `-` se rechaza con aviso (no hay negativos), igual que un número de 60000 o más y una línea con más números de los pedidos (también en la pregunta de cuántas entradas). Backspace borra; cualquier otro carácter separa números.
+
+## Cómo se prueba
+Simulador:  `gcc -O2 -o maquina_k maquina.c` y `./maquina_k disco_teclado.img` (escribís por la terminal). Sin teclado interactivo: `./maquina_k disco_teclado.img --teclas $'2\n1 2 3\n2 3 7\n3 3 10\n0 5 1\n\n6 7\n\n'`
+QEMU (hardware): `qemu-system-i386 -drive file=arranque_teclado.img,format=raw -m 32` y tecleás en la ventana.
+Construir: `python3 ensamblador.py kernel.asm disco_teclado.img -D TECLADO=1`; para PC usar `build.sh` de `teclado_hw_x86/` sobre ese disco.
+
+## Probado
+- `y = 2x` (1 entrada): `c0 MUL 2`. `a*b+1` (2 entradas, 3 ejemplos de 6): `c0 MUL c1`, `c7 ADD 1`; con 6 7 da 43.
+- Ejemplos contradictorios: dice que no encontró regla.
+- Línea mal escrita (letras, cantidad de números equivocada), Backspace, y cierre de la entrada: se manejan sin colgarse.
+- Contraejemplo: 3 ejemplos `1 1 2 / 2 2 4 / 3 3 6` dan `c0 ADD c0`; probando `5 3` da 10, se corrige a 8, y la nueva regla (podada) es solo `c0 ADD c1`. Contraejemplo contradictorio: se restaura `c0 MUL 3`. Parser: `-1`, `2 99`, `1 2 3 4 5` y `60000` en la pregunta de entradas, y `-5` en la corrección (un solo aviso). Igual en QEMU con el hardware.
+- QEMU con el hardware (BIOS real de QEMU, teclas con `sendkey`): mismo resultado, y apaga solo al terminar.
+- TECLADO=0 idéntica a v6.2 (13268 palabras); MODO=1 idéntica a v3.
+
+## Bucles (etapa 3)
+La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1`, `impar`, `suma`, `producto`), con lo que el buscador existente (`enum_bucle`) ya arma bucles: `1+2+...+x`, factorial, suma de impares hasta x. Límite del verificador: el contador cuenta hasta 15 (`x & 15`, el máximo que acepta el verificador; en este modo `BUCLE_M = 15`, en los demás sigue 7) y solo con 1 entrada; con números mayores el resultado es incorrecto y el programa avisa si la regla trae un bucle y probás una entrada mayor a 15. Los ejemplos con entrada mayor a 15 hacen que no se encuentre la regla. El factorial solo se puede ejemplificar hasta 8 (40320), porque el parser acepta números hasta 59999.
+
+## Memoria entre sesiones
+- Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
+- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 10 reglas; cuando se llena, no se pisa ninguna.
+- Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
+- `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
+- **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás `x*x` (1 entrada, 6 ejemplos), en la siguiente puede resolver `a*a + b*b` (2 entradas) o `a*a + b*b + c*c` (3 entradas), que sin esa memoria no encuentra. Probalo: sesión 1 con ejemplos `1 1 / 2 4 / 3 9 / 4 16 / 5 25 / 6 36`, probá `5` y Enter; sesión 2 con `2 entradas`: `1 2 5 / 2 3 13 / 3 1 10 / 0 4 16 / 5 5 50 / 2 2 8 / 3 4 25`. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
+- Si confirmás una regla que no se puede recordar (o ya estaba), lo dice y no escribe en el disco.
+
+## Límites
+- **Ejemplos reservados:** con 6 ejemplos o más, el sistema reserva 2 (el 2º y uno del medio) y no los usa para buscar. Si una regla encaja con los demás pero falla en esos 2, la descarta (memorizó) y prueba otra; si encuentra una, lo dice. Los contraejemplos que corregís después van siempre al entrenamiento.
+- Con menos de 6 ejemplos no se reserva nada y una regla puede encajar con tus ejemplos y fallar con otros (con 4 ejemplos de `a+b+c` inventa una cadena de 4 pasos que da 6 para `1 1 1`). Dá 6 o más ejemplos variados (con ceros y repetidos) y probala con entradas nuevas.
+- No aprende de un arranque al otro (no guarda estado en el disco).
+- Sin números negativos.
+- Solo usa el buscador voraz (cadenas, selectores, comparaciones, pares, bucles con las piezas de la biblioteca). Las reglas se podan (`podar`) para quitar pasos que no sirven.
+- No probado en PC real.
+
+## Para probar sin escribir nada
+`./probar.sh` muestra la lista de pruebas armadas (doble, mayor, suma3, impar, menor, corregir, factorial, sumatoria); `./probar.sh mayor` corre una. Compila `maquina_k` solo cuando hace falta. `factorial` y `sumatoria` usan un bucle (hasta 15).
+
+## Nota (eco en terminal)
+En el simulador, si la entrada es una terminal, se apaga el eco de la terminal y el modo por líneas (cada tecla llega al instante y el programa hace su propio eco, con Backspace) y se restaura todo al salir. Antes cada línea tecleada aparecía dos veces. Hay que recompilar `maquina_k` (`gcc -O2 -o maquina_k maquina.c`).
+
+## Nota (terminal, Ctrl-C y Ctrl-D)
+El simulador cambia el modo de la terminal solo cuando el programa pide una tecla (los kernels que no usan teclado no la tocan). Se restaura al salir, con Ctrl-C/kill (manejador de SIGINT/SIGTERM/SIGHUP) y con cierre normal. Ctrl-D se toma como fin de la entrada. Si alguna vez la terminal queda rara: `reset` o `stty sane`.

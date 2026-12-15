@@ -1,0 +1,786 @@
+--- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
++++ /tmp/w/p/kernel_tk9.asm	2026-12-15 19:44:23.047886227 -0300
+@@ -37,6 +37,12 @@
+ ; ---- parámetros ajustables
+ .equ NSLOT,         8            ; módulos simultáneos en la cadena
+ .equ NKIND,         15           ; tipos de retoque (11 biblioteca, 12 combinar, 13 selector nuevo, 14 retocar selector)
++.equ TECLADO,         0            ; 1 = (con MODO=0) una persona da los ejemplos por teclado; el sistema busca la regla
++.if TECLADO
++.equ BUCLE_M,         15           ; cota de los bucles que arma el buscador (el verificador acepta hasta 15)
++.else
++.equ BUCLE_M,         7
++.endif
+ .equ MODO,            0            ; 0 = acertijos y misiones inventadas;  1 = MISIONES INTERACTIVAS por turnos (usar con -D NMIS=2 -D MAX_GEN=0)
+ .ifnot MODO
+ .equ INTMIS, 0
+@@ -332,6 +338,10 @@
+     LI r1, str_banner
+     CALL puts
+     CALL autotest
++.if TECLADO
++    CALL tk_iniciar
++    CALL modo_teclado           ; no vuelve: apaga al terminar
++.endif
+     CALL cargar_estado
+     JNZ r1, m_rest
+     LI r1, str_nuevo
+@@ -4945,7 +4955,7 @@
+     LI r1, OP_ANDI
+     LI r2, 3
+     LI r3, 0
+-    LI r4, 7
++    LI r4, BUCLE_M
+     CALL emit_i
+     LI r1, OP_JZ
+     LI r2, 3
+@@ -8581,6 +8591,750 @@
+     SLTI r1, PERS_SECT
+     JNZ r1, gd_l
+     RET
++
++.if TECLADO
++; =====================================================================
++;  MODO TECLADO (solo con -D TECLADO=1, sobre MODO=0): una PERSONA da los ejemplos por el teclado.
++;  El sistema los guarda como una misión en MGEN, busca la receta con el mismo buscador de siempre
++;  y después responde a entradas nuevas. Usa KEY_WAIT: esperar a la persona cuesta 1 paso.
++; =====================================================================
++.equ KEY_WAIT,  0xFF41
++.equ TKB,       0x6000           ; línea tecleada (hasta 60 caracteres)
++.equ TKN,       0x6080           ; números leídos de la línea (hasta 4)
++.equ TKV,       0x6090
++.equ TK_LEN,    TKV              ; largo de la línea (en tk_linea)
++.equ TK_CNT,    TKV+1            ; cuántos números tiene la línea
++.equ TK_NIN,    TKV+2            ; entradas del problema (1..3)
++.equ TK_K,      TKV+3            ; ejemplos cargados
++.equ TK_I,      TKV+4
++.equ TK_ACC,    TKV+5
++.equ TK_IN,     TKV+6
++.equ TK_NEG,    TKV+7
++.equ TK_BIG,    TKV+8
++.equ TK_NT,     TKV+9            ; ejemplos reservados para PRUEBA (0 o 2), siempre los últimos de MGEN
++.equ TK_CONF,   TKV+10           ; 1 = la persona confirmó (probó y no corrigió) la regla actual
++.equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
++.equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
++.equ TMAGIC,    0x53595354       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
++.equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
++.equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
++.equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
++.equ TKS,       0x60A0           ; entradas de la última prueba (TKN se pisa al leer la corrección)
++.equ TK_MAXEJ,  20               ; 20 ejemplos x 4 palabras + cabecera caben en MGEN (96 palabras)
++
++tk_iniciar:                     ; estado mínimo: biblioteca sembrada y pesos; la misión vive en MGEN
++    PUSH lr
++    CALL tk_cargar              ; ¿hay memoria de una sesión anterior? (se lee a un búfer, no se pisa nada)
++    ST r1, r0, TK_HAY
++    LI r1, 0
++    LI r2, 1024
++tki_l:
++    ADDI r2, -1
++    ST r1, r2, PERS
++    JNZ r2, tki_l
++    LIW r1, TMAGIC
++    ST r1, r0, P_MAGIC
++    LIW r1, SEED0
++    ST r1, r0, P_SEED
++    CALL rlib_semillas
++    CALL tk_semillas            ; piezas extra para que el modo teclado pueda armar bucles
++    LI r1, 4
++    LI r2, NKIND
++tki_p:
++    ADDI r2, -1
++    ST r1, r2, P_PESOS
++    JNZ r2, tki_p
++    LI r1, NMIS
++    ST r1, r0, P_MIS
++    LI r1, 1
++    ST r1, r0, P_NIVEL
++    LD r1, r0, TK_HAY
++    JZ r1, tki_f
++    LI r1, TKLD+800             ; P_RLIB - PERS = 800: solo se recuperan las piezas aprendidas (la semilla y lo demás se rehacen)
++    LI r2, P_RLIB
++    LI r3, 216                  ; RL_N * RL_ENT = 18 * 12
++    CALL copiar
++tki_f:
++    CALL tk_contar
++    ST r1, r0, TK_MEM
++    LI r1, 0
++    ST r1, r0, TK_CONF
++    POP lr
++    RET
++
++tk_cargar:                      ; lee PERS_SECT sectores desde SAVE_SEC al búfer TKLD -> r1 = 1 si traen TMAGIC
++    LI r2, 0
++tkl_l:
++    MOV r1, r2
++    ADDI r1, SAVE_SEC
++    ST r1, r0, DISK_SEC
++    MOV r1, r2
++    SHLI r1, 8
++    ADDI r1, TKLD
++    ST r1, r0, DISK_ADDR
++    LI r1, 1
++    ST r1, r0, DISK_CMD
++    ADDI r2, 1
++    MOV r1, r2
++    SLTI r1, PERS_SECT
++    JNZ r1, tkl_l
++    LD r1, r0, TKLD
++    LIW r2, TMAGIC
++    SEQ r1, r2
++    RET
++
++tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 8.. ocupadas de P_RLIB)
++    LI r1, 0
++    LI r2, 8
++tkq_l:
++    MOV r3, r2
++    MULI r3, RL_ENT
++    LD r3, r3, P_RLIB
++    JZ r3, tkq_n
++    ADDI r1, 1
++tkq_n:
++    ADDI r2, 1
++    MOV r3, r2
++    SLTI r3, RL_N
++    JNZ r3, tkq_l
++    RET
++
++tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
++    PUSH lr
++    LD r1, r0, TK_CONF
++    JZ r1, tks_x
++    CALL tk_contar
++    ST r1, r0, TK_MEM           ; cuántas había antes
++    CALL rlib_guardar
++    CALL tk_contar
++    LD r2, r0, TK_MEM
++    SUB r1, r2
++    JNZ r1, tks_g
++    LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
++    CALL puts
++    JMP tks_x
++tks_g:
++    LI r2, 0
++tks_w:
++    MOV r1, r2
++    ADDI r1, SAVE_SEC
++    ST r1, r0, DISK_SEC
++    MOV r1, r2
++    SHLI r1, 8
++    ADDI r1, PERS
++    ST r1, r0, DISK_ADDR
++    LI r1, 2
++    ST r1, r0, DISK_CMD
++    ADDI r2, 1
++    MOV r1, r2
++    SLTI r1, PERS_SECT
++    JNZ r1, tks_w
++    LI r1, str_tkp3
++    CALL puts
++    CALL tk_contar
++    CALL putn
++    LI r1, str_tkp4
++    CALL puts
++tks_x:
++    POP lr
++    RET
++
++
++tk_semillas:                    ; piezas 4..7 de P_RLIB: "siempre 1" y "impar" (unarias), suma y producto (binarias de 1 slot)
++    PUSH lr
++    LI r1, 1                    ; 4: c0 OR 1  (filtro que siempre pasa)
++    ST r1, r0, P_RLIB+48
++    ST r1, r0, P_RLIB+49
++    LI r1, P_RLIB+50
++    LI r2, CH
++    LI r3, OP_LI
++    LI r4, 1
++    LI r5, OP_OR
++    CALL rl_slot
++    LI r1, 1                    ; 5: c1 ADD c0
++    ST r1, r0, P_RLIB+60
++    LI r1, 2
++    ST r1, r0, P_RLIB+61
++    LI r1, P_RLIB+62
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_ADD
++    CALL rl_slot
++    LI r1, 1                    ; 6: c1 MUL c0
++    ST r1, r0, P_RLIB+72
++    LI r1, 2
++    ST r1, r0, P_RLIB+73
++    LI r1, P_RLIB+74
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_MUL
++    CALL rl_slot
++    LI r1, 1                    ; 7: c0 AND 1  (impar)
++    ST r1, r0, P_RLIB+84
++    ST r1, r0, P_RLIB+85
++    LI r1, P_RLIB+86
++    LI r2, CH
++    LI r3, OP_LI
++    LI r4, 1
++    LI r5, OP_AND
++    CALL rl_slot
++    POP lr
++    RET
++
++tk_linea:                       ; lee una línea (eco, Backspace) -> r1 = largo, o 0xFFFFFFFF si se cerró la entrada
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, TK_LEN
++tl_l:
++    LD r1, r0, KEY_WAIT
++    JZ r1, tl_eof
++    MOV r2, r1
++    SEQI r2, 10
++    JNZ r2, tl_fin
++    MOV r2, r1
++    SEQI r2, 8
++    JNZ r2, tl_bs
++    MOV r2, r1
++    SEQI r2, 127
++    JNZ r2, tl_bs
++    MOV r2, r1
++    SLTI r2, 32
++    JNZ r2, tl_l                ; controles: se ignoran
++    MOV r2, r1
++    SLTI r2, 127
++    JZ r2, tl_l                 ; fuera de ASCII imprimible: se ignora
++    LD r2, r0, TK_LEN
++    MOV r3, r2
++    SLTI r3, 60
++    JZ r3, tl_l                 ; línea llena
++    ST r1, r2, TKB
++    ADDI r2, 1
++    ST r2, r0, TK_LEN
++    CALL putc                   ; eco
++    JMP tl_l
++tl_bs:
++    LD r2, r0, TK_LEN
++    JZ r2, tl_l
++    ADDI r2, -1
++    ST r2, r0, TK_LEN
++    LI r1, 8
++    CALL putc
++    LI r1, 32
++    CALL putc
++    LI r1, 8
++    CALL putc
++    JMP tl_l
++tl_fin:
++    CALL putnl
++    LD r1, r0, TK_LEN
++    POP lr
++    RET
++tl_eof:
++    LIW r1, 0xFFFFFFFF
++    POP lr
++    RET
++
++tn_cerrar:                      ; termina el número en curso (si hay)
++    LD r1, r0, TK_IN
++    JZ r1, tnc_f
++    LD r2, r0, TK_CNT
++    MOV r3, r2
++    SLTI r3, 4
++    JZ r3, tnc_c
++    LD r1, r0, TK_ACC
++    ST r1, r2, TKN
++tnc_c:
++    MOV r3, r2
++    SLTI r3, 8
++    JZ r3, tnc_x                ; se sigue contando hasta 8 para detectar líneas con números de más
++    ADDI r2, 1
++    ST r2, r0, TK_CNT
++tnc_x:
++    LI r1, 0
++    ST r1, r0, TK_IN
++    ST r1, r0, TK_ACC
++tnc_f:
++    RET
++
++tk_numeros:                     ; separa la línea en números (cualquier otro carácter separa) -> TK_CNT, TKN
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, TK_CNT
++    ST r1, r0, TK_I
++    ST r1, r0, TK_IN
++    ST r1, r0, TK_ACC
++    ST r1, r0, TK_NEG
++    ST r1, r0, TK_BIG
++tn_l:
++    LD r1, r0, TK_I
++    LD r2, r0, TK_LEN
++    SLT r1, r2
++    JZ r1, tn_end
++    LD r1, r0, TK_I
++    LD r3, r1, TKB
++    ADDI r1, 1
++    ST r1, r0, TK_I
++    ADDI r3, -48
++    MOV r5, r3
++    SLTI r5, 10                 ; sin signo: lo que no es dígito da un valor enorme
++    JZ r5, tn_nd
++    LD r2, r0, TK_ACC
++    MOV r5, r2
++    SLTI r5, 6000
++    JNZ r5, tn_ok
++    LI r5, 1
++    ST r5, r0, TK_BIG           ; con otro dígito pasaría de 59999
++    JMP tn_marca
++tn_ok:
++    MULI r2, 10
++    ADD r2, r3
++    ST r2, r0, TK_ACC
++tn_marca:
++    LI r5, 1
++    ST r5, r0, TK_IN
++    JMP tn_l
++tn_nd:
++    MOV r5, r3
++    ADDI r5, 3                  ; '-' (45) - 48 = -3
++    JNZ r5, tn_nd2
++    LI r5, 1
++    ST r5, r0, TK_NEG
++tn_nd2:
++    CALL tn_cerrar
++    JMP tn_l
++tn_end:
++    CALL tn_cerrar
++    LD r1, r0, TK_NEG
++    JZ r1, tn_r2
++    LI r1, str_tkg
++    CALL puts
++    LI r1, 99
++    ST r1, r0, TK_CNT           ; la línea no vale
++tn_r2:
++    LD r1, r0, TK_BIG
++    JZ r1, tn_ret
++    LI r1, str_tkz
++    CALL puts
++    LI r1, 99
++    ST r1, r0, TK_CNT
++tn_ret:
++    POP lr
++    RET
++
++modo_teclado:
++    PUSH lr
++    LI r1, str_tk0
++    CALL puts
++    LD r1, r0, TK_MEM
++    JZ r1, tk_pn
++    LI r1, str_tkp1
++    CALL puts
++    LD r1, r0, TK_MEM
++    CALL putn
++    LI r1, str_tkp2
++    CALL puts
++tk_pn:
++    LI r1, str_tk1
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL tk_numeros
++    LD r1, r0, TK_CNT
++    ADDI r1, -1
++    JZ r1, tk_pn1
++    LI r1, str_tkm
++    CALL tk_err
++    JMP tk_pn
++tk_pn1:
++    LD r1, r0, TKN
++    MOV r2, r1
++    ADDI r2, -1
++    SLTI r2, 3                  ; 1, 2 o 3
++    JNZ r2, tk_pn3
++    LI r1, str_tkm
++    CALL puts
++    JMP tk_pn
++tk_pn3:
++    LD r1, r0, TKN
++    ST r1, r0, TK_NIN
++    LI r1, 0
++    ST r1, r0, TK_K
++tk_pe:
++    LI r1, str_tk2
++    CALL puts
++    LD r1, r0, TK_K
++    ADDI r1, 1
++    CALL putn
++    LI r1, str_tk3
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JNZ r1, tk_pe2
++    LD r2, r0, TK_K             ; línea vacía: listo (si ya hay suficientes)
++    SLTI r2, 3
++    JZ r2, tk_res
++    LI r1, str_tk4
++    CALL puts
++    JMP tk_pe
++tk_pe2:
++    CALL tk_numeros
++    LD r1, r0, TK_NIN
++    ADDI r1, 1
++    LD r2, r0, TK_CNT
++    SUB r2, r1
++    JZ r2, tk_pe3
++    LI r1, str_tk5
++    CALL tk_err
++    JMP tk_pe
++tk_pe3:
++    LD r2, r0, TK_K             ; se guarda: MGEN+4 + k*(nin+1) + j
++    MUL r2, r1                  ; r1 = nin+1
++    ADDI r2, MGEN+4
++    LI r3, 0
++tk_pg:
++    LD r4, r3, TKN
++    ST r4, r2, 0
++    ADDI r2, 1
++    ADDI r3, 1
++    MOV r4, r3
++    SLT r4, r1
++    JNZ r4, tk_pg
++    LD r2, r0, TK_K
++    ADDI r2, 1
++    ST r2, r0, TK_K
++    MOV r3, r2
++    SLTI r3, TK_MAXEJ
++    JNZ r3, tk_pe
++tk_res:                         ; ---- hay ejemplos: se busca la regla
++    CALL tk_reservar
++    CALL tk_buscar
++    JNZ r1, tk_no
++    CALL tk_mostrar
++tk_pr:                          ; ---- probar con entradas nuevas
++    LI r1, str_tk8
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, tk_fin
++    CALL tk_numeros
++    LD r1, r0, TK_CNT
++    LD r2, r0, TK_NIN
++    SUB r1, r2
++    JZ r1, tk_pu
++    LI r1, str_tk9
++    CALL tk_err
++    JMP tk_pr
++tk_pu:
++    LI r2, 0
++    LI r4, 8
++tk_z:
++    ST r2, r4, CH-1
++    ADDI r4, -1
++    JNZ r4, tk_z
++    LD r3, r0, TK_NIN
++tk_c:
++    ADDI r3, -1
++    LD r4, r3, TKN
++    ST r4, r3, CH
++    ST r4, r3, TKS              ; copia: TKN se pisa al leer la corrección
++    JNZ r3, tk_c
++    CALL tk_detecta
++    JZ r1, tk_ok1               ; si la regla tiene un bucle, avisa de entradas mayores a 7
++    LD r3, r0, TK_NIN
++tk_w:
++    ADDI r3, -1
++    LD r4, r3, TKS
++    SLTI r4, BUCLE_M+1
++    JNZ r4, tk_w2
++    LI r1, str_tkw
++    CALL puts
++    JMP tk_ok1
++tk_w2:
++    JNZ r3, tk_w
++tk_ok1:
++    CALL correr_cadena
++    LI r1, str_tka
++    CALL puts
++    LD r1, r0, CH+7
++    CALL putn
++    CALL putnl
++    LI r1, str_tkd
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, tk_conf              ; Enter vacío: está bien
++    CALL tk_numeros
++    LD r1, r0, TK_CNT
++    ADDI r1, -1
++    JZ r1, tk_cx
++    LI r1, str_tke
++    CALL tk_err
++    JMP tk_pr
++tk_conf:                        ; la persona vio que la regla acierta: cuenta como confirmada
++    LI r1, 1
++    ST r1, r0, TK_CONF
++    JMP tk_pr
++tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nuevo
++    LD r1, r0, TKN              ; si coincide con lo que dio el sistema, no hay nada que corregir
++    LD r2, r0, CH+7
++    SUB r1, r2
++    JZ r1, tk_conf
++    LD r2, r0, TK_K
++    MOV r3, r2
++    SLTI r3, TK_MAXEJ
++    JNZ r3, tk_ca
++    LI r1, str_tkf
++    CALL puts
++    JMP tk_pr
++tk_ca:
++    LI r1, P_EST
++    LI r2, TKBK
++    LI r3, 160
++    CALL copiar                 ; copia de la regla actual
++    LI r1, MGEN
++    LI r2, TKBM
++    LI r3, 96
++    CALL copiar                 ; copia de los ejemplos
++    LD r1, r0, TK_NIN
++    ADDI r1, 1                  ; r1 = palabras por ejemplo
++    LD r2, r0, TK_K
++    LD r3, r0, TK_NT
++    SUB r2, r3
++    MUL r2, r1
++    ADDI r2, MGEN+4             ; r2 = donde va el nuevo (al final del entrenamiento, antes de los reservados)
++    MUL r3, r1                  ; r3 = palabras de los reservados: se corren un ejemplo hacia arriba
++tk_cs:
++    JZ r3, tk_cg0
++    ADDI r3, -1
++    MOV r4, r2
++    ADD r4, r3
++    LD r5, r4, 0
++    ADD r4, r1
++    ST r5, r4, 0
++    JMP tk_cs
++tk_cg0:
++    LI r3, 0
++tk_cg:
++    LD r4, r3, TKS
++    ST r4, r2, 0
++    ADDI r2, 1
++    ADDI r3, 1
++    LD r4, r0, TK_NIN
++    SUB r4, r3
++    JNZ r4, tk_cg
++    LD r4, r0, TKN
++    ST r4, r2, 0                ; la salida correcta
++    LD r2, r0, TK_K
++    ADDI r2, 1
++    ST r2, r0, TK_K
++    CALL tk_buscar
++    JZ r1, tk_cok
++    LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
++    ADDI r2, -1
++    ST r2, r0, TK_K
++    LI r1, TKBM
++    LI r2, MGEN
++    LI r3, 96
++    CALL copiar
++    LI r1, TKBK
++    LI r2, P_EST
++    LI r3, 160
++    CALL copiar
++    LI r1, str_tkh
++    CALL puts
++    LI r1, str_tk7
++    CALL puts
++    CALL imprimir_cadena
++    JMP tk_pr
++tk_cok:
++    LI r1, 0
++    ST r1, r0, TK_CONF          ; regla nueva: hay que volver a confirmarla
++    CALL tk_mostrar
++    JMP tk_pr
++tk_no:
++    LI r1, str_tkb
++    CALL puts
++    LD r1, r0, TK_NT
++    JZ r1, tk_fin
++    LI r1, str_tkq
++    CALL puts
++tk_fin:
++    LI r1, str_tkc
++    CALL puts
++tk_eof:
++    CALL tk_salir               ; (con Ctrl-D también: si confirmó la regla, se guarda)
++    POP lr
++    LI r1, 1
++    ST r1, r0, POWER
++    HALT
++
++tk_detecta:                     ; r1 = 1 si algún módulo activo es un bucle (contador con ANDI BUCLE_M)
++    LI r2, NSLOT
++tkd_l:
++    ADDI r2, -1
++    LD r3, r2, P_EST
++    JZ r3, tkd_n
++    MOV r4, r2
++    SHLI r4, 4
++    LD r5, r4, P_MODS+2
++    MOV r6, r5
++    SHRI r6, 24
++    SEQI r6, OP_ANDI
++    JZ r6, tkd_n
++    ANDI r5, 65535
++    SEQI r5, BUCLE_M
++    JNZ r5, tkd_si
++tkd_n:
++    JNZ r2, tkd_l
++    LI r1, 0
++    RET
++tkd_si:
++    LI r1, 1
++    RET
++
++tk_err:                         ; r1 = mensaje; no se imprime si la línea ya fue rechazada con aviso (TK_CNT = 99)
++    PUSH lr
++    LD r2, r0, TK_CNT
++    ADDI r2, -99
++    JZ r2, tke_f
++    CALL puts
++tke_f:
++    POP lr
++    RET
++
++tk_swap:                        ; r1 = i, r2 = j: intercambia los ejemplos i y j de MGEN
++    LD r3, r0, TK_NIN
++    ADDI r3, 1
++    MUL r1, r3
++    ADDI r1, MGEN+4
++    MUL r2, r3
++    ADDI r2, MGEN+4
++tks_l:
++    LD r4, r1, 0
++    LD r5, r2, 0
++    ST r5, r1, 0
++    ST r4, r2, 0
++    ADDI r1, 1
++    ADDI r2, 1
++    ADDI r3, -1
++    JNZ r3, tks_l
++    RET
++
++tk_reservar:                    ; con 6 ejemplos o más, 2 quedan reservados para PRUEBA (los últimos de MGEN)
++    PUSH lr                     ; se eligen separados (el 1 y uno del medio) para no depender del orden en que se escribieron
++    LD r1, r0, TK_K
++    SLTI r1, 6
++    JNZ r1, tkr_0
++    LI r1, 2
++    ST r1, r0, TK_NT
++    LD r2, r0, TK_K
++    ADDI r2, -2
++    LI r1, 1
++    CALL tk_swap                ; el ejemplo 1 pasa al penúltimo lugar
++    LD r1, r0, TK_K
++    ADDI r1, -1
++    LD r2, r0, TK_K
++    SHRI r2, 1
++    CALL tk_swap                ; uno del medio pasa al último lugar
++    POP lr
++    RET
++tkr_0:
++    LI r1, 0
++    ST r1, r0, TK_NT
++    POP lr
++    RET
++
++tk_buscar:                      ; arma la misión en MGEN con los ejemplos cargados y busca -> r1 = 0 si encontró
++    PUSH lr
++    LI r1, str_tkn
++    ST r1, r0, MGEN
++    LD r1, r0, TK_NIN
++    ST r1, r0, MGEN+1
++    LD r1, r0, TK_K
++    LD r2, r0, TK_NT
++    SUB r1, r2
++    ST r1, r0, MGEN+2           ; entrenamiento: todos menos los reservados
++    ST r2, r0, MGEN+3           ; prueba: los últimos TK_NT (0 o 2)
++    LI r1, NMIS
++    ST r1, r0, P_MIS            ; (>= NMIS: la misión vive en MGEN)
++    LI r2, 0
++    LI r3, NSLOT
++tkb_c:
++    ADDI r3, -1
++    ST r2, r3, P_EST
++    ST r2, r3, P_NC
++    JNZ r3, tkb_c
++    LI r3, 160
++tkb_g:                          ; BESTG vacío: si todos los intentos memorizan, no queda una cadena vieja
++    ADDI r3, -1
++    ST r2, r3, BESTG
++    JNZ r3, tkb_g
++    LI r1, str_tk6
++    CALL puts
++    CALL voraz_multi
++    CALL evaluar
++    JNZ r1, tkb_f
++    CALL validar_prueba         ; ¿también acierta los ejemplos reservados? (con n_test = 0 devuelve 0)
++    JNZ r1, tkb_f
++    CALL podar                  ; sin módulos inútiles
++    LI r1, 0
++tkb_f:
++    POP lr
++    RET
++
++tk_mostrar:
++    PUSH lr
++    LI r1, str_tk7
++    CALL puts
++    CALL imprimir_cadena
++    LD r1, r0, TK_NT
++    JZ r1, tkm_f
++    LI r1, str_tkr
++    CALL puts
++tkm_f:
++    POP lr
++    RET
++
++str_tk0:    .str "== modo teclado: vos das los ejemplos, el sistema busca la regla ==\n"
++str_tk1:    .str "Cuantas entradas tiene tu problema (1, 2 o 3)? "
++str_tk2:    .str "Ejemplo "
++str_tk3:    .str " (entradas y despues la salida; Enter vacio = listo): "
++str_tk4:    .str "Necesito al menos 3 ejemplos.\n"
++str_tk5:    .str "Escribi las entradas y despues la salida (numeros separados por espacios).\n"
++str_tk6:    .str "Buscando una regla que cumpla todos los ejemplos...\n"
++str_tk7:    .str "Encontre una regla:\n"
++str_tk8:    .str "Probame (escribi las entradas; Enter vacio = terminar): "
++str_tk9:    .str "Escribi exactamente las entradas del problema.\n"
++str_tka:    .str "= "
++str_tkb:    .str "No encontre una regla que cumpla todos los ejemplos (revisa que sean consistentes).\n"
++str_tkc:    .str "[fin del modo teclado]\n"
++str_tkp1:   .str "Recuerdo "
++str_tkp2:   .str " regla(s) aprendida(s) en sesiones anteriores.\n"
++str_tkp3:   .str "[guardado: ahora recuerdo "
++str_tkp4:   .str " regla(s)]\n"
++str_tkp5:   .str "[esta regla no se guarda: ya la recordaba, o no es de 1-2 entradas y 1-2 pasos]\n"
++str_tkn:    .str "problema dado por el teclado"
++str_tkr:    .str "(ademas acerto 2 ejemplos que reserve y no use para buscarla)\n"
++str_tkq:    .str "(2 ejemplos quedaron reservados para comprobar: las reglas que no los cumplian se descartaron)\n"
++str_tkw:    .str "(ojo: los bucles solo cuentan hasta 15; con numeros mayores el resultado puede estar mal)\n"
++str_tkm:    .str "Escribi un solo numero: 1, 2 o 3.\n"
++str_tkz:    .str "(numero demasiado grande: el maximo es 59999)\n"
++str_tkd:    .str "Es correcto? (Enter = si; si no, escribi la salida correcta): "
++str_tke:    .str "Escribi un solo numero: la salida correcta.\n"
++str_tkf:    .str "Ya tengo 20 ejemplos: no puedo agregar mas.\n"
++str_tkg:    .str "(no uso numeros negativos)\n"
++str_tkh:    .str "Con ese ejemplo no encuentro una regla (revisa que sea consistente). Me quedo con la anterior.\n"
++.endif
++
+ estado_inicial:
+     PUSH lr
+     LI r1, 0
