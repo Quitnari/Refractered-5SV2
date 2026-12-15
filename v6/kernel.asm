@@ -61,6 +61,10 @@
 .equ PESO_MAX,         20           ; tope del peso de un tipo de retoque (evita que uno monopolice)
 .equ SEC2,            0x5000       ; 132 segundos pasos ya verificados (8 palabras cada uno)
 .equ NSEG,            132
+.equ SEC3,            0x5600       ; selectores max/min(c7, entrada) como segundos pasos (16 palabras cada uno)
+.equ NSEL,            6            ; 3 entradas x 2 orientaciones
+.equ NSEGT,           138          ; NSEG + NSEL
+.equ V_PNC,           VARS+228     ; palabras del segundo paso que se prueba
 .equ PRESUP_GEN,      3000         ; ciclos máximos por misión inventada
 .equ NTOT,            NMIS+MAX_GEN
 .equ PRESUPUESTO,     6000         ; ciclos máximos por acertijo; si se agotan queda pendiente y se sigue con el siguiente
@@ -2627,6 +2631,49 @@ pp_l:
     POP lr
     RET
 
+.ifnot MODO
+pares_prep_sel:                 ; arma y verifica los selectores  max/min(c7, entrada k)  como segundos pasos (solo las entradas que existen)
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, V_PJ2
+pps_l:
+    LD r1, r0, V_PJ2
+    MOV r2, r1
+    MODI r2, 2
+    ST r2, r0, V_EP2
+    DIVI r1, 2
+    ADDI r1, 1
+    ST r1, r0, V_EO
+    LI r1, 0
+    ST r1, r0, V_ES
+    CALL cand_selector
+    LI r1, PRO_W
+    LI r2, 8
+    CALL verificar
+    ST r1, r0, V_ETMP
+    LD r3, r0, V_PJ2
+    SHLI r3, 4
+    ADDI r3, SEC3
+    LD r5, r0, V_ETMP
+    SEQI r5, 0
+    LD r1, r0, V_EO
+    LD r2, r0, V_EN
+    SLT r1, r2                  ; la entrada k debe existir (k < nin + 1)
+    AND r5, r1
+    ST r5, r3, 15
+    MOV r2, r3
+    LI r1, PRO_W
+    LI r3, 8
+    CALL copiar
+    LD r1, r0, V_PJ2
+    ADDI r1, 1
+    ST r1, r0, V_PJ2
+    SLTI r1, NSEL
+    JNZ r1, pps_l
+    POP lr
+    RET
+
+.endif
 buscar_pares:                   ; ¿existen A y B (en ese orden) que juntos resuelvan TODO el entrenamiento?
     PUSH lr                     ; Exhaustivo, con descarte rápido: cada par se prueba en 1 ejemplo, luego 3, luego todos.
     CALL slot_libre
@@ -2652,6 +2699,9 @@ bpr_b:
     LD r2, r1, 1
     ADDI r2, 1
     ST r2, r0, V_EN
+.ifnot MODO
+    CALL pares_prep_sel
+.endif
     LI r1, 15
     ST r1, r0, V_KIND
     LI r1, 0
@@ -2671,6 +2721,7 @@ bp_p:
     JNZ r1, bp_nx
     LI r1, 0
     ST r1, r0, V_PJ2
+.if MODO
 bp_j:
     LD r3, r0, V_PJ2
     SHLI r3, 3
@@ -2688,6 +2739,38 @@ bp_j:
     ST r1, r2, P_EST
     LI r1, 5
     ST r1, r2, P_NC
+.else
+bp_j:
+    LD r3, r0, V_PJ2
+    MOV r1, r3
+    SLTI r1, NSEG
+    JZ r1, bp_jsel
+    SHLI r3, 3
+    ADDI r3, SEC2
+    LD r1, r3, 5
+    LI r4, 5
+    JMP bp_jgo
+bp_jsel:
+    ADDI r3, 0-NSEG             ; los últimos NSEL segundos pasos son selectores
+    SHLI r3, 4
+    ADDI r3, SEC3
+    LD r1, r3, 15
+    LI r4, 8
+bp_jgo:
+    JZ r1, bp_jn
+    ST r4, r0, V_PNC
+    LD r2, r0, V_PB
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    MOV r1, r3
+    MOV r3, r4
+    CALL copiar                 ; segundo paso B -> su slot
+    LD r2, r0, V_PB
+    LI r1, 1
+    ST r1, r2, P_EST
+    LD r1, r0, V_PNC
+    ST r1, r2, P_NC
+.endif
     LI r1, 1
     CALL evaluar_n
     JNZ r1, bp_jn               ; falla en el primer ejemplo: descartado
@@ -2707,7 +2790,12 @@ bp_jn:
     LD r1, r0, V_PJ2
     ADDI r1, 1
     ST r1, r0, V_PJ2
+
+.if MODO
     SLTI r1, NSEG
+.else
+    SLTI r1, NSEGT
+.endif
     JNZ r1, bp_j
     LD r2, r0, V_PB
     LI r1, 0
