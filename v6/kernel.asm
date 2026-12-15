@@ -8670,11 +8670,30 @@ im_n6:
 im_n0:
 .ifnot MODO
     LD r2, r1, P_NC
-    SLTI r2, 11
-    JNZ r2, im_ol               ; con el levantamiento, los módulos de 11 a 16 palabras son piezas compuestas
+    SLTI r2, 6
+    JNZ r2, im_ol               ; hasta 5 palabras: cadena simple
+    MOV r3, r1
+    SHLI r3, 4
+    LD r3, r3, P_MODS+2
+    SHRI r3, 24                 ; r3 = operación de la tercera palabra (distingue las formas viejas de las piezas levantadas)
     LD r2, r1, P_NC
-    SLTI r2, 17
-    JNZ r2, imprimir_lev
+    SEQI r2, 8
+    JNZ r2, im_p8
+    LD r2, r1, P_NC
+    SEQI r2, 10
+    JNZ r2, im_p10
+    JMP imprimir_lev            ; 6, 7, 9 y 11..16 palabras: piezas levantadas
+im_p8:
+    SEQI r3, 3                  ; selector viejo: la tercera palabra es MOV
+    JNZ r3, im_ol
+    JMP imprimir_lev
+im_p10:
+    MOV r4, r3
+    SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
+    SEQI r3, 27
+    OR r3, r4
+    JNZ r3, im_ol
+    JMP imprimir_lev
 .endif
 im_ol:
     LD r2, r1, P_NC
