@@ -5,10 +5,10 @@
 
 Máquina virtual de 32 bits sin lógica en el anfitrión. Bootloader, verificador de módulos, sintetizador evolutivo, biblioteca y persistencia en disco corren en ensamblador dentro de la imagen.
 
-## Estado actual (2026-12-14)
+## Estado actual (2026-12-15)
 
-- **Versión vigente: v6** (carpeta `v6/`). Resuelve las 21 misiones fijas, pasa 22 autotests del verificador y luego inventa y resuelve misiones nuevas por su cuenta, guardando lo aprendido en el disco.
-- **Port a hardware: PC x86** (carpeta `hardware_x86/`). Arranca por BIOS sin sistema operativo, en QEMU y desde una imagen de disco; la salida es idéntica a la del simulador. Aún no probado en una PC física.
+- **Versión vigente: v6.2** (carpeta `v6/`). Resuelve las 21 misiones fijas, pasa 22 autotests del verificador y luego inventa y resuelve misiones nuevas por su cuenta, guardando lo aprendido en el disco.
+- **Port a hardware: PC x86** (carpeta `hardware_x86/`). Arranca por BIOS sin sistema operativo, en QEMU y desde una imagen de disco; la salida es idéntica a la del simulador. Probado en una PC física real, arrancando desde un pendrive.
 - `v7/` es la línea anterior del kernel (`kernel7t.asm`), conservada.
 
 ## Carpetas
@@ -44,7 +44,7 @@ cp ../v6/disco.img .               # o cualquier disco generado como arriba
 qemu-system-i386 -drive file=arranque.img,format=raw,if=ide -serial stdio -m 32
 ```
 
-Para una PC física, grabar `arranque.img` en un **pendrive dedicado** (`dd` borra todo el contenido) y arrancar en modo Legacy/BIOS/CSM, no UEFI. El sistema escribe su estado en el dispositivo de arranque. Limitaciones: sin teclado, solo BIOS, probado únicamente en QEMU.
+Para una PC física, grabar `arranque.img` en un **pendrive dedicado** (`dd` borra todo el contenido) y arrancar en modo Legacy/BIOS/CSM, no UEFI. El sistema escribe su estado en el dispositivo de arranque. Limitaciones: sin teclado, solo BIOS, probado en QEMU y en una PC real (arranque desde pendrive).
 
 ## Uso: v7 (línea anterior)
 
@@ -73,7 +73,7 @@ python3 ensam.py v7/kernel7t.asm disco_nuevo.img
   - `proponer` / `voraz_multi` / `buscar_pares`: cadenas, selectores, bucles acotados, combinación de biblioteca y búsqueda de pares.
   - `podar` / `biblioteca_guardar`: limpieza de slots sobrantes y almacenamiento de piezas.
   - `generar_mision`: síntesis de misiones nuevas tras completar o agotar las 21 fijas.
-- **Novedades en v6:** biblioteca de piezas levantadas (`P_RLIB`), operadores `MAPRED` / `PARES` / `BUCLE` con estencilas, y descarte rápido de candidatos sin pérdida de resultados.
+- **Novedades en v6:** biblioteca de piezas levantadas (`P_RLIB`), operadores `MAPRED` / `PARES` / `BUCLE` con estencilas, y descarte rápido de candidatos sin pérdida de resultados. En v6.2: el sistema también arma selectores `max`/`min` como segundo paso al inventar misiones.
 
 ## Límites conocidos
 
