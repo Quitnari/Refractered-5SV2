@@ -1,0 +1,26 @@
+CONTRATO v3 (3 sensores, 2 memorias)
+  A periódico+distancia (reloj)     RESUELTA tras 2 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=3 K2=1 N=0
+  B puerta+distancia                 RESUELTA tras 1 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=0
+  D semáforo estático+puerta+dist. NO CABE: necesita 3 memorias persistentes y el contrato da 2
+  E periódico+puerta+distancia      NO CABE: faltan canales sensores para los roles (contrato con 3 sensores)
+CONTRATO v4 hipotético (4 sensores, 3 memorias)
+  A periódico+distancia (reloj)     RESUELTA tras 2 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=3 K2=1 N=0
+  B puerta+distancia                 RESUELTA tras 1 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=0
+  D semáforo estático+puerta+dist. RESUELTA tras 3 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=3
+  E periódico+puerta+distancia      RESUELTA tras 2 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=3 K2=1 N=0
+BARRIDO (contrato v4)
+  A periódico+distancia (reloj)     RESUELTA tras 1 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=2 K2=1 N=0
+  E periódico+puerta+distancia      RESUELTA tras 1 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=2 K2=1 N=0
+  A periódico+distancia (reloj)     RESUELTA tras 5 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=4 K2=2 N=0
+  E periódico+puerta+distancia      RESUELTA tras 5 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=4 K2=2 N=0
+  A periódico+distancia (reloj)     RESUELTA tras 7 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=5 K2=1 N=0
+  E periódico+puerta+distancia      RESUELTA tras 7 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=5 K2=1 N=0
+  A periódico+distancia (reloj)     RESUELTA tras 13 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=6 K2=3 N=0
+  E periódico+puerta+distancia      RESUELTA tras 13 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=6 K2=3 N=0
+  A periódico+distancia (reloj)     RESUELTA tras 25 candidatos (train 200 ep, test 470 ep: OK)  variante T1=0 K=8 K2=4 N=0
+  E periódico+puerta+distancia      RESUELTA tras 25 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=8 K2=4 N=0
+  D semáforo estático+puerta+dist. RESUELTA tras 1 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=1
+  D semáforo estático+puerta+dist. RESUELTA tras 3 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=3
+  D semáforo estático+puerta+dist. RESUELTA tras 5 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=5
+  D semáforo estático+puerta+dist. RESUELTA tras 7 candidatos (train 810 ep, test 1710 ep: OK)  variante T1=0 K=1 K2=0 N=7
+A 5/5 (candidatos medios 10)  E 5/5 (10)  D 4/4 (4)

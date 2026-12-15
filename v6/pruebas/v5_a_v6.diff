@@ -1,0 +1,95 @@
+--- ../sistema_v5_estable/kernel.asm	2026-12-14 19:28:31.127774000 -0300
++++ kernel.asm	2026-12-14 20:33:30.766041592 -0300
+@@ -1708,6 +1708,18 @@
+     LD r2, r0, V_ERRC
+     ADD r2, r1
+     ST r2, r0, V_ERRC
++.ifnot MODO
++    LD r2, r0, V_ELIM
++    JZ r2, er_nl
++    LD r1, r0, V_ERRC
++    MULI r1, 3
++    LD r3, r0, V_ERRT
++    ADD r1, r3
++    LD r2, r0, V_ELIM
++    SLT r1, r2                  ; error parcial < cota
++    JZ r1, er_fin               ; ya no puede entrar al top: se devuelve el parcial (>= cota)
++er_nl:
++.endif
+     LD r1, r0, V_K
+     ADDI r1, 1
+     ST r1, r0, V_K
+@@ -3903,6 +3915,7 @@
+     POP lr
+     RET
+ 
++.if MODO
+ probar_candidato:               ; instala la propuesta PRO (con verificación), la evalúa y la deshace;
+     PUSH lr                     ; si está entre las TOPK mejores, la recuerda
+     CALL aplicar
+@@ -3947,6 +3960,57 @@
+     POP lr
+     RET
+ 
++.else
++probar_candidato:               ; instala la propuesta PRO (con verificación), la evalúa y la deshace;
++    PUSH lr                     ; si está entre las TOPK mejores, la recuerda
++    CALL aplicar
++    JNZ r1, pcd_f
++    LI r1, 0
++    ST r1, r0, V_EWE            ; error de la peor entrada del top
++    ST r1, r0, V_EW             ; y su índice
++    ST r1, r0, V_EJ
++pcd_l:
++    LD r3, r0, V_EJ
++    LD r1, r3, TOPE
++    LD r2, r0, V_EWE
++    SLT r2, r1
++    JZ r2, pcd_n
++    ST r1, r0, V_EWE
++    ST r3, r0, V_EW
++pcd_n:
++    LD r3, r0, V_EJ
++    ADDI r3, 1
++    ST r3, r0, V_EJ
++    SLTI r3, TOPK
++    JNZ r3, pcd_l
++    LD r1, r0, V_EWE
++    ST r1, r0, V_ELIM           ; descarte rápido: si el error parcial ya iguala al peor del top, no entra
++    CALL evaluar
++    ST r1, r0, V_ETMP
++    LI r1, 0
++    ST r1, r0, V_ELIM
++    CALL revertir
++    LD r1, r0, V_ETMP
++    LD r2, r0, V_EWE
++    SLT r1, r2
++    JZ r1, pcd_f                ; no entra en el top
++    LD r3, r0, V_EW
++    LD r1, r0, V_ETMP
++    ST r1, r3, TOPE
++    LD r1, r0, PRO_N
++    ST r1, r3, TOPN
++    MOV r2, r3
++    SHLI r2, 4
++    ADDI r2, TOPW
++    LI r1, PRO_W
++    LI r3, 16
++    CALL copiar
++pcd_f:
++    POP lr
++    RET
++
++.endif
++
+ elegir_top:                     ; entre los mejores candidatos: 60% el mejor, 40% otro al azar (si también mejora)
+     PUSH lr
+     LIW r1, 0x7FFFFFFF
+@@ -5371,6 +5435,7 @@
+ .equ V_GL,      VARS+194         ; 1 = esta receta empieza con una pieza levantada
+ .equ V_GLK,     VARS+195         ; 0 MAPRED, 1 PARES, 2 BUCLE
+ .equ V_GLR,     VARS+196
++.equ V_ELIM,     VARS+199         ; cota de error: eval_rango corta cuando el error parcial ya no puede entrar al top (0 = sin cota)
+ .equ RV_ST,     VARS+197         ; estencila de PARES: 0 vecinos, 1 salto de 2, 2 contra la primera, 3 contra la última, 4 todos los pares (solo nin=3)
+ .equ RV_NT,     VARS+198         ; cantidad de términos
+ .equ RV_TT,     VARS+215         ; hasta 6 pares (a,b)

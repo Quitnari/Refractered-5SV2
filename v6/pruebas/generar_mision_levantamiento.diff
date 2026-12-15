@@ -1,0 +1,168 @@
+--- k_pre_gen.asm	2026-12-14 14:01:31.803049428 -0300
++++ kernel.asm	2026-12-14 14:07:01.881308258 -0300
+@@ -5207,6 +5207,139 @@
+     POP lr
+     RET
+ 
++.equ V_GL,      VARS+194         ; 1 = esta receta empieza con una pieza levantada
++.equ V_GLK,     VARS+195         ; 0 MAPRED, 1 PARES, 2 BUCLE
++.equ V_GLR,     VARS+196
++
++gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
++    PUSH lr
++    ST r1, r0, V_GLR
++    LI r2, 16
++gp_l:
++    ST r2, r0, RV_T1
++    LI r3, RL_N
++    CALL rand_n
++    ST r1, r0, RV_P
++    CALL rl_cls
++    LD r2, r0, V_GLR
++    AND r1, r2
++    JNZ r1, gp_ok
++    LD r2, r0, RV_T1
++    ADDI r2, -1
++    JNZ r2, gp_l
++    LI r1, 255
++    POP lr
++    RET
++gp_ok:
++    LD r1, r0, RV_P
++    POP lr
++    RET
++
++gen_lev_plan:
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, V_GL
++    LD r1, r0, V_GT
++    SLTI r1, 8
++    JZ r1, glp_x
++    LI r3, 2
++    CALL rand_n
++    JNZ r1, glp_x
++    LI r3, 3
++    CALL rand_n
++    ST r1, r0, V_GLK
++    LI r1, 2
++    LD r2, r0, V_GLK
++    SEQI r2, 2
++    JNZ r2, glp_b               ; BUCLE: 1 entrada
++    LD r2, r0, V_GLK
++    JNZ r2, glp_3               ; PARES: 3 entradas
++    LI r3, 2
++    CALL rand_n
++    ADDI r1, 2                  ; MAPRED: 2 o 3
++    JMP glp_n
++glp_3:
++    LI r1, 3
++    JMP glp_n
++glp_b:
++    LI r1, 1
++glp_n:
++    ST r1, r0, RV_N
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_M
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_M2
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_PP
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_Y
++    LI r1, 2
++    CALL gen_pick               ; op2: binaria de 1 slot
++    ST r1, r0, RV_O
++    ADDI r1, -255
++    JZ r1, glp_x
++    LD r1, r0, V_GLK
++    SEQI r1, 2
++    JZ r1, glp_np
++    LI r1, 1                    ; BUCLE: filtro unario
++    CALL gen_pick
++    ST r1, r0, RV_F
++    JMP glp_c
++glp_np:
++    LD r1, r0, V_GLK
++    JZ r1, glp_mr
++    LI r1, 4                    ; PARES: f2 binaria
++    CALL gen_pick
++    ST r1, r0, RV_F
++    JMP glp_c
++glp_mr:
++    LI r1, RL_N                 ; MAPRED: identidad, o una unaria si hay y sale el 50%
++    ST r1, r0, RV_F
++    LI r3, 2
++    CALL rand_n
++    JZ r1, glp_ok
++    LI r1, 1
++    CALL gen_pick
++    MOV r2, r1
++    ADDI r2, -255
++    JZ r2, glp_ok
++    ST r1, r0, RV_F
++    JMP glp_ok
++glp_c:
++    LD r1, r0, RV_F
++    ADDI r1, -255
++    JZ r1, glp_x                ; falta una pieza: se cae a receta normal
++glp_ok:
++    LD r1, r0, RV_N
++    ST r1, r0, V_GN
++    LI r1, 1
++    ST r1, r0, V_GL
++glp_x:
++    POP lr
++    RET
++
++gen_lev_emit:                   ; arma en PRO el primer módulo de la receta con el operador elegido
++    PUSH lr
++    LD r1, r0, V_GLK
++    JZ r1, gle_m
++    SEQI r1, 1
++    JNZ r1, gle_p
++    CALL cand_bucle
++    POP lr
++    RET
++gle_m:
++    CALL cand_mapred
++    POP lr
++    RET
++gle_p:
++    CALL cand_pares
++    POP lr
++    RET
++
+ IMMOP:      .word OP_ADDI, OP_ADDI, OP_MULI, OP_ANDI, OP_ORI, OP_XORI, OP_SHLI, OP_SHRI, OP_MODI, OP_SLTI, OP_SEQI, OP_DIVI
+ .endif
+ 
+@@ -7695,6 +7828,9 @@
+     SEQI r1, 0
+     ADDI r1, 2
+     ST r1, r0, V_GN             ; nin = 2 (nivel 1) o 3 (niveles 2 y 3)
++.ifnot MODO
++    CALL gen_lev_plan
++.endif
+     LI r1, 15
+     ST r1, r0, V_KIND
+     LI r1, 0
+@@ -7703,6 +7839,15 @@
+ gm_m:                           ; ---- módulo i de la receta
+     LD r1, r0, V_GI
+     ST r1, r0, V_SLOT
++.ifnot MODO
++    LD r1, r0, V_GI
++    JNZ r1, gm_nl
++    LD r1, r0, V_GL
++    JZ r1, gm_nl
++    CALL gen_lev_emit           ; slot 0 con pieza levantada (los siguientes módulos encadenan sobre c7)
++    JMP gm_ins
++gm_nl:
++.endif
+     LI r3, 4
+     CALL rand_n
+     JZ r1, gm_sel               ; 25%: selector

@@ -1,3 +1,8 @@
 maquina
 *.img
 !v7/disco-o.img
+*.bin
+*.o
+*.elf
+maquina_c
+arranque*.img

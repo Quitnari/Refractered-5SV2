@@ -1,0 +1,283 @@
+--- ../sistema_v4_estable/kernel.asm	2026-12-14 14:46:07.202784000 -0300
++++ kernel.asm	2026-12-14 19:28:22.370608380 -0300
+@@ -4299,7 +4299,7 @@
+ ;  Cada módulo armado pasa por el mismo verificar que cualquier otro candidato.
+ ; =====================================================================
+ .ifnot MODO
+-.equ RL_N,      16               ; piezas en la tabla
++.equ RL_N,      18               ; piezas en la tabla
+ .equ RL_ENT,    12               ; [nº de slots, nº de entradas, 5 palabras slot A, 5 palabras slot B]
+ .equ RL_DESDE,  8                ; solo se guardan piezas de los acertijos (misión >= 8) y de las inventadas
+ .equ P_RLIB,    PERS+800
+@@ -4639,11 +4639,96 @@
+     POP lr
+     RET
+ 
+-cand_pares:                     ; c7 = op2 sobre f2(c_i, c_i+1) para cada par vecino
++st_put:                         ; r1 = a, r2 = b -> agrega el par a la tabla
++    LD r3, r0, RV_NT
++    SHLI r3, 1
++    ST r1, r3, RV_TT
++    ST r2, r3, RV_TT+1
++    LD r3, r0, RV_NT
++    ADDI r3, 1
++    ST r3, r0, RV_NT
++    RET
++
++st_terms:                       ; llena RV_TT / RV_NT para la estencila RV_ST y nin = RV_N
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, RV_NT
++    ST r1, r0, RV_K
++    LD r1, r0, RV_ST
++    SEQI r1, 4
++    JZ r1, stt_n
++    LD r1, r0, RV_N
++    ADDI r1, -3
++    JNZ r1, stt_x               ; todos los pares: solo con 3 entradas (con 4 no cabe en 16 palabras)
++    LI r1, 0
++    LI r2, 1
++    CALL st_put
++    LI r1, 0
++    LI r2, 2
++    CALL st_put
++    LI r1, 1
++    LI r2, 2
++    CALL st_put
++    JMP stt_x
++stt_n:
++    LD r1, r0, RV_N
++    ADDI r1, -1                 ; cantidad de términos: n-1 (n-2 con salto de 2)
++    LD r2, r0, RV_ST
++    SEQI r2, 1
++    JZ r2, stt_c
++    ADDI r1, -1
++stt_c:
++    ST r1, r0, RV_S
++stt_l:
++    LD r1, r0, RV_K
++    LD r2, r0, RV_S
++    SLT r1, r2
++    JZ r1, stt_x
++    LD r1, r0, RV_K             ; i
++    LD r4, r0, RV_ST
++    JNZ r4, stt_a1
++    MOV r2, r1                  ; vecinos: (i, i+1)
++    ADDI r2, 1
++    JMP stt_p
++stt_a1:
++    MOV r3, r4
++    SEQI r3, 1
++    JZ r3, stt_a2
++    MOV r2, r1                  ; salto de 2: (i, i+2)
++    ADDI r2, 2
++    JMP stt_p
++stt_a2:
++    SEQI r4, 2
++    JZ r4, stt_a3
++    MOV r2, r1                  ; contra la primera: (0, i+1)
++    ADDI r2, 1
++    LI r1, 0
++    JMP stt_p
++stt_a3:
++    LD r2, r0, RV_N             ; contra la última: (i, n-1)
++    ADDI r2, -1
++stt_p:
++    CALL st_put
++    LD r1, r0, RV_K
++    ADDI r1, 1
++    ST r1, r0, RV_K
++    JMP stt_l
++stt_x:
++    POP lr
++    RET
++
++cand_pares:                     ; c7 = op2 sobre f2(a, b) para cada par (a, b) de la estencila RV_ST
+     PUSH lr
++    CALL st_terms
+     LI r1, 0
+     ST r1, r0, PRO_N
+     ST r1, r0, RV_I
++    LD r1, r0, RV_NT
++    JNZ r1, cpr_l
++    LI r1, 31                   ; la estencila no existe para esta aridad
++    ST r1, r0, PRO_N
++    POP lr
++    RET
+ cpr_l:
+     LD r1, r0, RV_I
+     LI r2, 2
+@@ -4651,9 +4736,10 @@
+     LI r2, 1
+ cpr_r:
+     ST r2, r0, V_LR
+-    LD r1, r0, RV_I
+-    MOV r2, r1
+-    ADDI r2, 1
++    LD r3, r0, RV_I
++    SHLI r3, 1
++    LD r1, r3, RV_TT
++    LD r2, r3, RV_TT+1
+     LD r3, r0, RV_M2
+     JZ r3, cpr_a
+     ST r2, r0, V_LA
+@@ -4683,8 +4769,7 @@
+     LD r1, r0, RV_I
+     ADDI r1, 1
+     ST r1, r0, RV_I
+-    LD r2, r0, RV_N
+-    ADDI r2, -1
++    LD r2, r0, RV_NT
+     SLT r1, r2
+     JNZ r1, cpr_l
+     CALL emit_fin
+@@ -4833,6 +4918,36 @@
+     POP lr
+     RET
+ 
++top_cero:                       ; r1 = 1 si algún candidato del top ya tiene error 0
++    LI r3, TOPK
++tc_l:
++    ADDI r3, -1
++    LD r1, r3, TOPE
++    JZ r1, tc_si
++    JNZ r3, tc_l
++    LI r1, 0
++    RET
++tc_si:
++    LI r1, 1
++    RET
++
++rl_ocupadas:                    ; r1 = cuántas entradas de P_RLIB están en uso
++    LI r2, 0
++    LI r3, 0
++ro_l:
++    MOV r4, r3
++    MULI r4, RL_ENT
++    LD r1, r4, P_RLIB
++    JZ r1, ro_n
++    ADDI r2, 1
++ro_n:
++    ADDI r3, 1
++    MOV r1, r3
++    SLTI r1, RL_N
++    JNZ r1, ro_l
++    MOV r1, r2
++    RET
++
+ enum_pares:
+     PUSH lr
+     LD r1, r0, V_EN
+@@ -4841,6 +4956,20 @@
+     SLTI r1, 3
+     JNZ r1, epa_x
+     LI r1, 0
++    ST r1, r0, RV_ST
++epa_s:
++    LD r1, r0, RV_ST
++    JZ r1, epa_go               ; la de vecinos siempre se prueba
++    SEQI r1, 4
++    JZ r1, epa_nt
++    LD r1, r0, RV_N
++    ADDI r1, -3
++    JNZ r1, epa_sk              ; todos los pares solo existe con 3 entradas: ni se arma
++epa_nt:
++    CALL top_cero
++    JNZ r1, epa_sk              ; ya hay un candidato sin error en el entrenamiento: no se busca más
++epa_go:
++    LI r1, 0
+     ST r1, r0, RV_F
+ epa_f:
+     LD r1, r0, RV_F
+@@ -4884,6 +5013,12 @@
+     ST r1, r0, RV_F
+     SLTI r1, RL_N
+     JNZ r1, epa_f
++epa_sk:
++    LD r1, r0, RV_ST
++    ADDI r1, 1
++    ST r1, r0, RV_ST
++    SLTI r1, 5
++    JNZ r1, epa_s
+ epa_x:
+     POP lr
+     RET
+@@ -5204,12 +5339,41 @@
+     LI r4, 0
+     LI r5, OP_SEQ
+     CALL rl_slot
++    LI r1, 1                    ; "c1 SEQ c0" (igual)
++    ST r1, r0, P_RLIB+24
++    LI r1, 2
++    ST r1, r0, P_RLIB+25
++    LI r1, P_RLIB+26
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_SEQ
++    CALL rl_slot
++    LI r1, 2                    ; su negación (distinto)
++    ST r1, r0, P_RLIB+36
++    LI r1, 2
++    ST r1, r0, P_RLIB+37
++    LI r1, P_RLIB+38
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_SEQ
++    CALL rl_slot
++    LI r1, P_RLIB+43
++    LI r2, CH+7
++    LI r3, OP_LI
++    LI r4, 0
++    LI r5, OP_SEQ
++    CALL rl_slot
+     POP lr
+     RET
+ 
+ .equ V_GL,      VARS+194         ; 1 = esta receta empieza con una pieza levantada
+ .equ V_GLK,     VARS+195         ; 0 MAPRED, 1 PARES, 2 BUCLE
+ .equ V_GLR,     VARS+196
++.equ RV_ST,     VARS+197         ; estencila de PARES: 0 vecinos, 1 salto de 2, 2 contra la primera, 3 contra la última, 4 todos los pares (solo nin=3)
++.equ RV_NT,     VARS+198         ; cantidad de términos
++.equ RV_TT,     VARS+215         ; hasta 6 pares (a,b)
+ 
+ gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
+     PUSH lr
+@@ -5277,6 +5441,9 @@
+     LI r3, 2
+     CALL rand_n
+     ST r1, r0, RV_Y
++    LI r3, 5
++    CALL rand_n
++    ST r1, r0, RV_ST
+     LI r1, 2
+     CALL gen_pick               ; op2: binaria de 1 slot
+     ST r1, r0, RV_O
+@@ -8898,6 +9065,15 @@
+     ST r1, r0, V_PI
+     SLTI r1, NKIND
+     JNZ r1, ir_l
++.ifnot MODO
++    CALL putnl
++    LI r1, str_rl
++    CALL puts
++    CALL rl_ocupadas
++    CALL putn
++    LI r1, str_rl2
++    CALL puts
++.endif
+     CALL putnl
+     LI r1, str_gres
+     CALL puts
+@@ -9557,6 +9733,10 @@
+ str_gen:    .str "misión inventada por el sistema"
+ str_genh:   .str "-- el sistema inventa una misión (nivel "
+ str_genh2:  .str "); receta oculta, solo para el informe:\n"
++.ifnot MODO
++str_rl:     .str "  biblioteca del levantamiento: "
++str_rl2:    .str " de 18 piezas"
++.endif
+ str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
+ str_niv:    .str "nivel "
+ str_acum:   .str "acumulador: c7 "

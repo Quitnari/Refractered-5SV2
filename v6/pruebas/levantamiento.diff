@@ -1,0 +1,1320 @@
+--- ../sistema_v3_estable/kernel.asm	2026-12-14 02:45:35.515920000 -0300
++++ kernel.asm	2026-12-14 14:10:49.447269749 -0300
+@@ -82,7 +82,11 @@
+ .equ KSECT,         64           ; el cargador lee los sectores 1..KSECT-1 (código del kernel: hasta 16384 palabras)
+ .equ SAVE_SEC,      128          ; primer sector de disco donde se guarda la memoria
+ .equ PERS_SECT,     4            ; cuántos sectores ocupa la memoria persistente (1024 palabras)
++.if MODO
+ .equ MAGIC,         0x53595340
++.else
++.equ MAGIC,         0x53595341            ; MODO=0 con levantamiento: cambia el formato de PERS (P_RLIB), un disco v3 no se reanuda
++.endif
+ .equ PODAR,         1            ; 1 = al cumplir una misión, quitar los módulos que sobran
+ .equ LIB_N,         16           ; piezas que caben en la biblioteca
+ .equ LIB_ENT,       18           ; palabras por pieza: [puntaje, nº instrucciones, 16 palabras]
+@@ -4111,6 +4115,7 @@
+ ; ---- ACUMULADOR (9 palabras):  c7 = c7 <acc> [NO] (cA <op> B)
+ ;      0 LD r1,c7  1 LD r2,cA  2 LD r3,cB | LI r3,k  3 <op> r2,r3  4 XORI r2,1 | ADDI r2,0  5 <acc> r1,r2  6 ST r1,c7  7 (relleno)  8 RET
+ ;      con acc = MOV el acumulador se FIJA (c7 = ...) en lugar de acumular
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ cand_fold:
+     PUSH lr
+     LI r1, OP_LD
+@@ -4192,10 +4197,12 @@
+     ST r1, r0, PRO_N
+     POP lr
+     RET
++.endif
+ 
+ ; ---- BUCLE FILTRADO (12 palabras): suma el contador solo si (contador & máscara) cumple una condición
+ ;      0 LI r1,init  1 LD r3,c<cuenta>  2 ANDI r3,7  3 JZ r3,+6  4 MOV r4,r3  5 ANDI r4,máscara  6 JNZ|JZ r4,+1
+ ;      7 <op> r1,r3  8 ADDI r3,-1  9 JNZ r3,-6  10 ST r1,c7  11 RET
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ cand_bf:
+     PUSH lr
+     LD r4, r0, V_FA
+@@ -4284,7 +4291,1059 @@
+     ST r1, r0, PRO_N
+     POP lr
+     RET
++.endif
++
++; =====================================================================
++;  LEVANTAMIENTO (solo MODO=0): los acertijos de 1-2 entradas ya resueltos quedan en P_RLIB (tabla propia, sin
++;  evicción) y tres operadores generales los componen en UN módulo: MAPRED, PARES y BUCLE con filtro.
++;  Cada módulo armado pasa por el mismo verificar que cualquier otro candidato.
++; =====================================================================
++.ifnot MODO
++.equ RL_N,      16               ; piezas en la tabla
++.equ RL_ENT,    12               ; [nº de slots, nº de entradas, 5 palabras slot A, 5 palabras slot B]
++.equ RL_DESDE,  8                ; solo se guardan piezas de los acertijos (misión >= 8) y de las inventadas
++.equ P_RLIB,    PERS+800
++.equ RV_K,      VARS+170
++.equ RV_P,      VARS+171
++.equ RV_S,      VARS+172
++.equ RV_OR,     VARS+173
++.equ V_LPC,     VARS+174
++.equ V_LA,      VARS+175
++.equ V_LB,      VARS+176
++.equ V_LR,      VARS+177
++.equ V_LT,      VARS+178
++.equ RV_I,      VARS+179
++.equ RV_F,      VARS+180
++.equ RV_O,      VARS+181
++.equ RV_M,      VARS+182
++.equ RV_M2,     VARS+183
++.equ RV_N,      VARS+184
++.equ RV_ACC,    VARS+185
++.equ RV_NEW,    VARS+186
++.equ RV_TMP,    VARS+187
++.equ RV_J2,     VARS+188
++.equ RV_PP,     VARS+189
++.equ RV_Y,      VARS+190
++.equ RV_NS,     VARS+191
++.equ RV_T1,     VARS+192
++.equ RV_E,      VARS+200         ; 12 palabras: la entrada candidata a guardarse
++
++emit_w:                         ; r1 = palabra -> se agrega a PRO (si se llena, el tamaño queda en 31 y verificar la rechaza)
++    LD r2, r0, PRO_N
++    MOV r3, r2
++    SLTI r3, 28
++    JNZ r3, ew_ok
++    LI r2, 31
++    ST r2, r0, PRO_N
++    RET
++ew_ok:
++    ST r1, r2, PRO_W
++    ADDI r2, 1
++    ST r2, r0, PRO_N
++    RET
+ 
++emit_i:                         ; r1=op r2=rd r3=rs r4=imm
++    PUSH lr
++    CALL armar
++    CALL emit_w
++    POP lr
++    RET
++
++emit_fin:                       ; ST r1 -> c7 ; RET
++    PUSH lr
++    LI r1, OP_ST
++    LI r2, 1
++    LI r3, 0
++    LI r4, CH+7
++    CALL emit_i
++    LI r1, OP_RET
++    LI r2, 0
++    LI r3, 0
++    LI r4, 0
++    CALL emit_i
++    POP lr
++    RET
++
++patch_imm:                      ; r1 = índice en PRO_W, r2 = nuevo imm
++    PUSH lr
++    ST r1, r0, RV_T1
++    LD r1, r1, PRO_W
++    CALL w_setimm
++    LD r2, r0, RV_T1
++    ST r1, r2, PRO_W
++    POP lr
++    RET
++
++; emite el código de la pieza V_LPC con A = V_LA y B = V_LB (descriptor: 0..7 canal, 16+r registro).
++; El valor queda en el registro V_LR; V_LT es el temporal del operando. Una pieza = hasta 2 slots de 5 palabras:
++;   LD r1,c(s) ; LD r2,c(t) | LI r2,k ; OP r1,r2 ; ST r1,c7 ; RET      (s = 7 en el 2º slot: el valor ya está en el registro)
++emit_piece:
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, RV_K
++ep_l:
++    LD r1, r0, RV_K
++    LD r2, r0, V_LPC
++    LD r2, r2, 0
++    SLT r1, r2
++    JZ r1, ep_fin
++    LD r1, r0, RV_K
++    MULI r1, 5
++    LD r2, r0, V_LPC
++    ADD r1, r2
++    ADDI r1, 2
++    ST r1, r0, RV_P
++    LD r2, r1, 0
++    ANDI r2, 65535
++    ADDI r2, 0-CH
++    ST r2, r0, RV_S
++    LD r3, r0, RV_K
++    JZ r3, ep_carga
++    SEQI r2, 7
++    JNZ r2, ep_op
++ep_carga:
++    LD r2, r0, RV_S
++    SEQI r2, 0
++    JNZ r2, ep_ca
++    LD r4, r0, V_LB
++    JMP ep_cb
++ep_ca:
++    LD r4, r0, V_LA
++ep_cb:
++    MOV r2, r4
++    SLTI r2, 16
++    JZ r2, ep_reg
++    ADDI r4, CH
++    LI r1, OP_LD
++    LD r2, r0, V_LR
++    LI r3, 0
++    CALL emit_i
++    JMP ep_op
++ep_reg:
++    ADDI r4, -16
++    LD r2, r0, V_LR
++    MOV r3, r4
++    SUB r3, r2
++    JZ r3, ep_op
++    LI r1, OP_MOV
++    MOV r3, r4
++    LI r4, 0
++    CALL emit_i
++ep_op:
++    LD r1, r0, RV_P
++    LD r2, r1, 1
++    MOV r3, r2
++    SHRI r3, 24
++    SEQI r3, OP_LI
++    JNZ r3, ep_const
++    ANDI r2, 65535
++    ADDI r2, 0-CH
++    MOV r3, r2
++    SEQI r3, 7
++    JZ r3, ep_o1
++    LD r4, r0, V_LR
++    ADDI r4, 16
++    JMP ep_o3
++ep_o1:
++    SEQI r2, 0
++    JNZ r2, ep_o2
++    LD r4, r0, V_LB
++    JMP ep_o3
++ep_o2:
++    LD r4, r0, V_LA
++ep_o3:
++    MOV r2, r4
++    SLTI r2, 16
++    JZ r2, ep_o4
++    ADDI r4, CH
++    LI r1, OP_LD
++    LD r2, r0, V_LT
++    LI r3, 0
++    CALL emit_i
++    LD r4, r0, V_LT
++    JMP ep_o5
++ep_o4:
++    ADDI r4, -16
++ep_o5:
++    ST r4, r0, RV_OR
++    LD r1, r0, RV_P
++    LD r1, r1, 2
++    SHRI r1, 24
++    LD r2, r0, V_LR
++    LD r3, r0, RV_OR
++    LI r4, 0
++    CALL emit_i
++    JMP ep_sig
++ep_const:
++    LD r1, r0, RV_P
++    LD r4, r1, 1
++    ANDI r4, 65535
++    LD r1, r1, 2
++    SHRI r1, 24
++    MOV r2, r1
++    SEQI r2, OP_SUB
++    JZ r2, ep_c1
++    LI r1, OP_ADDI
++    LI r2, 0
++    SUB r2, r4
++    MOV r4, r2
++    JMP ep_c2
++ep_c1:
++    LD r1, r1, IMMOP-4
++ep_c2:
++    LD r2, r0, V_LR
++    LI r3, 0
++    CALL emit_i
++ep_sig:
++    LD r1, r0, RV_K
++    ADDI r1, 1
++    ST r1, r0, RV_K
++    JMP ep_l
++ep_fin:
++    POP lr
++    RET
++
++comb_set:                       ; combina acumulador (RV_ACC) y valor nuevo (RV_NEW) con la pieza V_LPC (de 1 slot)
++    LD r1, r0, RV_M
++    JNZ r1, cs_m1
++    LD r2, r0, RV_ACC
++    ADDI r2, 16
++    ST r2, r0, V_LA
++    LD r2, r0, RV_NEW
++    ADDI r2, 16
++    ST r2, r0, V_LB
++    JMP cs_g
++cs_m1:
++    LD r2, r0, RV_NEW
++    ADDI r2, 16
++    ST r2, r0, V_LA
++    LD r2, r0, RV_ACC
++    ADDI r2, 16
++    ST r2, r0, V_LB
++cs_g:
++    LD r1, r0, V_LPC
++    LD r1, r1, 2
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    JNZ r1, cs_rb
++    LD r2, r0, V_LA
++    JMP cs_r
++cs_rb:
++    LD r2, r0, V_LB
++cs_r:
++    ADDI r2, -16
++    ST r2, r0, V_LR             ; el resultado se calcula en el registro del primer valor
++    LD r2, r0, RV_TMP
++    ST r2, r0, V_LT
++    RET
++
++emit_comb:
++    PUSH lr
++    CALL comb_set
++    CALL emit_piece
++    LD r1, r0, V_LR
++    LD r2, r0, RV_ACC
++    SUB r1, r2
++    JZ r1, ec_x
++    LI r1, OP_MOV
++    LD r2, r0, RV_ACC
++    LD r3, r0, V_LR
++    LI r4, 0
++    CALL emit_i
++ec_x:
++    POP lr
++    RET
++
++rl_cls:                         ; r1 = índice -> r1 = máscara: 1 unaria, 2 binaria de 1 slot, 4 binaria
++    MULI r1, RL_ENT
++    ADDI r1, P_RLIB
++    LD r2, r1, 0
++    JZ r2, rc_0
++    LD r3, r1, 1
++    MOV r4, r3
++    SEQI r4, 1
++    JZ r4, rc_b
++    LI r1, 1
++    RET
++rc_b:
++    SEQI r3, 2
++    JZ r3, rc_0
++    SEQI r2, 1
++    JZ r2, rc_b2
++    LI r1, 6
++    RET
++rc_b2:
++    LI r1, 4
++    RET
++rc_0:
++    LI r1, 0
++    RET
++
++set_lpc:                        ; r1 = índice -> V_LPC
++    MULI r1, RL_ENT
++    ADDI r1, P_RLIB
++    ST r1, r0, V_LPC
++    RET
++
++cand_mapred:                    ; c7 = op2( f(c0), f(c1), ... )  con f = identidad (RV_F = RL_N) o una pieza unaria
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, PRO_N
++    ST r1, r0, RV_I
++cmr_l:
++    LD r1, r0, RV_I
++    LI r2, 2
++    JNZ r1, cmr_r
++    LI r2, 1
++cmr_r:
++    ST r2, r0, V_LR
++    LD r1, r0, RV_F
++    SEQI r1, RL_N
++    JZ r1, cmr_p
++    LI r1, OP_LD
++    LD r2, r0, V_LR
++    LI r3, 0
++    LD r4, r0, RV_I
++    ADDI r4, CH
++    CALL emit_i
++    JMP cmr_c
++cmr_p:
++    LD r1, r0, RV_I
++    ST r1, r0, V_LA
++    ST r1, r0, V_LB
++    LI r1, 3
++    ST r1, r0, V_LT
++    LD r1, r0, RV_F
++    CALL set_lpc
++    CALL emit_piece
++cmr_c:
++    LD r1, r0, RV_I
++    JZ r1, cmr_n
++    LI r1, 1
++    ST r1, r0, RV_ACC
++    LI r1, 2
++    ST r1, r0, RV_NEW
++    LI r1, 3
++    ST r1, r0, RV_TMP
++    LD r1, r0, RV_O
++    CALL set_lpc
++    CALL emit_comb
++cmr_n:
++    LD r1, r0, RV_I
++    ADDI r1, 1
++    ST r1, r0, RV_I
++    LD r2, r0, RV_N
++    SLT r1, r2
++    JNZ r1, cmr_l
++    CALL emit_fin
++    POP lr
++    RET
++
++cand_pares:                     ; c7 = op2 sobre f2(c_i, c_i+1) para cada par vecino
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, PRO_N
++    ST r1, r0, RV_I
++cpr_l:
++    LD r1, r0, RV_I
++    LI r2, 2
++    JNZ r1, cpr_r
++    LI r2, 1
++cpr_r:
++    ST r2, r0, V_LR
++    LD r1, r0, RV_I
++    MOV r2, r1
++    ADDI r2, 1
++    LD r3, r0, RV_M2
++    JZ r3, cpr_a
++    ST r2, r0, V_LA
++    ST r1, r0, V_LB
++    JMP cpr_b
++cpr_a:
++    ST r1, r0, V_LA
++    ST r2, r0, V_LB
++cpr_b:
++    LI r1, 3
++    ST r1, r0, V_LT
++    LD r1, r0, RV_F
++    CALL set_lpc
++    CALL emit_piece
++    LD r1, r0, RV_I
++    JZ r1, cpr_n
++    LI r1, 1
++    ST r1, r0, RV_ACC
++    LI r1, 2
++    ST r1, r0, RV_NEW
++    LI r1, 3
++    ST r1, r0, RV_TMP
++    LD r1, r0, RV_O
++    CALL set_lpc
++    CALL emit_comb
++cpr_n:
++    LD r1, r0, RV_I
++    ADDI r1, 1
++    ST r1, r0, RV_I
++    LD r2, r0, RV_N
++    ADDI r2, -1
++    SLT r1, r2
++    JNZ r1, cpr_l
++    CALL emit_fin
++    POP lr
++    RET
++
++cand_bucle:                     ; acc = init ; repetir x veces (contador i): si filtro(i) [no] salta ; acc = op2(acc, i)
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, PRO_N
++    LI r1, OP_LI
++    LI r2, 1
++    LI r3, 0
++    LD r4, r0, RV_Y
++    CALL emit_i
++    LI r1, OP_LD
++    LI r2, 3
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LI r1, OP_ANDI
++    LI r2, 3
++    LI r3, 0
++    LI r4, 7
++    CALL emit_i
++    LI r1, OP_JZ
++    LI r2, 3
++    LI r3, 0
++    LI r4, 0
++    CALL emit_i
++    LI r1, 19
++    ST r1, r0, V_LA
++    ST r1, r0, V_LB
++    LI r1, 4
++    ST r1, r0, V_LR
++    LI r1, 5
++    ST r1, r0, V_LT
++    LD r1, r0, RV_F
++    CALL set_lpc
++    CALL emit_piece
++    LD r1, r0, PRO_N
++    ST r1, r0, RV_J2
++    LD r1, r0, RV_PP
++    JNZ r1, cb_pz
++    LI r1, OP_JNZ
++    JMP cb_pw
++cb_pz:
++    LI r1, OP_JZ
++cb_pw:
++    LI r2, 4
++    LI r3, 0
++    LI r4, 0
++    CALL emit_i
++    LI r1, 1
++    ST r1, r0, RV_ACC
++    LI r1, 3
++    ST r1, r0, RV_NEW
++    LI r1, 5
++    ST r1, r0, RV_TMP
++    LD r1, r0, RV_O
++    CALL set_lpc
++    CALL comb_set
++    LD r1, r0, V_LR
++    ADDI r1, -1
++    JZ r1, cb_ok                ; el resultado tiene que quedar en el acumulador (no pisar el contador)
++    LI r1, 31
++    ST r1, r0, PRO_N
++    POP lr
++    RET
++cb_ok:
++    CALL emit_comb
++    LD r2, r0, PRO_N
++    LD r1, r0, RV_J2
++    SUB r2, r1
++    ADDI r2, -1
++    CALL patch_imm
++    LI r1, OP_ADDI
++    LI r2, 3
++    LI r3, 0
++    LI r4, 65535
++    CALL emit_i
++    LD r4, r0, PRO_N
++    LI r1, 3
++    SUB r1, r4
++    MOV r4, r1
++    LI r1, OP_JNZ
++    LI r2, 3
++    LI r3, 0
++    CALL emit_i
++    LD r2, r0, PRO_N
++    ADDI r2, -4
++    LI r1, 3
++    CALL patch_imm
++    CALL emit_fin
++    POP lr
++    RET
++
++enum_mapred:
++    PUSH lr
++    LD r1, r0, V_EN
++    ADDI r1, -1
++    ST r1, r0, RV_N
++    SLTI r1, 2
++    JNZ r1, emr_x
++    LI r1, 0
++    ST r1, r0, RV_F
++emr_f:
++    LD r1, r0, RV_F
++    SEQI r1, RL_N
++    JNZ r1, emr_fok
++    LD r1, r0, RV_F
++    CALL rl_cls
++    ANDI r1, 1
++    JZ r1, emr_fn
++emr_fok:
++    LI r1, 0
++    ST r1, r0, RV_O
++emr_o:
++    LD r1, r0, RV_O
++    CALL rl_cls
++    ANDI r1, 2
++    JZ r1, emr_on
++    LI r1, 0
++    ST r1, r0, RV_M
++emr_m:
++    CALL cand_mapred
++    CALL probar_candidato
++    LD r1, r0, RV_M
++    ADDI r1, 1
++    ST r1, r0, RV_M
++    SLTI r1, 2
++    JNZ r1, emr_m
++emr_on:
++    LD r1, r0, RV_O
++    ADDI r1, 1
++    ST r1, r0, RV_O
++    SLTI r1, RL_N
++    JNZ r1, emr_o
++emr_fn:
++    LD r1, r0, RV_F
++    ADDI r1, 1
++    ST r1, r0, RV_F
++    SLTI r1, RL_N+1
++    JNZ r1, emr_f
++emr_x:
++    POP lr
++    RET
++
++enum_pares:
++    PUSH lr
++    LD r1, r0, V_EN
++    ADDI r1, -1
++    ST r1, r0, RV_N
++    SLTI r1, 3
++    JNZ r1, epa_x
++    LI r1, 0
++    ST r1, r0, RV_F
++epa_f:
++    LD r1, r0, RV_F
++    CALL rl_cls
++    ANDI r1, 4
++    JZ r1, epa_fn
++    LI r1, 0
++    ST r1, r0, RV_M2
++epa_m2:
++    LI r1, 0
++    ST r1, r0, RV_O
++epa_o:
++    LD r1, r0, RV_O
++    CALL rl_cls
++    ANDI r1, 2
++    JZ r1, epa_on
++    LI r1, 0
++    ST r1, r0, RV_M
++epa_m:
++    CALL cand_pares
++    CALL probar_candidato
++    LD r1, r0, RV_M
++    ADDI r1, 1
++    ST r1, r0, RV_M
++    SLTI r1, 2
++    JNZ r1, epa_m
++epa_on:
++    LD r1, r0, RV_O
++    ADDI r1, 1
++    ST r1, r0, RV_O
++    SLTI r1, RL_N
++    JNZ r1, epa_o
++    LD r1, r0, RV_M2
++    ADDI r1, 1
++    ST r1, r0, RV_M2
++    SLTI r1, 2
++    JNZ r1, epa_m2
++epa_fn:
++    LD r1, r0, RV_F
++    ADDI r1, 1
++    ST r1, r0, RV_F
++    SLTI r1, RL_N
++    JNZ r1, epa_f
++epa_x:
++    POP lr
++    RET
++
++enum_bucle:
++    PUSH lr
++    LD r1, r0, V_EN
++    ADDI r1, -1
++    SEQI r1, 1
++    JZ r1, eb_x
++    LI r1, 0
++    ST r1, r0, RV_F
++eb_f:
++    LD r1, r0, RV_F
++    CALL rl_cls
++    ANDI r1, 1
++    JZ r1, eb_fn
++    LI r1, 0
++    ST r1, r0, RV_O
++eb_o:
++    LD r1, r0, RV_O
++    CALL rl_cls
++    ANDI r1, 2
++    JZ r1, eb_on
++    LI r1, 0
++    ST r1, r0, RV_M
++eb_m:
++    LI r1, 0
++    ST r1, r0, RV_PP
++eb_p:
++    LI r1, 0
++    ST r1, r0, RV_Y
++eb_y:
++    CALL cand_bucle
++    CALL probar_candidato
++    LD r1, r0, RV_Y
++    ADDI r1, 1
++    ST r1, r0, RV_Y
++    SLTI r1, 2
++    JNZ r1, eb_y
++    LD r1, r0, RV_PP
++    ADDI r1, 1
++    ST r1, r0, RV_PP
++    SLTI r1, 2
++    JNZ r1, eb_p
++    LD r1, r0, RV_M
++    ADDI r1, 1
++    ST r1, r0, RV_M
++    SLTI r1, 2
++    JNZ r1, eb_m
++eb_on:
++    LD r1, r0, RV_O
++    ADDI r1, 1
++    ST r1, r0, RV_O
++    SLTI r1, RL_N
++    JNZ r1, eb_o
++eb_fn:
++    LD r1, r0, RV_F
++    ADDI r1, 1
++    ST r1, r0, RV_F
++    SLTI r1, RL_N
++    JNZ r1, eb_f
++eb_x:
++    POP lr
++    RET
++
++enum_lev:
++    PUSH lr
++    CALL enum_mapred
++    CALL enum_pares
++    CALL enum_bucle
++    POP lr
++    RET
++
++; ---- guardar en P_RLIB la cadena recién resuelta si es una pieza limpia (1-2 slots de 5 palabras, solo c0..c(nin-1)) ----
++rl_canal:                       ; r1 = imm de un LD, r2 = 1 si se permite c7 -> r1 = 1 si el canal vale (entrada < nin, o c7 permitido)
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    ANDI r1, 65535
++    MOV r3, r1
++    SEQI r3, 7
++    JZ r3, rk_n
++    MOV r1, r2
++    RET
++rk_n:
++    LD r4, r0, RV_N
++    SLT r1, r4
++    RET
++
++rlib_guardar:
++    PUSH lr
++    LD r1, r0, P_MIS
++    SLTI r1, RL_DESDE
++    JNZ r1, rg_x
++    CALL base_mision
++    LD r1, r1, 1
++    ST r1, r0, RV_N
++    ADDI r1, -1
++    SLTI r1, 2
++    JZ r1, rg_x                 ; solo 1 o 2 entradas
++    LI r1, 0
++    ST r1, r0, RV_NS
++    LI r2, 12
++rg_z:
++    ADDI r2, -1
++    ST r1, r2, RV_E
++    JNZ r2, rg_z
++    ST r1, r0, RV_K
++rg_l:
++    LD r1, r0, RV_K
++    SLTI r1, NSLOT
++    JZ r1, rg_ch
++    LD r1, r0, RV_K
++    LD r2, r1, P_EST
++    JZ r2, rg_n
++    LD r2, r0, RV_NS
++    SLTI r2, 2
++    JZ r2, rg_x                 ; ya hay 2 slots: con 3 no se guarda
++    LD r1, r0, RV_K
++    LD r2, r1, P_NC
++    ADDI r2, -5
++    JNZ r2, rg_x
++    SHLI r1, 4
++    ADDI r1, P_MODS
++    ST r1, r0, RV_P             ; r = módulo
++    LD r2, r1, 0
++    SHRI r2, 16
++    LI r3, OP_LD
++    SHLI r3, 8
++    ADDI r3, 16
++    SUB r2, r3
++    JNZ r2, rg_x                ; w0 = LD r1, r0, imm
++    LD r2, r1, 1
++    SHRI r2, 16
++    LD r3, r0, RV_P
++    LD r3, r3, 1
++    SHRI r3, 24
++    SEQI r3, OP_LI
++    JZ r3, rg_w1d
++    LI r3, OP_LI
++    JMP rg_w1c
++rg_w1d:
++    LI r3, OP_LD
++rg_w1c:
++    SHLI r3, 8
++    ADDI r3, 32
++    SUB r2, r3
++    JNZ r2, rg_x                ; w1 = LI r2,k | LD r2,r0,c
++    LD r1, r0, RV_P
++    LD r2, r1, 2
++    MOV r3, r2
++    ANDI r3, 65535
++    JNZ r3, rg_x
++    MOV r3, r2
++    SHRI r3, 16
++    ANDI r3, 255
++    ADDI r3, -18
++    JNZ r3, rg_x                ; w2 = OP r1, r2
++    SHRI r2, 24
++    MOV r3, r2
++    SLTI r3, 4
++    JNZ r3, rg_x
++    SLTI r2, 16
++    JZ r2, rg_x                 ; opcode 4..15
++    LD r1, r0, RV_P
++    LD r2, r1, 3
++    LI r3, OP_ST
++    SHLI r3, 24
++    LI r4, 1
++    SHLI r4, 20
++    OR r3, r4
++    ADDI r3, CH+7
++    SUB r2, r3
++    JNZ r2, rg_x
++    LD r2, r1, 4
++    LI r3, OP_RET
++    SHLI r3, 24
++    SUB r2, r3
++    JNZ r2, rg_x
++    ; canales: origen (w0) y operando (w1 si es LD); c7 solo desde el 2º slot
++    LD r2, r0, RV_NS
++    MOV r4, r2                  ; r4 = 0 en el 1er slot, 1 en el 2º
++    LD r1, r0, RV_P
++    LD r1, r1, 0
++    MOV r2, r4
++    CALL rl_canal
++    JZ r1, rg_x
++    LD r1, r0, RV_P
++    LD r2, r1, 1
++    MOV r3, r2
++    SHRI r3, 24
++    SEQI r3, OP_LI
++    JNZ r3, rg_cp
++    MOV r1, r2
++    LI r2, 0                    ; el operando nunca puede ser c7 (el valor ya está en el registro)
++    CALL rl_canal
++    JZ r1, rg_x
++rg_cp:
++    LD r1, r0, RV_NS            ; copiar las 5 palabras a RV_E + 2 + 5*ns
++    MULI r1, 5
++    ADDI r1, RV_E+2
++    MOV r2, r1
++    LD r1, r0, RV_P
++    LI r3, 5
++    CALL copiar
++    LD r1, r0, RV_NS
++    ADDI r1, 1
++    ST r1, r0, RV_NS
++rg_n:
++    LD r1, r0, RV_K
++    ADDI r1, 1
++    ST r1, r0, RV_K
++    JMP rg_l
++rg_ch:
++    LD r1, r0, RV_NS
++    JZ r1, rg_x
++    ST r1, r0, RV_E
++    LD r1, r0, RV_N
++    ST r1, r0, RV_E+1
++    LI r1, 0
++    ST r1, r0, RV_K
++rg_d:                           ; ¿ya está? ; y primer hueco
++    LD r1, r0, RV_K
++    MULI r1, RL_ENT
++    ADDI r1, P_RLIB
++    LD r2, r1, 0
++    JZ r2, rg_ins               ; hueco: se inserta aquí
++    LI r2, RV_E
++    LI r3, 12
++    CALL iguales
++    JNZ r1, rg_x
++    LD r1, r0, RV_K
++    ADDI r1, 1
++    ST r1, r0, RV_K
++    SLTI r1, RL_N
++    JNZ r1, rg_d
++    JMP rg_x                    ; tabla llena: no se evicta
++rg_ins:
++    LD r2, r0, RV_K
++    MULI r2, RL_ENT
++    ADDI r2, P_RLIB
++    LI r1, RV_E
++    LI r3, 12
++    CALL copiar
++rg_x:
++    POP lr
++    RET
++
++rl_slot:                        ; r1 = dst, r2 = imm de w0 (CH+s), r3 = opcode de w1 (LD|LI), r4 = imm de w1, r5 = opcode ALU
++    PUSH lr
++    ST r1, r0, RV_P
++    ST r3, r0, RV_OR
++    ST r4, r0, RV_S
++    ST r5, r0, RV_T1
++    MOV r4, r2
++    LI r1, OP_LD
++    LI r2, 1
++    LI r3, 0
++    CALL armar
++    LD r2, r0, RV_P
++    ST r1, r2, 0
++    LD r1, r0, RV_OR
++    LI r2, 2
++    LI r3, 0
++    LD r4, r0, RV_S
++    CALL armar
++    LD r2, r0, RV_P
++    ST r1, r2, 1
++    LD r1, r0, RV_T1
++    LI r2, 1
++    LI r3, 2
++    LI r4, 0
++    CALL armar
++    LD r2, r0, RV_P
++    ST r1, r2, 2
++    LI r1, OP_ST
++    LI r2, 1
++    LI r3, 0
++    LI r4, CH+7
++    CALL armar
++    LD r2, r0, RV_P
++    ST r1, r2, 3
++    LI r1, OP_RET
++    LI r2, 0
++    LI r3, 0
++    LI r4, 0
++    CALL armar
++    LD r2, r0, RV_P
++    ST r1, r2, 4
++    POP lr
++    RET
++
++rlib_semillas:                  ; piezas básicas sembradas al nacer: "c1 SLT c0" y su negación (c1 SLT c0 ; c7 SEQ 0)
++    PUSH lr
++    LI r1, 1
++    ST r1, r0, P_RLIB
++    LI r1, 2
++    ST r1, r0, P_RLIB+1
++    LI r1, P_RLIB+2
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_SLT
++    CALL rl_slot
++    LI r1, 2
++    ST r1, r0, P_RLIB+RL_ENT
++    LI r1, 2
++    ST r1, r0, P_RLIB+RL_ENT+1
++    LI r1, P_RLIB+RL_ENT+2
++    LI r2, CH+1
++    LI r3, OP_LD
++    LI r4, CH
++    LI r5, OP_SLT
++    CALL rl_slot
++    LI r1, P_RLIB+RL_ENT+7
++    LI r2, CH+7
++    LI r3, OP_LI
++    LI r4, 0
++    LI r5, OP_SEQ
++    CALL rl_slot
++    POP lr
++    RET
++
++.equ V_GL,      VARS+194         ; 1 = esta receta empieza con una pieza levantada
++.equ V_GLK,     VARS+195         ; 0 MAPRED, 1 PARES, 2 BUCLE
++.equ V_GLR,     VARS+196
++
++gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
++    PUSH lr
++    ST r1, r0, V_GLR
++    LI r2, 16
++gp_l:
++    ST r2, r0, RV_T1
++    LI r3, RL_N
++    CALL rand_n
++    ST r1, r0, RV_P
++    CALL rl_cls
++    LD r2, r0, V_GLR
++    AND r1, r2
++    JNZ r1, gp_ok
++    LD r2, r0, RV_T1
++    ADDI r2, -1
++    JNZ r2, gp_l
++    LI r1, 255
++    POP lr
++    RET
++gp_ok:
++    LD r1, r0, RV_P
++    POP lr
++    RET
++
++gen_lev_plan:
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, V_GL
++    LD r1, r0, V_GT
++    SLTI r1, 8
++    JZ r1, glp_x
++    LI r3, 2
++    CALL rand_n
++    JNZ r1, glp_x
++    LI r3, 3
++    CALL rand_n
++    ST r1, r0, V_GLK
++    LI r1, 2
++    LD r2, r0, V_GLK
++    SEQI r2, 2
++    JNZ r2, glp_b               ; BUCLE: 1 entrada
++    LD r2, r0, V_GLK
++    JNZ r2, glp_3               ; PARES: 3 entradas
++    LI r3, 2
++    CALL rand_n
++    ADDI r1, 2                  ; MAPRED: 2 o 3
++    JMP glp_n
++glp_3:
++    LI r1, 3
++    JMP glp_n
++glp_b:
++    LI r1, 1
++glp_n:
++    ST r1, r0, RV_N
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_M
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_M2
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_PP
++    LI r3, 2
++    CALL rand_n
++    ST r1, r0, RV_Y
++    LI r1, 2
++    CALL gen_pick               ; op2: binaria de 1 slot
++    ST r1, r0, RV_O
++    ADDI r1, -255
++    JZ r1, glp_x
++    LD r1, r0, V_GLK
++    SEQI r1, 2
++    JZ r1, glp_np
++    LI r1, 1                    ; BUCLE: filtro unario
++    CALL gen_pick
++    ST r1, r0, RV_F
++    JMP glp_c
++glp_np:
++    LD r1, r0, V_GLK
++    JZ r1, glp_mr
++    LI r1, 4                    ; PARES: f2 binaria
++    CALL gen_pick
++    ST r1, r0, RV_F
++    JMP glp_c
++glp_mr:
++    LI r1, RL_N                 ; MAPRED: identidad, o una unaria si hay y sale el 50%
++    ST r1, r0, RV_F
++    LI r3, 2
++    CALL rand_n
++    JZ r1, glp_ok
++    LI r1, 1
++    CALL gen_pick
++    MOV r2, r1
++    ADDI r2, -255
++    JZ r2, glp_ok
++    ST r1, r0, RV_F
++    JMP glp_ok
++glp_c:
++    LD r1, r0, RV_F
++    ADDI r1, -255
++    JZ r1, glp_x                ; falta una pieza: se cae a receta normal
++glp_ok:
++    LD r1, r0, RV_N
++    ST r1, r0, V_GN
++    LI r1, 1
++    ST r1, r0, V_GL
++glp_x:
++    POP lr
++    RET
++
++gen_lev_emit:                   ; arma en PRO el primer módulo de la receta con el operador elegido
++    PUSH lr
++    LD r1, r0, V_GLK
++    JZ r1, gle_m
++    SEQI r1, 1
++    JNZ r1, gle_p
++    CALL cand_bucle
++    POP lr
++    RET
++gle_m:
++    CALL cand_mapred
++    POP lr
++    RET
++gle_p:
++    CALL cand_pares
++    POP lr
++    RET
++
++IMMOP:      .word OP_ADDI, OP_ADDI, OP_MULI, OP_ANDI, OP_ORI, OP_XORI, OP_SHLI, OP_SHRI, OP_MODI, OP_SLTI, OP_SEQI, OP_DIVI
++.endif
++
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ enum_fold:                      ; todos los acumuladores: A (entrada) x B (entrada o constante 0..3) x op x NO x acc
+     PUSH lr
+     LI r1, 0
+@@ -4343,7 +5402,9 @@
+     JNZ r1, ef_a
+     POP lr
+     RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ enum_suma:                      ; (solo MODO=0, misiones de 4 entradas)  c7 = f(c0)+f(c1)+f(c2)+f(c3),  f = OPI k  -> módulo de 13 palabras
+     PUSH lr
+     LI r1, MODO
+@@ -4365,7 +5426,9 @@
+ es_x:
+     POP lr
+     RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ cand_suma:                      ; arma en PRO:  r2 = f(c0) ; r1 = f(ci) ; r2 += r1 (i=1..3) ; c7 = r2 ; RET
+     PUSH lr
+     LD r1, r0, V_FA
+@@ -4435,10 +5498,29 @@
+     ST r1, r0, PRO_N
+     POP lr
+     RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ SUMA_T: .word OP_ANDI, 1, OP_SEQI, 0, OP_SEQI, 1, OP_SEQI, 2, OP_SEQI, 3, OP_SLTI, 1
+         .word OP_SLTI, 2, OP_SLTI, 3, OP_SLTI, 4, OP_SLTI, 5, OP_SLTI, 6, OP_SLTI, 8
++.endif
++
++.ifnot MODO
++imprimir_lev:                   ; (continúa dentro de imprimir_modulo) módulo armado por el levantamiento
++    CALL put_prefijo
++    LI r1, str_lev
++    CALL puts
++    LD r2, r0, V_TMP
++    LD r1, r2, P_NC
++    CALL putn
++    LI r1, str_lev2
++    CALL puts
++    CALL putnl
++    POP lr
++    RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ imprimir_suma:                  ; (continúa dentro de imprimir_modulo)
+     CALL put_prefijo
+     LI r1, str_suma
+@@ -4462,7 +5544,9 @@
+     CALL putnl
+     POP lr
+     RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ enum_bf:                        ; todos los bucles filtrados: inicial (0/1) x contador x máscara (1/3) x polaridad x operación
+     PUSH lr
+     LI r1, 0
+@@ -4511,6 +5595,7 @@
+     JNZ r1, bf_a
+     POP lr
+     RET
++.endif
+ 
+ mejor_extension:                ; prueba TODAS las extensiones simples y deja una de las mejores en V_EBW
+     PUSH lr
+@@ -4586,9 +5671,13 @@
+     JNZ r1, me_a
+     LD r1, r0, V_PLANT
+     JZ r1, me_np
++.ifnot MODO
++    CALL enum_lev               ; levantamiento: piezas ya resueltas (P_RLIB) compuestas por MAPRED / PARES / BUCLE
++.else
+     CALL enum_fold              ; acumuladores
+     CALL enum_bf                ; bucles filtrados
+     CALL enum_suma              ; suma de f(cada entrada) en un solo módulo
++.endif
+ me_np:
+     CALL elegir_top
+     POP lr
+@@ -6739,6 +7828,9 @@
+     SEQI r1, 0
+     ADDI r1, 2
+     ST r1, r0, V_GN             ; nin = 2 (nivel 1) o 3 (niveles 2 y 3)
++.ifnot MODO
++    CALL gen_lev_plan
++.endif
+     LI r1, 15
+     ST r1, r0, V_KIND
+     LI r1, 0
+@@ -6747,6 +7839,15 @@
+ gm_m:                           ; ---- módulo i de la receta
+     LD r1, r0, V_GI
+     ST r1, r0, V_SLOT
++.ifnot MODO
++    LD r1, r0, V_GI
++    JNZ r1, gm_nl
++    LD r1, r0, V_GL
++    JZ r1, gm_nl
++    CALL gen_lev_emit           ; slot 0 con pieza levantada (los siguientes módulos encadenan sobre c7)
++    JMP gm_ins
++gm_nl:
++.endif
+     LI r3, 4
+     CALL rand_n
+     JZ r1, gm_sel               ; 25%: selector
+@@ -7063,6 +8164,9 @@
+     CALL putnl
+     CALL imprimir_cadena
+     CALL biblioteca_guardar     ; las piezas que sirvieron pasan a la biblioteca
++.ifnot MODO
++    CALL rlib_guardar           ; y las piezas limpias de 1-2 entradas a la tabla del levantamiento
++.endif
+     CALL fijar_record           ; y la cadena consolidada pasa a ser el estado a conservar
+     LI r1, MODO
+     JZ r1, mc_nb
+@@ -7169,6 +8273,9 @@
+     ST r1, r0, P_MAGIC
+     LIW r1, SEED0
+     ST r1, r0, P_SEED
++.ifnot MODO
++    CALL rlib_semillas
++.endif
+     LI r1, MIS_INICIO
+     ST r1, r0, P_MIS
+     CALL preparar_gen           ; (si se empieza directo en las misiones inventadas)
+@@ -7329,9 +8436,20 @@
+     ADDI r2, -5
+     JNZ r2, imprimir_cond
+ im_n0:
++.ifnot MODO
++    LD r2, r1, P_NC
++    SLTI r2, 11
++    JNZ r2, im_ol               ; con el levantamiento, los módulos de 11 a 16 palabras son piezas compuestas
++    LD r2, r1, P_NC
++    SLTI r2, 17
++    JNZ r2, imprimir_lev
++.endif
++im_ol:
+     LD r2, r1, P_NC
+     SEQI r2, 13
++.if MODO
+     JNZ r2, imprimir_suma
++.endif
+     LD r2, r1, P_NC
+     SEQI r2, 10
+     JNZ r2, imprimir_bucle
+@@ -7340,10 +8458,14 @@
+     JNZ r2, imprimir_sel
+     LD r2, r1, P_NC
+     SEQI r2, 9
++.if MODO
+     JNZ r2, imprimir_fold
++.endif
+     LD r2, r1, P_NC
+     SEQI r2, 12
++.if MODO
+     JNZ r2, imprimir_bf
++.endif
+     CALL put_prefijo
+     LD r2, r0, V_TMP
+     SHLI r2, 4
+@@ -7520,6 +8642,7 @@
+     POP lr
+     RET
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ imprimir_fold:                  ; (continúa dentro de imprimir_modulo)  c7 <acc>= [NO] (cA <op> B)
+     CALL put_prefijo
+     LD r2, r0, V_TMP
+@@ -7568,7 +8691,9 @@
+     CALL putnl
+     POP lr
+     RET
++.endif
+ 
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ imprimir_bf:                    ; (continúa dentro de imprimir_modulo)  bucle filtrado
+     CALL put_prefijo
+     LD r2, r0, V_TMP
+@@ -7612,6 +8737,7 @@
+     CALL putnl
+     POP lr
+     RET
++.endif
+ 
+ put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
+     PUSH lr
+@@ -7882,9 +9008,11 @@
+ .endif
+ ALUOPS:     .word OP_ADD, OP_SUB, OP_MUL, OP_XOR, OP_AND, OP_OR, OP_SHL, OP_SHR, OP_MOD, OP_DIV, OP_SLT, OP_SEQ
+ ALUNOMBRES: .word s_add, s_sub, s_mul, s_xor, s_and, s_or, s_shl, s_shr, s_mod, s_div, s_slt, s_seq
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ FOPS:       .word OP_AND, OP_SLT, OP_SEQ, OP_SUB, OP_MUL, OP_SHR, OP_MOD, OP_XOR
+ ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
+ BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
++.endif
+ KNOMBRES:   .word k_0, k_1, k_2, k_3, k_4, k_5, k_6, k_7, k_8, k_9, k_10, k_11, k_12, k_13, k_14, k_15
+ MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
+ 
+@@ -8432,14 +9560,22 @@
+ str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
+ str_niv:    .str "nivel "
+ str_acum:   .str "acumulador: c7 "
++.ifnot MODO
++str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
++str_lev2:   .str " palabras"
++.endif
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
++.endif
+ str_no:     .str "NO "
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ str_bf1:    .str "bucle filtrado: acc="
+ str_bf2:    .str " ; repetir "
+ str_bf3:    .str " veces: si contador&"
+ str_bf4:    .str " = 0: acc "
+ str_bf5:    .str " != 0: acc "
+ str_bf6:    .str " contador -> c7"
++.endif
+ str_par:    .str "  búsqueda exhaustiva de pares (encontró solución / intentos): "
+ str_pasos:  .str "== presupuesto de cómputo de este arranque agotado: se guarda el estado y se continúa en el próximo ==\n"
+ str_pend:   .str "== fin de la lista: quedaron acertijos pendientes ==\n"

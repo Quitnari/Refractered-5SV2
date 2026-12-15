@@ -102,6 +102,8 @@ class Ensamblador:
                 continue
             m = re.match(r"^([A-Za-z_]\w*):\s*(.*)$", l)
             if m:
+                if m.group(1) in self.etq:
+                    raise Error(f"etiqueta repetida: {m.group(1)}")
                 self.etq[m.group(1)] = pc
                 l = m.group(2)
                 if not l:
