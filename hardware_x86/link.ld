@@ -1,6 +1,6 @@
 ENTRY(kmain)
 SECTIONS {
-  . = 0x8000;
+  . = 0x8400;
   .text : { *(.text.kmain) *(.text*) }
   .rodata : { *(.rodata*) }
   .data : { *(.data*) }
