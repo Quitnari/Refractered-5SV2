@@ -58,3 +58,13 @@ En el simulador, si la entrada es una terminal, se apaga el eco de la terminal y
 
 ## Nota (terminal, Ctrl-C y Ctrl-D)
 El simulador cambia el modo de la terminal solo cuando el programa pide una tecla (los kernels que no usan teclado no la tocan). Se restaura al salir, con Ctrl-C/kill (manejador de SIGINT/SIGTERM/SIGHUP) y con cierre normal. Ctrl-D se toma como fin de la entrada. Si alguna vez la terminal queda rara: `reset` o `stty sane`.
+
+## tk26: segundo resultado intermedio y condicionales de una entrada (2026-12-16)
+Dos búsquedas nuevas, solo como último recurso (si todo lo anterior no encuentra regla) y todo bajo `.if TECLADO`:
+- **Dos pasos independientes que se combinan:** `c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6`, con A y B pasos simples (`entrada OP entrada/constante`). Resuelve `(a+b)*(a+1)`, `a div 3 + a mod 3`, `a*b+c*c`. Se calcula una sola vez el valor de cada paso sobre los ejemplos (tabla en RAM desde 0x8200) y se cruzan de a pares sin ejecutar la máquina; solo el par que acierta se instala (cada módulo pasa por `verificar`) y se comprueba (incluidos los ejemplos reservados). No se guarda en la memoria (3 módulos).
+- **Condicional de una entrada:** `si (impar | a<k | a==k) A sino B` con A y B pasos simples (`a OP a/constante`). Resuelve p. ej. `si par: a/2 sino a+1`.
+- No cubre: `rango de 3`, `max+2*min` (necesitan máx/mín), `a^3-a`, `collatz`.
+- Costo (peor caso sin solución, 12 ejemplos, simulador): 3 entradas 3,4 s -> 3,6 s; 2 entradas 1,4 -> 1,5 s; 1 entrada 0,59 -> 0,63 s.
+- Verificado: TECLADO=0 idéntico a v6.2 y MODO=1 idéntico a v3 (`cmp`); las 9 pruebas de `probar.sh` idénticas a tk25; bancos sin regresión (humano 24/25, condicionales 6/8, profundas 14/14 válidas, held-out A 19/24, B 22->23/24).
+- Conjunto C (ya usado para decidir): 16/24 -> 20/24. **Conjunto D (24 tareas nuevas, escritas después): tk25 16/24 -> tk26 21/24 generalizan 6/6.** Siguen sin solución en D: `collatz`, `(3a+b) mod 7`, `si a>5: a-5 sino 5`.
+- QEMU con el hardware: `(a+b)*(a+1)` y `si par: a/2 sino a+1` correctos. NO probado todavía en PC real.
