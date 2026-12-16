@@ -68,3 +68,13 @@ Dos búsquedas nuevas, solo como último recurso (si todo lo anterior no encuent
 - Verificado: TECLADO=0 idéntico a v6.2 y MODO=1 idéntico a v3 (`cmp`); las 9 pruebas de `probar.sh` idénticas a tk25; bancos sin regresión (humano 24/25, condicionales 6/8, profundas 14/14 válidas, held-out A 19/24, B 22->23/24).
 - Conjunto C (ya usado para decidir): 16/24 -> 20/24. **Conjunto D (24 tareas nuevas, escritas después): tk25 16/24 -> tk26 21/24 generalizan 6/6.** Siguen sin solución en D: `collatz`, `(3a+b) mod 7`, `si a>5: a-5 sino 5`.
 - QEMU con el hardware: `(a+b)*(a+1)` y `si par: a/2 sino a+1` correctos. NO probado todavía en PC real.
+
+## tk27: cadenas de 3 pasos con tablas (2026-12-16)
+Último recurso nuevo (después de los pares y del condicional): `paso 1 ; c7 OP2 x ; c7 OP3 y`, con x e y entradas o constantes. Resuelve `a^3-a`, `(3a+b) mod 7`, `a*a*a+a`, etc.
+- Los pasos de 1 operación se calculan una vez sobre los ejemplos (tabla). Para el segundo paso se calcula el vector resultante y se lo compara por una huella (hash) contra un conjunto de 8192 huellas: si ya se vio, no se vuelve a explorar (descarte de resultados repetidos). Solo los vectores nuevos prueban un tercer paso, primero en el ejemplo 0 y después en todos.
+- Cada módulo se verifica antes de instalarse; la regla se comprueba con `evaluar` y con los ejemplos reservados. No se guarda en la memoria (3 módulos).
+- Con 3 entradas y constantes 0..15 no se corre (demasiado caro); sí con constantes 0..3.
+- Costo (peor caso sin solución, 12 ejemplos, simulador): 2 entradas 1,5 -> 2,2 s; 1 entrada 0,63 -> 0,89 s.
+- TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9 casos idénticos a tk25; bancos sin regresión; held-out A 19 -> 20/24, B 23/24, C 20 -> 21/24, D 21 -> 22/24.
+- **Conjunto E (24 tareas nuevas): tk26 18/24 -> tk27 21/24 generalizan.** Siguen sin solución: `(a+b)*(a+b+1)`, `(a+1)^3`, y `si a<8: a+10 sino a*2` sobreajusta (5/6).
+- NO probado todavía en PC real.
