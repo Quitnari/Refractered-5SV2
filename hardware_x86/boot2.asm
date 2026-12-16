@@ -7,6 +7,7 @@ STAT   equ 0x7111
 ESPSAV equ 0x7114
 ENTRY  equ 0x7120
 DPTR   equ 0x7124
+KEYV   equ 0x7112
 start2:
     cli
     lgdt [gdtr]
@@ -54,6 +55,31 @@ real_in:
     mov sp, 0x7000
     lidt [ridt]
     sti
+    cmp byte [OPB], 0xFD        ; 0xFD = esperar una tecla (INT 16h AH=0 bloquea hasta que haya)
+    jne .no_espera
+    mov byte [KEYV], 0
+.espera:
+    xor ah, ah
+    int 0x16
+    test al, al
+    jz .espera                  ; tecla especial (AL=0): seguir esperando
+    mov [KEYV], al
+    mov byte [STAT], 0
+    jmp .ok
+.no_espera:
+    cmp byte [OPB], 0xFE        ; 0xFE = mirar si hay tecla (INT 16h AH=1), sin esperar
+    jne .disco
+    mov byte [KEYV], 0
+    mov ah, 1
+    int 0x16
+    jz .sin_tecla               ; ZF=1: no hay tecla
+    xor ah, ah
+    int 0x16
+    mov [KEYV], al              ; AL = ASCII (0 si es tecla especial)
+.sin_tecla:
+    mov byte [STAT], 0
+    jmp .ok
+.disco:
     mov si, DAP
     mov ah, [OPB]
     call word [DPTR]
