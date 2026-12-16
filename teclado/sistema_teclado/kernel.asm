@@ -2740,10 +2740,33 @@ bp_p:
 .if TECLADO
     LD r1, r0, TK_ASEL
     JZ r1, bp_pc
+    SEQI r1, 2
+    JNZ r1, bp_pm
     LD r1, r0, V_EP2
     SLTI r1, 2
     JZ r1, bp_nx                ; segunda pasada: A es un selector máx/mín (2 orientaciones)
     CALL cand_selector
+    JMP bp_pa
+bp_pm:                          ; tercera pasada: A combina TODAS las entradas con una pieza binaria (suma, producto...): a+b+c
+    LD r1, r0, V_ES
+    JNZ r1, bp_nx
+    LD r1, r0, V_EO
+    JNZ r1, bp_nx
+    LD r1, r0, V_EP2
+    SHRI r1, 1
+    ST r1, r0, RV_O
+    CALL rl_cls
+    ANDI r1, 2
+    JZ r1, bp_nx                ; la pieza no es binaria de 1 slot
+    LD r1, r0, V_EP2
+    ANDI r1, 1
+    ST r1, r0, RV_M
+    LI r1, RL_N
+    ST r1, r0, RV_F             ; f = identidad
+    LD r1, r0, V_EN
+    ADDI r1, -1
+    ST r1, r0, RV_N
+    CALL cand_mapred
     JMP bp_pa
 bp_pc:
 .endif
@@ -2837,7 +2860,18 @@ bp_nx:
     LD r1, r0, V_EP2
     ADDI r1, 1
     ST r1, r0, V_EP2
+.if TECLADO
+    LD r2, r0, TK_ASEL
+    SEQI r2, 2
+    JZ r2, bp_l12
+    SLTI r1, 36               ; tercera pasada: pieza (0..RL_N-1) x orientación
+    JMP bp_lc
+bp_l12:
     SLTI r1, 12
+bp_lc:
+.else
+    SLTI r1, 12
+.endif
     JNZ r1, bp_p
     LD r1, r0, V_EO
     ADDI r1, 1
@@ -2852,8 +2886,10 @@ bp_nx:
     JNZ r1, bp_s
 .if TECLADO
     LD r1, r0, TK_ASEL
-    JNZ r1, bpr_f
-    LI r1, 1                    ; no hubo par con A cadena: se repite con A selector (máx/mín de dos entradas)
+    MOV r2, r1
+    SEQI r2, 2
+    JNZ r2, bpr_f
+    ADDI r1, 1                  ; sin par: se repite con A selector (máx/mín) y luego con A = combinar todas las entradas
     ST r1, r0, TK_ASEL
     LI r1, 0
     ST r1, r0, V_ES
@@ -8910,7 +8946,7 @@ gd_l:
 .equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 .equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
 .equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
-.equ TMAGIC,    0x53595356       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
+.equ TMAGIC,    0x53595357       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
 .equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
 .equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
@@ -8978,9 +9014,9 @@ tkl_l:
     SEQ r1, r2
     RET
 
-tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 11.. ocupadas de P_RLIB)
+tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 12.. ocupadas de P_RLIB)
     LI r1, 0
-    LI r2, 11
+    LI r2, 12
 tkq_l:
     MOV r3, r2
     MULI r3, RL_ENT
@@ -9108,6 +9144,16 @@ tk_semillas:                    ; piezas 4..9 de P_RLIB: "siempre 1" y "impar" (
     LI r3, OP_LI
     LI r4, 1
     LI r5, OP_XOR
+    CALL rl_slot
+    LI r1, 1                    ; 11: c1 SUB c0  (resta: con MAPRED da f(a) - f(b), p.ej. a*a - b*b)
+    ST r1, r0, P_RLIB+132
+    LI r1, 2
+    ST r1, r0, P_RLIB+133
+    LI r1, P_RLIB+134
+    LI r2, CH+1
+    LI r3, OP_LD
+    LI r4, CH
+    LI r5, OP_SUB
     CALL rl_slot
     POP lr
     RET
