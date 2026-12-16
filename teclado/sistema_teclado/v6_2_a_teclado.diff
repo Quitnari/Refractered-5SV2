@@ -1,5 +1,5 @@
 --- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ kernel.asm	2026-12-15 23:42:48.881541325 -0300
++++ kernel.asm	2026-12-16 00:10:34.257045903 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -13,7 +13,26 @@
  .equ MODO,            0            ; 0 = acertijos y misiones inventadas;  1 = MISIONES INTERACTIVAS por turnos (usar con -D NMIS=2 -D MAX_GEN=0)
  .ifnot MODO
  .equ INTMIS, 0
-@@ -332,6 +338,10 @@
+@@ -60,10 +66,18 @@
+ .equ LIM_CADENA,       1200000000   ; modo interactivo: una cadena de misiones resueltas al instante se corta acá (deja margen para una búsqueda más)
+ .equ PESO_MAX,         20           ; tope del peso de un tipo de retoque (evita que uno monopolice)
+ .equ SEC2,            0x5000       ; 132 segundos pasos ya verificados (8 palabras cada uno)
++.if TECLADO
++.equ NSEG,            144          ; (modo teclado: 12 operandos, el 12º es c7)
++.else
+ .equ NSEG,            132
++.endif
+ .equ SEC3,            0x5600       ; selectores max/min(c7, entrada) como segundos pasos (16 palabras cada uno)
+ .equ NSEL,            6            ; 3 entradas x 2 orientaciones
++.if TECLADO
++.equ NSEGT,           150          ; NSEG + NSEL
++.else
+ .equ NSEGT,           138          ; NSEG + NSEL
++.endif
+ .equ V_PNC,           VARS+228     ; palabras del segundo paso que se prueba
+ .equ PRESUP_GEN,      3000         ; ciclos máximos por misión inventada
+ .equ NTOT,            NMIS+MAX_GEN
+@@ -332,6 +346,10 @@
      LI r1, str_banner
      CALL puts
      CALL autotest
@@ -24,7 +43,7 @@
      CALL cargar_estado
      JNZ r1, m_rest
      LI r1, str_nuevo
-@@ -2707,6 +2717,9 @@
+@@ -2707,6 +2725,9 @@
      LI r1, 0
      ST r1, r0, V_DOS
      ST r1, r0, V_ES
@@ -34,7 +53,7 @@
  bp_s:
      LI r1, 0
      ST r1, r0, V_EO
-@@ -2716,7 +2729,18 @@
+@@ -2716,7 +2737,18 @@
  bp_p:
      LD r1, r0, V_PA
      ST r1, r0, V_SLOT
@@ -53,7 +72,7 @@
      CALL aplicar                ; con verificación
      JNZ r1, bp_nx
      LI r1, 0
-@@ -2818,6 +2842,15 @@
+@@ -2818,6 +2850,15 @@
      LD r2, r0, V_EN
      SLT r1, r2
      JNZ r1, bp_s
@@ -69,7 +88,23 @@
  bpr_f:
      POP lr
      RET
-@@ -4945,7 +4978,7 @@
+@@ -4159,6 +4200,15 @@
+     LI r3, 0
+     CALL armar
+     ST r1, r0, PRO_W
++.if TECLADO
++    LD r1, r0, V_EO             ; operando 11 = el resultado parcial c7 (permite c7 OP c7: cuadrados, potencias)
++    SEQI r1, 11
++    JZ r1, cdn_k
++    LI r4, CH+7
++    LI r1, OP_LD
++    JMP me_w
++cdn_k:
++.endif
+     LD r1, r0, V_EO
+     MOV r2, r1
+     SLTI r2, 7
+@@ -4945,7 +4995,7 @@
      LI r1, OP_ANDI
      LI r2, 3
      LI r3, 0
@@ -78,7 +113,7 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -5237,11 +5270,261 @@
+@@ -5237,11 +5287,261 @@
      POP lr
      RET
  
@@ -340,7 +375,19 @@
      POP lr
      RET
  
-@@ -8581,6 +8864,785 @@
+@@ -5948,7 +6248,11 @@
+     LD r1, r0, V_EO
+     ADDI r1, 1
+     ST r1, r0, V_EO
++.if TECLADO
++    SLTI r1, 12                 ; (en modo teclado el operando 11 es c7)
++.else
+     SLTI r1, 11
++.endif
+     JNZ r1, me_o
+     LD r1, r0, V_ES
+     ADDI r1, 1
+@@ -8581,6 +8885,785 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -1126,7 +1173,7 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -9367,6 +10429,7 @@
+@@ -9367,6 +10450,7 @@
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -1134,7 +1181,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +10789,9 @@
+@@ -9726,6 +10810,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -1144,7 +1191,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +10880,7 @@
+@@ -9814,6 +10901,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -1152,7 +1199,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +10903,7 @@
+@@ -9836,6 +10924,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif

@@ -66,10 +66,18 @@
 .equ LIM_CADENA,       1200000000   ; modo interactivo: una cadena de misiones resueltas al instante se corta acá (deja margen para una búsqueda más)
 .equ PESO_MAX,         20           ; tope del peso de un tipo de retoque (evita que uno monopolice)
 .equ SEC2,            0x5000       ; 132 segundos pasos ya verificados (8 palabras cada uno)
+.if TECLADO
+.equ NSEG,            144          ; (modo teclado: 12 operandos, el 12º es c7)
+.else
 .equ NSEG,            132
+.endif
 .equ SEC3,            0x5600       ; selectores max/min(c7, entrada) como segundos pasos (16 palabras cada uno)
 .equ NSEL,            6            ; 3 entradas x 2 orientaciones
+.if TECLADO
+.equ NSEGT,           150          ; NSEG + NSEL
+.else
 .equ NSEGT,           138          ; NSEG + NSEL
+.endif
 .equ V_PNC,           VARS+228     ; palabras del segundo paso que se prueba
 .equ PRESUP_GEN,      3000         ; ciclos máximos por misión inventada
 .equ NTOT,            NMIS+MAX_GEN
@@ -4192,6 +4200,15 @@ cand_cadena:                    ; arma en PRO el módulo de cadena  LD fuente ; 
     LI r3, 0
     CALL armar
     ST r1, r0, PRO_W
+.if TECLADO
+    LD r1, r0, V_EO             ; operando 11 = el resultado parcial c7 (permite c7 OP c7: cuadrados, potencias)
+    SEQI r1, 11
+    JZ r1, cdn_k
+    LI r4, CH+7
+    LI r1, OP_LD
+    JMP me_w
+cdn_k:
+.endif
     LD r1, r0, V_EO
     MOV r2, r1
     SLTI r2, 7
@@ -6231,7 +6248,11 @@ me_p:                           ; módulo de cadena:  LD r1,fuente ; operando ; 
     LD r1, r0, V_EO
     ADDI r1, 1
     ST r1, r0, V_EO
+.if TECLADO
+    SLTI r1, 12                 ; (en modo teclado el operando 11 es c7)
+.else
     SLTI r1, 11
+.endif
     JNZ r1, me_o
     LD r1, r0, V_ES
     ADDI r1, 1
