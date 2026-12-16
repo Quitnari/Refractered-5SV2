@@ -28,10 +28,11 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 
 ## Memoria entre sesiones
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
-- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 10 reglas; cuando se llena, no se pisa ninguna.
+- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 8 reglas aprendidas; cuando se llena, no se pisa ninguna.
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
 - `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
-- **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás `x*x` (1 entrada, 6 ejemplos), en la siguiente puede resolver `a*a + b*b` (2 entradas) o `a*a + b*b + c*c` (3 entradas), que sin esa memoria no encuentra. Probalo: sesión 1 con ejemplos `1 1 / 2 4 / 3 9 / 4 16 / 5 25 / 6 36`, probá `5` y Enter; sesión 2 con `2 entradas`: `1 2 5 / 2 3 13 / 3 1 10 / 0 4 16 / 5 5 50 / 2 2 8 / 3 4 25`. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
+- **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
+- De fábrica ya conoce el cuadrado (`x*x`), el doble y el impar, por eso `a*a + b*b` sale sin memoria.
 - Si confirmás una regla que no se puede recordar (o ya estaba), lo dice y no escribe en el disco.
 
 ## Límites

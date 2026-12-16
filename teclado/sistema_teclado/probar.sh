@@ -16,10 +16,10 @@ case "$caso" in
   corregir) T=$'2\n1 1 2\n2 2 4\n3 3 6\n\n5 3\n8\n\n' ;;   # primero cree que es el doble; lo corregimos
   factorial) T=$'1\n1 1\n2 2\n3 6\n4 24\n5 120\n\n6\n\n' ;;   # un bucle: x! (hasta 15)
   sumatoria) T=$'1\n1 1\n2 3\n3 6\n4 10\n5 15\n\n6\n\n' ;;  # un bucle: 1+2+...+x (hasta 15)
-  memoria) # dos sesiones sobre el mismo disco: la 2ª recuerda lo que la 1ª confirmó
-     ./maquina_k "$IMG" --teclas $'1\n1 2\n2 4\n3 6\n\n7\n\n\n' | sed -n '/Encontre/,$p'
-     echo "----- segunda sesion -----"
-     ./maquina_k "$IMG" --teclas $'\x04' | sed -n '/== modo teclado/,$p'; exit 0 ;;
+  memoria) # sesion 1 ensena el cubo; sesion 2 (mismo disco) pide a^3+b^3, que sin memoria no se encuentra
+     ./maquina_k "$IMG" --teclas $'1\n1 1\n2 8\n3 27\n4 64\n5 125\n6 216\n7 343\n8 512\n\n3\n\n\n' | sed -n '/Encontre/,$p'
+     echo "----- segunda sesion: a^3 + b^3 -----"
+     ./maquina_k "$IMG" --teclas $'2\n1 2 9\n2 3 35\n3 1 28\n0 4 64\n5 5 250\n2 2 16\n3 4 91\n1 1 2\n4 0 64\n2 5 133\n\n3 3\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
   *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

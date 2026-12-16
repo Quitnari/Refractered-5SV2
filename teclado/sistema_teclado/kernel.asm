@@ -8639,7 +8639,7 @@ gd_l:
 .equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 .equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
 .equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
-.equ TMAGIC,    0x53595354       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
+.equ TMAGIC,    0x53595355       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
 .equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
 .equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
@@ -8707,9 +8707,9 @@ tkl_l:
     SEQ r1, r2
     RET
 
-tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 8.. ocupadas de P_RLIB)
+tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 10.. ocupadas de P_RLIB)
     LI r1, 0
-    LI r2, 8
+    LI r2, 10
 tkq_l:
     MOV r3, r2
     MULI r3, RL_ENT
@@ -8764,7 +8764,7 @@ tks_x:
     RET
 
 
-tk_semillas:                    ; piezas 4..7 de P_RLIB: "siempre 1" y "impar" (unarias), suma y producto (binarias de 1 slot)
+tk_semillas:                    ; piezas 4..9 de P_RLIB: "siempre 1" y "impar" (unarias), suma y producto (binarias de 1 slot)
     PUSH lr
     LI r1, 1                    ; 4: c0 OR 1  (filtro que siempre pasa)
     ST r1, r0, P_RLIB+48
@@ -8803,6 +8803,24 @@ tk_semillas:                    ; piezas 4..7 de P_RLIB: "siempre 1" y "impar" (
     LI r3, OP_LI
     LI r4, 1
     LI r5, OP_AND
+    CALL rl_slot
+    LI r1, 1                    ; 8: c0 MUL c0  (cuadrado: sin esto a*a+b*b no sale en frío)
+    ST r1, r0, P_RLIB+96
+    ST r1, r0, P_RLIB+97
+    LI r1, P_RLIB+98
+    LI r2, CH
+    LI r3, OP_LD
+    LI r4, CH
+    LI r5, OP_MUL
+    CALL rl_slot
+    LI r1, 1                    ; 9: c0 ADD c0  (doble)
+    ST r1, r0, P_RLIB+108
+    ST r1, r0, P_RLIB+109
+    LI r1, P_RLIB+110
+    LI r2, CH
+    LI r3, OP_LD
+    LI r4, CH
+    LI r5, OP_ADD
     CALL rl_slot
     POP lr
     RET

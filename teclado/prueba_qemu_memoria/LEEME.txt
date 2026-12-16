@@ -1,0 +1,4 @@
+Prueba en QEMU de la memoria entre sesiones (teclado real simulado con sendkey).
+Requiere qemu-system-i386. Desde esta carpeta, con arranque_teclado.img (del zip sistema_teclado) copiado aquí:
+  python3 t1.py   # sesion 1: ensena el cubo, confirma, se guarda
+  python3 t2.py   # sesion 2 (reinicio): pide a^3+b^3; debe decir "Recuerdo 1 regla(s)" y acertar 3 3 -> 54, 1 4 -> 65
