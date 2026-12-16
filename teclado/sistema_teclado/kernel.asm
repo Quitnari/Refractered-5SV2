@@ -8992,6 +8992,29 @@ gd_l:
 .equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
 .equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
 .equ TKS,       0x60A0           ; entradas de la última prueba (TKN se pisa al leer la corrección)
+; --- segundo resultado intermedio (tk26): variables y tablas en RAM alta (0x8200..)
+.equ TD_B,      0x8200           ; dirección de los ejemplos de la misión
+.equ TD_N,      0x8201           ; entradas
+.equ TD_NT,     0x8202           ; ejemplos de entrenamiento
+.equ TD_NO,     0x8203           ; operandos posibles (canales + constantes)
+.equ TD_NC,     0x8204           ; candidatos construidos
+.equ TD_S,      0x8205
+.equ TD_O,      0x8206
+.equ TD_P,      0x8207
+.equ TD_K,      0x8208
+.equ TD_I,      0x8209
+.equ TD_J,      0x820A
+.equ TD_Y0,     0x820B
+.equ TD_PP,     0x820C           ; operación del par que se está probando
+.equ TD_A,      0x820D
+.equ TD_BV,     0x820E
+.equ TD_C,      0x820F           ; condición (0 = impar, 1..16 = a < k, 17..32 = a == k-17)
+.equ TD_OR,     0x8210           ; 1 = se invierte la condición
+.equ TD_IA,     0x8211
+.equ TD_IB,     0x8212
+.equ TDF,       0x8560           ; la condición vale 1/0 en cada ejemplo
+.equ TDD,       0x8240           ; descriptor de cada candidato: fuente | operando<<2 | operación<<7
+.equ TDT,       0x8600           ; valores de cada candidato sobre los ejemplos (20 por candidato)
 .equ TK_MAXEJ,  20               ; 20 ejemplos x 4 palabras + cabecera caben en MGEN (96 palabras)
 
 tk_iniciar:                     ; estado mínimo: biblioteca sembrada y pesos; la misión vive en MGEN
@@ -9714,12 +9737,661 @@ tkb_g:                          ; BESTG vacío: si todos los intentos memorizan,
     LI r1, 0
     JMP tkb_f
 tkb_r:
+    CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
+    JNZ r1, tkb_r2
+    LI r1, 0
+    JMP tkb_f
+tkb_r2:
     LD r2, r0, TK_KM
     JNZ r2, tkb_f               ; ya se probó con constantes 0..15: no hay regla
     LI r2, 1
     ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
     JMP tkb_t
 tkb_f:
+    POP lr
+    RET
+
+
+; =====================================================================
+;  tk26: SEGUNDO RESULTADO INTERMEDIO
+;  Último recurso cuando no hay regla: c6 = paso(entradas) ; c7 = paso(entradas) ; c7 = c7 OP c6
+;  Cada "paso" es  entrada OP (entrada o constante).  Se calculan una sola vez los valores de todos los pasos sobre
+;  los ejemplos (tabla) y se cruzan de a pares sin ejecutar la máquina; solo el par que acierta se instala y se verifica.
+; =====================================================================
+td_alu:                         ; r1 = operación (0..11), r2 = a, r3 = b -> r1 = a OP b  (arma la instrucción y la ejecuta)
+    LD r4, r1, ALUOPS
+    SHLI r4, 24
+    LI r5, 18                   ; rd = r1, rs = r2
+    SHLI r5, 16
+    OR r4, r5
+    ST r4, r0, td_stub
+    MOV r1, r2
+    MOV r2, r3
+    JMP td_stub
+td_stub:
+    .word 0
+    RET
+
+td_ex:                          ; r1 = k -> r1 = dirección del ejemplo k
+    LD r2, r0, TD_N
+    ADDI r2, 1
+    MUL r1, r2
+    LD r2, r0, TD_B
+    ADD r1, r2
+    ADDI r1, 4
+    RET
+
+td_cand:                        ; agrega el candidato (TD_S, TD_O, TD_P): calcula su valor en cada ejemplo
+    PUSH lr
+    LD r1, r0, TD_NC
+    LD r2, r0, TD_O
+    SHLI r2, 2
+    LD r3, r0, TD_S
+    OR r3, r2
+    LD r2, r0, TD_P
+    SHLI r2, 7
+    OR r3, r2
+    ST r3, r1, TDD
+    LI r1, 0
+    ST r1, r0, TD_K
+tdc_k:
+    LD r1, r0, TD_K
+    CALL td_ex
+    ST r1, r0, TD_A
+    LD r2, r0, TD_S
+    ADD r2, r1
+    LD r2, r2, 0                ; a = entrada S del ejemplo
+    LD r3, r0, TD_O
+    LD r4, r0, TD_N
+    MOV r5, r3
+    SLT r5, r4
+    JZ r5, tdc_c
+    LD r5, r0, TD_A
+    ADD r3, r5
+    LD r3, r3, 0                ; b = entrada O del ejemplo
+    JMP tdc_a
+tdc_c:
+    SUB r3, r4                  ; b = constante O - nin
+tdc_a:
+    LD r1, r0, TD_P
+    CALL td_alu
+    LD r2, r0, TD_NC
+    MULI r2, 20
+    LD r3, r0, TD_K
+    ADD r2, r3
+    ST r1, r2, TDT
+    LD r1, r0, TD_K
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, tdc_k
+    LD r1, r0, TD_NC
+    ADDI r1, 1
+    ST r1, r0, TD_NC
+    POP lr
+    RET
+
+td_full:                        ; ¿V[I] OP V[J] == salida en TODOS los ejemplos? -> r1 = 0 si sí
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, TD_K
+tdf_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, tdf_ok
+    LD r2, r0, TD_I
+    MULI r2, 20
+    LD r4, r0, TD_K
+    ADD r2, r4
+    LD r2, r2, TDT
+    LD r3, r0, TD_J
+    MULI r3, 20
+    ADD r3, r4
+    LD r3, r3, TDT
+    LD r1, r0, TD_PP
+    CALL td_alu
+    ST r1, r0, TD_A
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r1, r1, 0                ; salida esperada
+    LD r2, r0, TD_A
+    SUB r1, r2
+    JNZ r1, tdf_no
+    LD r1, r0, TD_K
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    JMP tdf_k
+tdf_ok:
+    LI r1, 0
+    POP lr
+    RET
+tdf_no:
+    LI r1, 1
+    POP lr
+    RET
+
+td_slot:                        ; r1 = descriptor, r2 = slot, r3 = 0: ST c7 | 1: ST c6 -> arma el paso y lo instala en el slot
+    PUSH lr
+    ST r2, r0, TD_A
+    ST r3, r0, TD_BV
+    MOV r4, r1
+    ANDI r4, 3
+    ADDI r4, 1
+    ST r4, r0, V_ES             ; fuente: entrada S (V_ES = S+1)
+    MOV r4, r1
+    SHRI r4, 2
+    ANDI r4, 31
+    LD r5, r0, TD_N
+    MOV r6, r4
+    SLT r6, r5
+    JNZ r6, tds_o
+    SUB r4, r5
+    ADDI r4, 7                  ; constante k -> código 7+k
+tds_o:
+    ST r4, r0, V_EO
+    SHRI r1, 7
+    ST r1, r0, V_EP2
+    CALL cand_cadena
+    LD r1, r0, TD_BV
+    JZ r1, tds_c
+    LD r1, r0, PRO_W+3
+    LI r2, CH+6
+    CALL w_setimm
+    ST r1, r0, PRO_W+3          ; el resultado va a c6
+tds_c:
+    LD r2, r0, TD_A
+    CALL td_put
+    POP lr
+    RET
+
+td_put:                         ; r2 = slot: verifica PRO_W (5 palabras), lo copia y lo activa (si no pasa el verificador, no se instala)
+    PUSH lr
+    ST r2, r0, TD_A
+    LI r1, PRO_W
+    LI r2, 5
+    CALL verificar
+    JNZ r1, tdq_f
+    LD r2, r0, TD_A
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    LI r1, PRO_W
+    LI r3, 5
+    CALL copiar
+    LD r2, r0, TD_A
+    LI r1, 1
+    ST r1, r2, P_EST
+    LI r1, 5
+    ST r1, r2, P_NC
+tdq_f:
+    POP lr
+    RET
+
+td_limpiar:                     ; apaga todos los slots
+    LI r2, 0
+    LI r3, NSLOT
+tdl_c:
+    ADDI r3, -1
+    ST r2, r3, P_EST
+    ST r2, r3, P_NC
+    JNZ r3, tdl_c
+    RET
+
+td_instalar:                    ; instala c6 = V[J] ; c7 = V[I] ; c7 = c7 OP c6 y lo comprueba -> r1 = 0 si vale
+    PUSH lr
+    CALL td_limpiar
+    LD r1, r0, TD_J
+    LD r1, r1, TDD
+    LI r2, 0
+    LI r3, 1
+    CALL td_slot
+    LD r1, r0, TD_I
+    LD r1, r1, TDD
+    LI r2, 1
+    LI r3, 0
+    CALL td_slot
+    LD r1, r0, TD_PP            ; tercer paso: c7 OP c6   (fuente c7 = 0, operando = canal 6)
+    SHLI r1, 7
+    LI r2, 6
+    SHLI r2, 2
+    OR r1, r2
+    LI r2, 2
+    LI r3, 0
+    CALL td_slot2
+    LI r1, 0
+    ST r1, r0, V_DOS
+    CALL evaluar
+    JNZ r1, tdi_no
+    CALL validar_prueba
+    JNZ r1, tdi_no
+    LI r1, 0
+    POP lr
+    RET
+tdi_no:
+    CALL td_limpiar
+    LI r1, 1
+    POP lr
+    RET
+
+td_slot2:                       ; como td_slot pero con fuente c7 (V_ES = 0) y operando canal (< 31)
+    PUSH lr
+    ST r2, r0, TD_A
+    MOV r4, r1
+    SHRI r4, 2
+    ANDI r4, 31
+    ST r4, r0, V_EO
+    LI r4, 0
+    ST r4, r0, V_ES
+    SHRI r1, 7
+    ST r1, r0, V_EP2
+    CALL cand_cadena
+    LD r2, r0, TD_A
+    CALL td_put
+    POP lr
+    RET
+
+tk_dos:                         ; -> r1 = 0 si instaló una regla de dos resultados intermedios
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r2, r0, TD_N
+    LD r3, r0, TK_KM
+    JZ r3, tdd_k4
+    ADDI r2, 16
+    JMP tdd_k5
+tdd_k4:
+    ADDI r2, 4
+tdd_k5:
+    ST r2, r0, TD_NO
+    LI r1, 0
+    ST r1, r0, TD_NC
+    ST r1, r0, TD_S
+tdd_s:
+    LI r1, 0
+    ST r1, r0, TD_O
+tdd_o:
+    LI r1, 0
+    ST r1, r0, TD_P
+tdd_p:
+    CALL td_cand
+    LD r1, r0, TD_P
+    ADDI r1, 1
+    ST r1, r0, TD_P
+    SLTI r1, 12
+    JNZ r1, tdd_p
+    LD r1, r0, TD_O
+    ADDI r1, 1
+    ST r1, r0, TD_O
+    LD r2, r0, TD_NO
+    SLT r1, r2
+    JNZ r1, tdd_o
+    LD r1, r0, TD_S
+    ADDI r1, 1
+    ST r1, r0, TD_S
+    LD r2, r0, TD_N
+    SLT r1, r2
+    JNZ r1, tdd_s
+    LD r1, r0, TD_B             ; salida esperada del primer ejemplo (descarte rápido)
+    LD r2, r0, TD_N
+    ADD r1, r2
+    ADDI r1, 4
+    LD r1, r1, 0
+    ST r1, r0, TD_Y0
+    LI r1, 0
+    ST r1, r0, TD_PP
+tdp_p:
+    LI r1, 0
+    ST r1, r0, TD_I
+tdp_i:
+    LI r1, 0
+    ST r1, r0, TD_J
+tdp_j:
+    LD r2, r0, TD_I
+    MULI r2, 20
+    LD r2, r2, TDT
+    LD r3, r0, TD_J
+    MULI r3, 20
+    LD r3, r3, TDT
+    LD r1, r0, TD_PP
+    CALL td_alu
+    LD r2, r0, TD_Y0
+    SUB r1, r2
+    JNZ r1, tdp_nx
+    CALL td_full
+    JNZ r1, tdp_nx
+    CALL td_instalar
+    JNZ r1, tdp_nx
+    LI r1, 0
+    POP lr
+    RET
+tdp_nx:
+    LD r1, r0, TD_J
+    ADDI r1, 1
+    ST r1, r0, TD_J
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tdp_j
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_I
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tdp_i
+    LD r1, r0, TD_PP
+    ADDI r1, 1
+    ST r1, r0, TD_PP
+    SLTI r1, 12
+    JNZ r1, tdp_p
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JZ r1, tdp_fin
+    CALL td_cond1               ; con una sola entrada: si (condición) A sino B
+    POP lr
+    RET
+tdp_fin:
+    LI r1, 1
+    POP lr
+    RET
+
+
+td_match:                       ; ¿el candidato TD_IA da la salida en todos los ejemplos donde la condición vale r2 (1/0)? -> r1 = 0 si sí
+    PUSH lr
+    ST r2, r0, TD_A
+    LI r1, 0
+    ST r1, r0, TD_K
+tm_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, tm_ok
+    LD r1, r0, TD_K
+    LD r2, r1, TDF
+    LD r3, r0, TD_A
+    SUB r2, r3
+    JNZ r2, tm_n
+    LD r2, r0, TD_IA
+    MULI r2, 20
+    ADD r2, r1
+    LD r2, r2, TDT
+    ST r2, r0, TD_Y0            ; (td_ex pisa r2)
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r3, r0, TD_N
+    ADD r1, r3
+    LD r1, r1, 0
+    LD r2, r0, TD_Y0
+    SUB r1, r2
+    JNZ r1, tm_no
+tm_n:
+    LD r1, r0, TD_K
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    JMP tm_k
+tm_ok:
+    LI r1, 0
+    POP lr
+    RET
+tm_no:
+    LI r1, 1
+    POP lr
+    RET
+
+td_emit_opt:                    ; r1 = descriptor -> emite  r4 = a OP (a | constante)
+    PUSH lr
+    ST r1, r0, TD_A
+    LI r1, OP_MOV
+    LI r2, 4
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LD r5, r0, TD_A
+    SHRI r5, 2
+    ANDI r5, 31
+    JZ r5, teo_a
+    ADDI r5, -1                 ; constante = operando - 1
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    MOV r4, r5
+    CALL emit_i
+    LD r5, r0, TD_A
+    SHRI r5, 7
+    LD r1, r5, ALUOPS
+    LI r2, 4
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    POP lr
+    RET
+teo_a:
+    LD r5, r0, TD_A
+    SHRI r5, 7
+    LD r1, r5, ALUOPS
+    LI r2, 4
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    POP lr
+    RET
+
+td_inst_cond:                   ; instala  si (cond) A sino B  en el slot 0 y lo comprueba -> r1 = 0 si vale
+    PUSH lr
+    CALL td_limpiar
+    LI r1, 0
+    ST r1, r0, PRO_N
+    LI r1, OP_LD
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 3
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LD r5, r0, TD_C
+    JZ r5, tic_p
+    MOV r6, r5
+    SLTI r6, 17
+    JZ r6, tic_e
+    LI r1, OP_SLTI              ; a < k
+    LI r2, 3
+    LI r3, 0
+    MOV r4, r5
+    CALL emit_i
+    JMP tic_x
+tic_e:
+    ADDI r5, -17
+    LI r1, OP_SEQI              ; a == k
+    LI r2, 3
+    LI r3, 0
+    MOV r4, r5
+    CALL emit_i
+    JMP tic_x
+tic_p:
+    LI r1, OP_ANDI              ; impar
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+tic_x:
+    LD r1, r0, TD_OR
+    JZ r1, tic_b
+    LI r1, OP_XORI
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+tic_b:
+    LD r1, r0, TD_J             ; B (condición falsa)
+    LD r1, r1, TDD
+    CALL td_emit_opt
+    LD r1, r0, TD_I
+    LD r1, r1, TDD
+    SHRI r1, 2
+    ANDI r1, 31
+    SEQI r1, 0
+    LI r4, 3
+    SUB r4, r1                  ; largo de A: 2 palabras si usa a, 3 si usa una constante
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    CALL emit_i
+    LD r1, r0, TD_I             ; A (condición verdadera)
+    LD r1, r1, TDD
+    CALL td_emit_opt
+    LI r1, OP_ST
+    LI r2, 4
+    LI r3, 0
+    LI r4, CH+7
+    CALL emit_i
+    LI r1, OP_RET
+    LI r2, 0
+    LI r3, 0
+    LI r4, 0
+    CALL emit_i
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    JNZ r1, tic_no
+    LI r2, 0
+    CALL td_put5
+    LI r1, 0
+    ST r1, r0, V_DOS
+    CALL evaluar
+    JNZ r1, tic_no
+    CALL validar_prueba
+    JNZ r1, tic_no
+    LI r1, 0
+    POP lr
+    RET
+tic_no:
+    CALL td_limpiar
+    LI r1, 1
+    POP lr
+    RET
+
+td_put5:                        ; r2 = slot: copia PRO_W (PRO_N palabras) y lo activa
+    PUSH lr
+    ST r2, r0, TD_A
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    LI r1, PRO_W
+    LD r3, r0, PRO_N
+    CALL copiar
+    LD r2, r0, TD_A
+    LI r1, 1
+    ST r1, r2, P_EST
+    LD r1, r0, PRO_N
+    ST r1, r2, P_NC
+    POP lr
+    RET
+
+td_cond1:                       ; entradas = 1: busca  si (condición) A sino B  con A y B pasos simples; -> r1 = 0 si instaló
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, TD_C
+tcc_c:
+    LI r1, 0
+    ST r1, r0, TD_OR
+tcc_o:
+    LI r1, 0
+    ST r1, r0, TD_K
+    ST r1, r0, TD_BV
+tcf_k:
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r1, 0                ; x = la entrada
+    LD r3, r0, TD_C
+    JZ r3, tcf_p
+    MOV r4, r3
+    SLTI r4, 17
+    JZ r4, tcf_e
+    MOV r5, r2
+    SLT r5, r3                  ; x < k
+    JMP tcf_s
+tcf_e:
+    ADDI r3, -17
+    MOV r5, r2
+    SEQ r5, r3                  ; x == k
+    JMP tcf_s
+tcf_p:
+    MOV r5, r2
+    ANDI r5, 1                  ; impar
+tcf_s:
+    LD r6, r0, TD_OR
+    XOR r5, r6
+    LD r1, r0, TD_K
+    ST r5, r1, TDF
+    LD r2, r0, TD_BV
+    ADD r2, r5
+    ST r2, r0, TD_BV
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, tcf_k
+    LD r1, r0, TD_BV
+    JZ r1, tcc_nx               ; la condición nunca vale 1 (o siempre): no separa nada
+    LD r2, r0, TD_NT
+    SUB r1, r2
+    JZ r1, tcc_nx
+    LI r1, 0
+    ST r1, r0, TD_I
+tca_l:                          ; A: algún candidato que acierta donde la condición vale 1
+    LD r1, r0, TD_I
+    ST r1, r0, TD_IA
+    LI r2, 1
+    CALL td_match
+    JZ r1, tcb_i
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_I
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tca_l
+    JMP tcc_nx
+tcb_i:
+    LI r1, 0
+    ST r1, r0, TD_J
+tcb_l:                          ; B: algún candidato que acierta donde la condición vale 0
+    LD r1, r0, TD_J
+    ST r1, r0, TD_IA
+    LI r2, 0
+    CALL td_match
+    JZ r1, tcc_go
+    LD r1, r0, TD_J
+    ADDI r1, 1
+    ST r1, r0, TD_J
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tcb_l
+    JMP tcc_nx
+tcc_go:
+    CALL td_inst_cond
+    JNZ r1, tcc_nx
+    LI r1, 0
+    POP lr
+    RET
+tcc_nx:
+    LD r1, r0, TD_OR
+    ADDI r1, 1
+    ST r1, r0, TD_OR
+    SLTI r1, 2
+    JNZ r1, tcc_o
+    LD r1, r0, TD_C
+    ADDI r1, 1
+    ST r1, r0, TD_C
+    SLTI r1, 33
+    JNZ r1, tcc_c
+    LI r1, 1
     POP lr
     RET
 
