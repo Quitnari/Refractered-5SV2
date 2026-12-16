@@ -9013,6 +9013,15 @@ gd_l:
 .equ TD_IA,     0x8211
 .equ TD_IB,     0x8212
 .equ TDF,       0x8560           ; la condición vale 1/0 en cada ejemplo
+.equ TD_O2,     0x8213
+.equ TD_P2,     0x8214
+.equ TD_O3,     0x8215
+.equ TD_P3,     0x8216
+.equ TD_DP,     0x8217
+.equ TD_NS,     0x8218
+.equ TDO,       0xBC00           ; valor de cada operando (canal o constante) en cada ejemplo (20 por operando)
+.equ TDW,       0xBE00           ; vector del segundo paso
+.equ TDS,       0xC000           ; conjunto de huellas (8192) para no repetir vectores
 .equ TDD,       0x8240           ; descriptor de cada candidato: fuente | operando<<2 | operación<<7
 .equ TDT,       0x8600           ; valores de cada candidato sobre los ejemplos (20 por candidato)
 .equ TK_MAXEJ,  20               ; 20 ejemplos x 4 palabras + cabecera caben en MGEN (96 palabras)
@@ -10091,12 +10100,12 @@ tdp_nx:
     JNZ r1, tdp_p
     LD r1, r0, TD_N
     SEQI r1, 1
-    JZ r1, tdp_fin
+    JZ r1, tdp_nc
     CALL td_cond1               ; con una sola entrada: si (condición) A sino B
-    POP lr
-    RET
-tdp_fin:
-    LI r1, 1
+    JZ r1, tdp_ok
+tdp_nc:
+    CALL td_deep                ; cadena de 3 pasos con tablas y descarte de resultados repetidos
+tdp_ok:
     POP lr
     RET
 
@@ -10391,6 +10400,366 @@ tcc_nx:
     ST r1, r0, TD_C
     SLTI r1, 33
     JNZ r1, tcc_c
+    LI r1, 1
+    POP lr
+    RET
+
+
+td_fp:                          ; r1 = dirección de un vector -> r1 = huella (distinta de 0)
+    MOV r4, r1
+    LI r1, 7
+    LI r5, 0
+tfp_l:
+    LD r6, r0, TD_NT
+    MOV r7, r5
+    SLT r7, r6
+    JZ r7, tfp_e
+    MULI r1, 31
+    MOV r6, r4
+    ADD r6, r5
+    LD r6, r6, 0
+    ADD r1, r6
+    ADDI r5, 1
+    JMP tfp_l
+tfp_e:
+    ORI r1, 1
+    RET
+
+td_setadd:                      ; r1 = huella -> r1 = 1 si ya estaba, 0 si era nueva (y la anota)
+    ST r1, r0, TD_A
+    ANDI r1, 8191
+tsa_p:
+    LD r2, r1, TDS
+    JZ r2, tsa_n
+    LD r3, r0, TD_A
+    SUB r2, r3
+    JZ r2, tsa_d
+    ADDI r1, 1
+    ANDI r1, 8191
+    JMP tsa_p
+tsa_n:
+    LD r2, r0, TD_NS
+    MOV r3, r2
+    SLTI r3, 6000
+    JZ r3, tsa_r                ; conjunto lleno: se sigue sin anotar
+    LD r3, r0, TD_A
+    ST r3, r1, TDS
+    ADDI r2, 1
+    ST r2, r0, TD_NS
+tsa_r:
+    LI r1, 0
+    RET
+tsa_d:
+    LI r1, 1
+    RET
+
+td_code:                        ; r1 = operando (canal < nin, o constante) -> r1 = código de cand_cadena
+    LD r2, r0, TD_N
+    MOV r3, r1
+    SLT r3, r2
+    JNZ r3, tcd_r
+    SUB r1, r2
+    ADDI r1, 7
+tcd_r:
+    RET
+
+td_deep_prep:                   ; tabla de operandos, conjunto de huellas con los pasos de 1 operación
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, TD_O2
+tdr_o:
+    LI r1, 0
+    ST r1, r0, TD_K
+tdr_k:
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r0, TD_O2
+    LD r3, r0, TD_N
+    MOV r4, r2
+    SLT r4, r3
+    JZ r4, tdr_c
+    ADD r1, r2
+    LD r5, r1, 0                ; canal: la entrada de ese ejemplo
+    JMP tdr_s
+tdr_c:
+    MOV r5, r2
+    SUB r5, r3                  ; constante
+tdr_s:
+    LD r2, r0, TD_O2
+    MULI r2, 20
+    LD r3, r0, TD_K
+    ADD r2, r3
+    ST r5, r2, TDO
+    ADDI r3, 1
+    ST r3, r0, TD_K
+    LD r4, r0, TD_NT
+    SLT r3, r4
+    JNZ r3, tdr_k
+    LD r1, r0, TD_O2
+    ADDI r1, 1
+    ST r1, r0, TD_O2
+    LD r2, r0, TD_NO
+    SLT r1, r2
+    JNZ r1, tdr_o
+    LI r1, 0
+    LI r2, 8192
+tdr_z:
+    ADDI r2, -1
+    ST r1, r2, TDS
+    JNZ r2, tdr_z
+    ST r1, r0, TD_NS
+    LD r1, r0, TD_B
+    LD r2, r0, TD_N
+    ADD r1, r2
+    ADDI r1, 4
+    LD r1, r1, 0
+    ST r1, r0, TD_Y0
+    LI r1, 0
+    ST r1, r0, TD_I
+tdr_f:
+    LD r1, r0, TD_I
+    MULI r1, 20
+    ADDI r1, TDT
+    CALL td_fp
+    CALL td_setadd
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_I
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tdr_f
+    POP lr
+    RET
+
+td_v2:                          ; TDW = paso 1 (candidato TD_I) seguido de  c7 OP2 operando  -> r1 = huella
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, TD_K
+tv2_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, tv2_e
+    LD r1, r0, TD_K
+    LD r2, r0, TD_I
+    MULI r2, 20
+    ADD r2, r1
+    LD r2, r2, TDT
+    LD r3, r0, TD_O2
+    MULI r3, 20
+    ADD r3, r1
+    LD r3, r3, TDO
+    LD r1, r0, TD_P2
+    CALL td_alu
+    LD r2, r0, TD_K
+    ST r1, r2, TDW
+    ADDI r2, 1
+    ST r2, r0, TD_K
+    JMP tv2_k
+tv2_e:
+    LI r1, TDW
+    CALL td_fp
+    POP lr
+    RET
+
+td_eqt:                         ; ¿TDW == salida esperada en todos los ejemplos? -> r1 = 0 si sí
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, TD_K
+teq_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, teq_ok
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r1, r1, 0
+    LD r3, r0, TD_K
+    LD r2, r3, TDW
+    SUB r1, r2
+    JNZ r1, teq_no
+    ADDI r3, 1
+    ST r3, r0, TD_K
+    JMP teq_k
+teq_ok:
+    LI r1, 0
+    POP lr
+    RET
+teq_no:
+    LI r1, 1
+    POP lr
+    RET
+
+td_f3:                          ; ¿(TDW OP3 operando3) == salida en los ejemplos 1.. ? -> r1 = 0 si sí
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, TD_K
+tf3_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, tf3_ok
+    LD r4, r0, TD_K
+    LD r2, r4, TDW
+    LD r3, r0, TD_O3
+    MULI r3, 20
+    ADD r3, r4
+    LD r3, r3, TDO
+    LD r1, r0, TD_P3
+    CALL td_alu
+    ST r1, r0, TD_A
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r1, r1, 0
+    LD r2, r0, TD_A
+    SUB r1, r2
+    JNZ r1, tf3_no
+    LD r1, r0, TD_K
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    JMP tf3_k
+tf3_ok:
+    LI r1, 0
+    POP lr
+    RET
+tf3_no:
+    LI r1, 1
+    POP lr
+    RET
+
+td_inst_deep:                   ; instala paso1 ; c7 OP2 x [; c7 OP3 y] y lo comprueba -> r1 = 0 si vale
+    PUSH lr
+    CALL td_limpiar
+    LD r1, r0, TD_I
+    LD r1, r1, TDD
+    LI r2, 0
+    LI r3, 0
+    CALL td_slot
+    LD r1, r0, TD_O2
+    CALL td_code
+    SHLI r1, 2
+    LD r2, r0, TD_P2
+    SHLI r2, 7
+    OR r1, r2
+    LI r2, 1
+    CALL td_slot2
+    LD r1, r0, TD_DP
+    SEQI r1, 3
+    JZ r1, tid_c
+    LD r1, r0, TD_O3
+    CALL td_code
+    SHLI r1, 2
+    LD r2, r0, TD_P3
+    SHLI r2, 7
+    OR r1, r2
+    LI r2, 2
+    CALL td_slot2
+tid_c:
+    LI r1, 0
+    ST r1, r0, V_DOS
+    CALL evaluar
+    JNZ r1, tid_no
+    CALL validar_prueba
+    JNZ r1, tid_no
+    LI r1, 0
+    POP lr
+    RET
+tid_no:
+    CALL td_limpiar
+    LI r1, 1
+    POP lr
+    RET
+
+td_deep:                        ; cadena de 2 o 3 pasos: paso 1 (tabla) ; c7 OP2 x ; c7 OP3 y  -> r1 = 0 si instaló
+    PUSH lr
+    LD r1, r0, TK_KM
+    JZ r1, tdq_go
+    LD r1, r0, TD_N
+    SEQI r1, 3
+    JZ r1, tdq_go
+    LI r1, 1                    ; 3 entradas con constantes 0..15: demasiado caro
+    POP lr
+    RET
+tdq_go:
+    CALL td_deep_prep
+    LI r1, 0
+    ST r1, r0, TD_I
+tdq_i:
+    LI r1, 0
+    ST r1, r0, TD_O2
+tdq_o:
+    LI r1, 0
+    ST r1, r0, TD_P2
+tdq_p:
+    CALL td_v2
+    CALL td_setadd
+    JNZ r1, tdq_nx              ; este resultado ya se vio: no se repite
+    CALL td_eqt
+    JNZ r1, tdq_3
+    LI r1, 2
+    ST r1, r0, TD_DP
+    CALL td_inst_deep
+    JNZ r1, tdq_3
+    POP lr
+    RET                         ; r1 = 0
+tdq_3:
+    LI r1, 0
+    ST r1, r0, TD_O3
+tdq_o3:
+    LI r1, 0
+    ST r1, r0, TD_P3
+tdq_p3:
+    LD r2, r0, TDW
+    LD r3, r0, TD_O3
+    MULI r3, 20
+    LD r3, r3, TDO
+    LD r1, r0, TD_P3
+    CALL td_alu
+    LD r2, r0, TD_Y0
+    SUB r1, r2
+    JNZ r1, tdq_n3
+    CALL td_f3
+    JNZ r1, tdq_n3
+    LI r1, 3
+    ST r1, r0, TD_DP
+    CALL td_inst_deep
+    JNZ r1, tdq_n3
+    POP lr
+    RET                         ; r1 = 0
+tdq_n3:
+    LD r1, r0, TD_P3
+    ADDI r1, 1
+    ST r1, r0, TD_P3
+    SLTI r1, 12
+    JNZ r1, tdq_p3
+    LD r1, r0, TD_O3
+    ADDI r1, 1
+    ST r1, r0, TD_O3
+    LD r2, r0, TD_NO
+    SLT r1, r2
+    JNZ r1, tdq_o3
+tdq_nx:
+    LD r1, r0, TD_P2
+    ADDI r1, 1
+    ST r1, r0, TD_P2
+    SLTI r1, 12
+    JNZ r1, tdq_p
+    LD r1, r0, TD_O2
+    ADDI r1, 1
+    ST r1, r0, TD_O2
+    LD r2, r0, TD_NO
+    SLT r1, r2
+    JNZ r1, tdq_o
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_I
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tdq_i
     LI r1, 1
     POP lr
     RET
