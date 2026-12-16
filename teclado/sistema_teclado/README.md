@@ -48,7 +48,7 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 - Con pocos ejemplos puede encontrar una regla que encaja por casualidad (p. ej. `(a+2)>>3` para "a mayor que 5" con ejemplos de 0 a 12). Dá ejemplos variados, incluidos los extremos, y probala con entradas nuevas. Con menos de 6 ejemplos el sistema no reserva ninguno para comprobar la regla, y por eso **no la guarda en la memoria** (dice `[no la guardo: ...]`).
 - Sin números negativos.
 - Solo usa el buscador voraz (cadenas, selectores, comparaciones, pares, bucles con las piezas de la biblioteca). Las reglas se podan (`podar`) para quitar pasos que no sirven.
-- Probado en un PC real (BIOS x86, desde pendrive): modo teclado y memoria entre sesiones con tk16, y la pieza si/entonces con tk17. tk22 también (promedio de 3, `(a-b)*(a+b)`, memoria entre sesiones). tk25 se probó en el simulador y en QEMU.
+- Probado en un PC real (BIOS x86, desde pendrive): modo teclado y memoria entre sesiones con tk16, y la pieza si/entonces con tk17. tk22 también (promedio de 3, `(a-b)*(a+b)`, memoria entre sesiones). tk25 también (2026-12-16): `a mod 5` guardado, `menor` con 4 ejemplos (no se guarda), `(a+b) mod 5` guardado y recuerdo tras reiniciar.
 
 ## Para probar sin escribir nada
 `./probar.sh` muestra la lista de pruebas armadas (doble, mayor, suma3, impar, menor, corregir, factorial, sumatoria); `./probar.sh mayor` corre una. Compila `maquina_k` solo cuando hace falta. `factorial` y `sumatoria` usan un bucle (hasta 15).

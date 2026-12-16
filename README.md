@@ -5,16 +5,18 @@
 
 Máquina virtual de 32 bits sin lógica en el anfitrión. Bootloader, verificador de módulos, sintetizador evolutivo, biblioteca y persistencia en disco corren en ensamblador dentro de la imagen.
 
-## Estado actual (2026-12-15)
+## Estado actual (2026-12-16)
 
 - **Versión vigente: v6.2** (carpeta `v6/`). Resuelve las 21 misiones fijas, pasa 22 autotests del verificador y luego inventa y resuelve misiones nuevas por su cuenta, guardando lo aprendido en el disco.
 - **Port a hardware: PC x86** (carpeta `hardware_x86/`). Arranca por BIOS sin sistema operativo, en QEMU y desde una imagen de disco; la salida es idéntica a la del simulador. Probado en una PC física real, arrancando desde un pendrive.
+- **Modo teclado (tk25)**: carpeta `teclado/`. Le das ejemplos por teclado y busca la regla (suma, resta, `a mod 5`, `(a+b) mod 5`, si/entonces, promedio de 3, etc.), la guarda y la recuerda tras reiniciar. Probado en una PC física real.
 - `v7/` es la línea anterior del kernel (`kernel7t.asm`), conservada.
 
 ## Carpetas
 
 - `v6/` — versión estable v6: `kernel.asm`, `ensamblador.py`, `maquina.c`, `maquina.py`, prototipos en C, pruebas y `README.md` propio. Los discos no se versionan (`*.img` está ignorado): se generan con el ensamblador.
 - `hardware_x86/` — `boot.asm` (arranque BIOS), `hw.c` (la máquina sin sistema operativo), `link.ld`, `build.sh`.
+- `teclado/` — modo teclado (`sistema_teclado/`), con su arranque de prueba (`teclado_hw_x86/`).
 - `v7/` — `kernel7t.asm` y `disco-o.img` (línea anterior).
 - `emu.py`, `maquina.c`, `ensam.py` — emulador en Python, emulador en C y ensamblador de dos pasadas (usados con `v7/`; el kernel de `v6/` usa su propio `ensamblador.py`).
 
@@ -44,7 +46,21 @@ cp ../v6/disco.img .               # o cualquier disco generado como arriba
 qemu-system-i386 -drive file=arranque.img,format=raw,if=ide -serial stdio -m 32
 ```
 
-Para una PC física, grabar `arranque.img` en un **pendrive dedicado** (`dd` borra todo el contenido) y arrancar en modo Legacy/BIOS/CSM, no UEFI. El sistema escribe su estado en el dispositivo de arranque. Limitaciones: sin teclado, solo BIOS, probado en QEMU y en una PC real (arranque desde pendrive).
+Para una PC física, grabar `arranque.img` en un **pendrive dedicado** (`dd` borra todo el contenido) y arrancar en modo Legacy/BIOS/CSM, no UEFI. El sistema escribe su estado en el dispositivo de arranque. Limitaciones: solo BIOS, probado en QEMU y en una PC real (arranque desde pendrive).
+
+## Uso: modo teclado (tk25)
+
+Carpeta `teclado/sistema_teclado/`. Vos tecleás ejemplos (entradas y salida, 1 a 3 entradas) y el sistema busca la regla: la muestra, te deja probarla, se corrige con contraejemplos y recuerda reglas entre sesiones (hasta 6 aprendidas). Es el kernel v6.2 con `-D TECLADO=1`; con la bandera apagada la imagen es idéntica a v6.2.
+
+```bash
+cd teclado/sistema_teclado
+python3 ensamblador.py kernel.asm disco_teclado.img -D TECLADO=1
+cp disco_teclado.img ../../hardware_x86/ && cd ../../hardware_x86
+./build.sh disco_teclado.img arranque_teclado.img
+qemu-system-i386 -drive file=arranque_teclado.img,format=raw -m 32     # tecleás en la ventana
+```
+
+Probado en el simulador, en QEMU y en un PC real (arranque desde pendrive). Detalles, límites y pruebas: `teclado/sistema_teclado/README.md`. Un mismo `hardware_x86/` arranca todas las versiones (v6, v6.2, v3 y teclado).
 
 ## Uso: v7 (línea anterior)
 
