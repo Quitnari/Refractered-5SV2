@@ -37,13 +37,15 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 
 ## Límites
 - **Ejemplos reservados:** con 6 ejemplos o más, el sistema reserva 2 (el 2º y uno del medio) y no los usa para buscar. Si una regla encaja con los demás pero falla en esos 2, la descarta (memorizó) y prueba otra; si encuentra una, lo dice. Los contraejemplos que corregís después van siempre al entrenamiento.
-- Con menos de 6 ejemplos no se reserva nada y una regla puede encajar con tus ejemplos y fallar con otros (con 4 ejemplos de `a+b+c` inventa una cadena de 4 pasos que da 6 para `1 1 1`). Dá 6 o más ejemplos variados (con ceros y repetidos) y probala con entradas nuevas. **Medido con 25 tareas (`banco_tareas_humanas.py`): con 8 ejemplos aciertan 18 de 25; con 12 ejemplos variados, 21 de 25.** Si es posible, dá unos 12.
+- Con menos de 6 ejemplos no se reserva nada y una regla puede encajar con tus ejemplos y fallar con otros (con 4 ejemplos de `a+b+c` inventa una cadena de 4 pasos que da 6 para `1 1 1`). Dá 6 o más ejemplos variados (con ceros y repetidos) y probala con entradas nuevas. **Medido con 25 tareas (`banco_tareas_humanas.py`): con 12 ejemplos variados aciertan 24 de 25 (falla la mediana de 3).** Si es posible, dá unos 12.
 - Nuevo: una pieza **si/entonces** (`cond ? A : B`) en un solo módulo: cubre `|a-b|`, `max(a-b,0)` y reglas como "si a<b: a+b, si no a-b".
 - Búsqueda de dos pasos: además de `cadena + cadena`, ahora también prueba `selector máx/mín + paso` (por ej. `max(a-b, 0)` como `máx(a,b) - b`).
-- No aprende de un arranque al otro (no guarda estado en el disco).
+- Memoria entre sesiones: guarda en el disco las reglas de 1-2 entradas y 1-2 pasos que aprende (la biblioteca tiene lugar para 7 aprendidas) y las reutiliza.
+- Un paso puede usar el resultado parcial como segundo operando (`c7 OP c7`): cuadrados y potencias como `(a+b)^2` o `a^4`.
+- No resuelve (medido): `(a-b)*(a+b)` y el promedio de 3, porque la búsqueda voraz elige mal el primer paso.
 - Sin números negativos.
 - Solo usa el buscador voraz (cadenas, selectores, comparaciones, pares, bucles con las piezas de la biblioteca). Las reglas se podan (`podar`) para quitar pasos que no sirven.
-- No probado en PC real.
+- Probado en un PC real (BIOS x86, desde pendrive): modo teclado y memoria entre sesiones con tk16, y la pieza si/entonces con tk17. tk18 y tk20 se probaron en el simulador y en QEMU.
 
 ## Para probar sin escribir nada
 `./probar.sh` muestra la lista de pruebas armadas (doble, mayor, suma3, impar, menor, corregir, factorial, sumatoria); `./probar.sh mayor` corre una. Compila `maquina_k` solo cuando hace falta. `factorial` y `sumatoria` usan un bucle (hasta 15).
