@@ -38,7 +38,7 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 ## Límites
 - **Ejemplos reservados:** con 6 ejemplos o más, el sistema reserva 2 (el 2º y uno del medio) y no los usa para buscar. Si una regla encaja con los demás pero falla en esos 2, la descarta (memorizó) y prueba otra; si encuentra una, lo dice. Los contraejemplos que corregís después van siempre al entrenamiento.
 - Con menos de 6 ejemplos no se reserva nada y una regla puede encajar con tus ejemplos y fallar con otros (con 4 ejemplos de `a+b+c` inventa una cadena de 4 pasos que da 6 para `1 1 1`). Dá 6 o más ejemplos variados (con ceros y repetidos) y probala con entradas nuevas. **Medido con 25 tareas (`banco_tareas_humanas.py`): con 8 ejemplos aciertan 18 de 25; con 12 ejemplos variados, 21 de 25.** Si es posible, dá unos 12.
-- Nuevo: un operador **orden** calcula `máx OP mín` de dos entradas en un solo módulo (con resta da `|a-b|`).
+- Nuevo: una pieza **si/entonces** (`cond ? A : B`) en un solo módulo: cubre `|a-b|`, `max(a-b,0)` y reglas como "si a<b: a+b, si no a-b".
 - Búsqueda de dos pasos: además de `cadena + cadena`, ahora también prueba `selector máx/mín + paso` (por ej. `max(a-b, 0)` como `máx(a,b) - b`).
 - No aprende de un arranque al otro (no guarda estado en el disco).
 - Sin números negativos.
