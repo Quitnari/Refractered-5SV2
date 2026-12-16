@@ -1,0 +1,34 @@
+# Teclado para la máquina (dispositivo 0xFF40)
+
+Primer paso para que el sistema reciba entradas reales. NO toca las versiones congeladas (v3–v6.2): son copias modificadas.
+
+## Contrato
+- `LD rX, r0, 0xFF40` (KEY) devuelve la siguiente tecla pulsada (ASCII) o **0 si no hay ninguna**. No bloquea.
+- `LD rX, r0, 0xFF41` (KEY_WAIT) **espera** hasta que haya una tecla y cuenta como UN solo paso del reloj (en el hardware duerme dentro de la BIOS, INT 16h AH=0). Devuelve 0 solo si se cierra la entrada del simulador. Es lo que hay que usar para esperar a una persona: un bucle sobre KEY gastaría el presupuesto de pasos (CLOCK) en segundos.
+- Las dos comparten Enter = 10, Backspace = 8; teclas especiales: KEY da 0, KEY_WAIT las ignora. - Es un dispositivo NUEVO: los kernels existentes nunca lo leen, así que se comportan igual.
+
+## Qué cambió
+- `maquina.c` (simulador): lee el teclado desde la entrada estándar sin bloquear, o desde `--teclas "texto"` (reproducible para pruebas).
+- `boot2.asm` (etapa 2): el puente protegido<->real entiende la orden 0xFE = "dame una tecla" y la pide a la BIOS con INT 16h (así funciona con teclado USB en modo legado). Resultado en 0x7112.
+- `hw.c`: `LD` de 0xFF40 llama a ese puente (Enter 13 -> 10).
+- `eco.asm`: programa de prueba (usa KEY_WAIT). Escribe lo que tecleás. `q` apaga.
+
+## Probado
+- Simulador: `./maquina_k eco.img --teclas "hola mundo!q"` y por pipe.
+- QEMU (BIOS real de QEMU, teclas enviadas con `sendkey`): eco correcto, Enter, `!` y `q` -> `[FIN]`.
+- Regresión del hardware con la etapa 2 nueva: disco de acertijos y disco interactivo v6.2, salida y disco final idénticos a `maquina_c` (300 M pasos).
+- Ajustes por auditoría: el simulador vacía `stdout` antes de esperar (un prompt sin salto de línea se ve) y convierte 13 en 10; en VGA el código 8 (Backspace) retrocede el cursor, así que el kernel puede borrar con `8, 32, 8`. El kernel debe ignorar códigos >= 128 y quedarse con 8, 10, 32..126.
+- Espera bloqueante: con tope de 2000 pasos (simulador) y de 3000 pasos (hardware en QEMU) el eco esperó varios segundos las teclas y terminó bien.
+- NO probado todavía en PC real.
+
+## Probar
+En QEMU con ventana (para teclear): `qemu-system-i386 -drive file=arranque_eco_teclado.img,format=raw -m 32`
+En PC real: grabar `arranque_eco_teclado.img` en un pendrive DEDICADO (mismo procedimiento que antes, siempre confirmando el dispositivo con `lsblk -d -o NAME,SIZE,TRAN,MODEL`), arrancar en modo Legacy/CSM.
+Compilar: `gcc -O2 -o maquina_k maquina.c`; `python3 ensamblador.py eco.asm eco.img`; `./build.sh eco.img salida.img` (necesita nasm, gcc -m32).
+Limitación: `maquina.py` (Python) no tiene el teclado.
+
+## Nota (eco en terminal)
+En el simulador, si la entrada es una terminal, se apaga el eco de la terminal y el modo por líneas (cada tecla llega al instante y el programa hace su propio eco, con Backspace) y se restaura todo al salir. Antes cada línea tecleada aparecía dos veces. Hay que recompilar `maquina_k` (`gcc -O2 -o maquina_k maquina.c`).
+
+## Nota (terminal, Ctrl-C y Ctrl-D)
+El simulador cambia el modo de la terminal solo cuando el programa pide una tecla (los kernels que no usan teclado no la tocan). Se restaura al salir, con Ctrl-C/kill (manejador de SIGINT/SIGTERM/SIGHUP) y con cierre normal. Ctrl-D se toma como fin de la entrada. Si alguna vez la terminal queda rara: `reset` o `stty sane`.

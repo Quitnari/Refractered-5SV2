@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ENSAMBLADOR  (herramienta de construcción; NO participa cuando el sistema corre)
+Convierte kernel.asm en una imagen de disco (palabras de 32 bits, little-endian).
+
+Uso:  python3 ensamblador.py kernel.asm disco.img [-D NOMBRE=VALOR ...] [--mapa]
+
+Formato de instrucción (32 bits):   [op:8][rd:4][rs:4][imm:16]
+Registros: r0 (siempre 0) .. r15   alias: lr=r14  sp=r15
+Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / .ifnot expr / .else / .endif (ensamblado condicional)
+Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
+"""
+import re
+import struct
+import sys
+
+OPS = ["HALT", "LI", "LUI", "MOV", "ADD", "SUB", "MUL", "AND", "OR", "XOR", "SHL", "SHR",
+       "MOD", "SLT", "SEQ", "DIV", "ADDI", "MULI", "ANDI", "ORI", "XORI", "SHLI", "SHRI",
+       "MODI", "SLTI", "SEQI", "DIVI", "LD", "ST", "JMP", "JZ", "JNZ", "CALL", "CALLR",
+       "RET", "JR"]
+OPN = {n: i for i, n in enumerate(OPS)}
+FORMA = {}
+for n in ("LI", "LUI", "ADDI", "MULI", "ANDI", "ORI", "XORI", "SHLI", "SHRI", "MODI",
+          "SLTI", "SEQI", "DIVI"):
+    FORMA[n] = "ri"
+for n in ("MOV", "ADD", "SUB", "MUL", "AND", "OR", "XOR", "SHL", "SHR", "MOD", "SLT",
+          "SEQ", "DIV"):
+    FORMA[n] = "rr"
+FORMA.update({"LD": "rri", "ST": "rri", "JMP": "L", "JZ": "rL", "JNZ": "rL",
+              "CALL": "A", "CALLR": "R", "JR": "R", "HALT": "-", "RET": "-"})
+PSEUDO_TAM = {"PUSH": 2, "POP": 2, "NOP": 1, "LIW": 2}
+SECTOR = 256
+
+
+class Error(Exception):
+    pass
+
+
+def limpiar(linea):
+    out, en_cad = [], False
+    for ch in linea:
+        if ch == '"':
+            en_cad = not en_cad
+        if ch == ";" and not en_cad:
+            break
+        out.append(ch)
+    return "".join(out).strip()
+
+
+def reg(tok):
+    t = tok.strip().lower()
+    t = {"lr": "r14", "sp": "r15"}.get(t, t)
+    m = re.fullmatch(r"r(\d+)", t)
+    if not m or int(m.group(1)) > 15:
+        raise Error(f"registro inválido: {tok}")
+    return int(m.group(1))
+
+
+class Ensamblador:
+    def __init__(self, defs=None):
+        self.etq, self.equs, self.defs = {}, {}, defs or {}
+        self.items = []
+
+    # ---------- expresiones
+    def valor(self, tok, pila=()):
+        if re.match(r"^(0[xX][0-9a-fA-F]+|\d+)$", tok):
+            return int(tok, 0)
+        if tok in self.defs:
+            return self.defs[tok]
+        if tok in self.etq:
+            return self.etq[tok]
+        if tok in self.equs:
+            if tok in pila:
+                raise Error(f"definición circular: {tok}")
+            return self.ev(self.equs[tok], pila + (tok,))
+        if tok.startswith("OP_") and tok[3:] in OPN:
+            return OPN[tok[3:]]
+        if tok == "NOPS":
+            return len(OPS)
+        raise Error(f"símbolo desconocido: {tok}")
+
+    def ev(self, expr, pila=()):
+        expr = expr.replace(" ", "")
+        total, signo = 0, 1
+        for t in re.findall(r"[+-]|[^+-]+", expr):
+            if t == "+":
+                continue
+            if t == "-":
+                signo = -signo
+                continue
+            total += signo * self.valor(t, pila)
+            signo = 1
+        return total
+
+    # ---------- pasada 1: direcciones
+    def pasada1(self, texto):
+        pc = 0
+        cond = []                       # pila de ensamblado condicional: (activo antes, esta rama activa)
+        for n, linea in enumerate(texto.splitlines(), 1):
+            l = limpiar(linea)
+            if not l:
+                continue
+            if re.match(r"^\.(if|ifnot|else|endif)\b", l):
+                d, _, resto = l.partition(" ")
+                try:
+                    if d in (".if", ".ifnot"):
+                        previo = all(a for _, a in cond)
+                        v = (self.ev(resto.strip()) != 0) if previo else False
+                        cond.append((previo, v if d == ".if" else (not v) and previo))
+                    elif d == ".else":
+                        if not cond:
+                            raise Error(".else sin .if")
+                        previo, act = cond.pop()
+                        cond.append((previo, previo and not act))
+                    else:
+                        if not cond:
+                            raise Error(".endif sin .if")
+                        cond.pop()
+                except Error as e:
+                    raise Error(f"línea {n}: {e}")
+                continue
+            if not all(a for _, a in cond):
+                continue
+            m = re.match(r"^([A-Za-z_]\w*):\s*(.*)$", l)
+            if m:
+                if m.group(1) in self.etq:
+                    raise Error(f"etiqueta repetida: {m.group(1)}")
+                self.etq[m.group(1)] = pc
+                l = m.group(2)
+                if not l:
+                    continue
+            try:
+                if l.startswith("."):
+                    d, _, resto = l.partition(" ")
+                    resto = resto.strip()
+                    if d == ".equ":
+                        nom, _, e = resto.partition(",")
+                        self.equs[nom.strip()] = e.strip()
+                    elif d == ".org":
+                        pc = self.ev(resto)
+                    elif d == ".word":
+                        k = len([x for x in resto.split(",") if x.strip()])
+                        self.items.append((n, pc, ".word", resto))
+                        pc += k
+                    elif d == ".str":
+                        s = self.cadena(resto)
+                        self.items.append((n, pc, ".str", s))
+                        pc += len(s) + 1
+                    else:
+                        raise Error(f"directiva desconocida {d}")
+                else:
+                    op, _, resto = l.partition(" ")
+                    op = op.upper()
+                    self.items.append((n, pc, op, resto.strip()))
+                    pc += PSEUDO_TAM.get(op, 1)
+            except Error as e:
+                raise Error(f"línea {n}: {e}")
+        if cond:
+            raise Error(".if sin .endif")
+
+    @staticmethod
+    def cadena(resto):
+        m = re.fullmatch(r'"(.*)"', resto)
+        if not m:
+            raise Error("cadena mal formada")
+        return m.group(1).replace("\\n", "\n")
+
+    # ---------- pasada 2: código
+    def codificar(self, op, rd, rs, imm):
+        if not -32768 <= imm <= 65535:
+            raise Error(f"inmediato fuera de rango: {imm}")
+        return (OPN[op] << 24) | (rd << 20) | (rs << 16) | (imm & 0xFFFF)
+
+    def pasada2(self):
+        img = {}
+        for n, pc, op, resto in self.items:
+            try:
+                if op == ".word":
+                    for i, e in enumerate(x for x in resto.split(",") if x.strip()):
+                        img[pc + i] = self.ev(e) & 0xFFFFFFFF
+                elif op == ".str":
+                    for i, ch in enumerate(resto):
+                        img[pc + i] = ord(ch)
+                    img[pc + len(resto)] = 0
+                else:
+                    for i, w in enumerate(self.instruccion(op, resto, pc)):
+                        img[pc + i] = w
+            except Error as e:
+                raise Error(f"línea {n}: {e}")
+        return img
+
+    def instruccion(self, op, resto, pc):
+        args = [a.strip() for a in resto.split(",")] if resto else []
+        if op == "NOP":
+            return [self.codificar("MOV", 0, 0, 0)]
+        if op == "PUSH":
+            return [self.codificar("ADDI", 15, 0, -1), self.codificar("ST", reg(args[0]), 15, 0)]
+        if op == "POP":
+            return [self.codificar("LD", reg(args[0]), 15, 0), self.codificar("ADDI", 15, 0, 1)]
+        if op == "LIW":
+            v = self.ev(args[1]) & 0xFFFFFFFF
+            rd = reg(args[0])
+            return [self.codificar("LUI", rd, 0, v >> 16), self.codificar("ORI", rd, 0, v & 0xFFFF)]
+        if op not in FORMA:
+            raise Error(f"instrucción desconocida: {op}")
+        f = FORMA[op]
+        if f == "-":
+            return [self.codificar(op, 0, 0, 0)]
+        if f == "ri":
+            return [self.codificar(op, reg(args[0]), 0, self.ev(args[1]))]
+        if f == "rr":
+            return [self.codificar(op, reg(args[0]), reg(args[1]), 0)]
+        if f == "rri":
+            return [self.codificar(op, reg(args[0]), reg(args[1]), self.ev(args[2]))]
+        if f == "L":
+            return [self.codificar(op, 0, 0, self.ev(args[0]) - (pc + 1))]
+        if f == "rL":
+            return [self.codificar(op, reg(args[0]), 0, self.ev(args[1]) - (pc + 1))]
+        if f == "A":
+            return [self.codificar(op, 0, 0, self.ev(args[0]))]
+        if f == "R":
+            return [self.codificar(op, 0, reg(args[0]), 0)]
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) < 2:
+        sys.exit(__doc__)
+    defs, mapa, pos = {}, False, []
+    i = 0
+    while i < len(a):
+        if a[i] == "-D":
+            k, _, v = a[i + 1].partition("=")
+            defs[k] = int(v, 0)
+            i += 2
+        elif a[i] == "--mapa":
+            mapa = True
+            i += 1
+        else:
+            pos.append(a[i])
+            i += 1
+    asm = Ensamblador(defs)
+    texto = open(pos[0], encoding="utf-8").read()
+    try:
+        asm.pasada1(texto)
+        img = asm.pasada2()
+    except Error as e:
+        sys.exit(f"ERROR: {e}")
+    n = max(img) + 1
+    n = (n + SECTOR - 1) // SECTOR * SECTOR
+    palabras = [img.get(i, 0) for i in range(n)]
+    with open(pos[1], "wb") as f:
+        f.write(struct.pack(f"<{n}I", *palabras))
+    print(f"imagen: {pos[1]}  ({max(img) + 1} palabras usadas, {n // SECTOR} sectores)")
+    try:
+        limite = asm.valor("VARS")
+        if max(img) + 1 > limite:
+            print(f"AVISO: el kernel ({max(img) + 1} palabras) invade la zona de datos (desde {limite})")
+    except Error:
+        pass
+    if mapa:
+        for k, v in sorted(asm.etq.items(), key=lambda x: x[1]):
+            print(f"  {v:5d}  {k}")
+
+
+if __name__ == "__main__":
+    main()

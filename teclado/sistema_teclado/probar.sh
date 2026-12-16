@@ -1,0 +1,25 @@
+#!/bin/bash
+# Prueba el modo teclado sin escribir nada: le da ejemplos ya armados.
+# Uso:  ./probar.sh            (muestra la lista)
+#       ./probar.sh mayor      (corre una prueba)
+cd "$(dirname "$0")"
+[ ./maquina_k -nt maquina.c ] || gcc -O2 -o maquina_k maquina.c || exit 1
+caso="$1"
+IMG=$(mktemp /tmp/disco_teclado_XXXXXX.img); trap 'rm -f "$IMG"' EXIT
+cp disco_teclado.img "$IMG"      # se trabaja en una copia: el programa guarda su memoria en el disco
+case "$caso" in
+  doble)   T=$'1\n1 2\n2 4\n3 6\n5 10\n\n7\n\n' ;;
+  mayor)   T=$'2\n3 5 5\n9 2 9\n4 4 4\n1 7 7\n8 6 8\n\n6 11\n\n' ;;
+  suma3)   T=$'3\n1 2 3 6\n2 2 2 6\n5 1 0 6\n4 4 4 12\n0 0 7 7\n3 0 1 4\n\n1 1 1\n\n' ;;   # con 6 o más ejemplos el sistema reserva 2 para comprobar (con 4 memorizaba)
+  impar)   T=$'1\n3 1\n4 0\n7 1\n10 0\n5 1\n\n9\n\n' ;;
+  menor)   T=$'2\n1 5 1\n6 2 0\n3 3 0\n0 9 1\n\n2 8\n\n' ;;
+  corregir) T=$'2\n1 1 2\n2 2 4\n3 3 6\n\n5 3\n8\n\n' ;;   # primero cree que es el doble; lo corregimos
+  factorial) T=$'1\n1 1\n2 2\n3 6\n4 24\n5 120\n\n6\n\n' ;;   # un bucle: x! (hasta 15)
+  sumatoria) T=$'1\n1 1\n2 3\n3 6\n4 10\n5 15\n\n6\n\n' ;;  # un bucle: 1+2+...+x (hasta 15)
+  memoria) # sesion 1 ensena el cubo; sesion 2 (mismo disco) pide a^3+b^3, que sin memoria no se encuentra
+     ./maquina_k "$IMG" --teclas $'1\n1 1\n2 8\n3 27\n4 64\n5 125\n6 216\n7 343\n8 512\n\n3\n\n\n' | sed -n '/Encontre/,$p'
+     echo "----- segunda sesion: a^3 + b^3 -----"
+     ./maquina_k "$IMG" --teclas $'2\n1 2 9\n2 3 35\n3 1 28\n0 4 64\n5 5 250\n2 2 16\n3 4 91\n1 1 2\n4 0 64\n2 5 133\n\n3 3\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+esac
+./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
