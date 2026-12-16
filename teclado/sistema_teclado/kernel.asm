@@ -10429,6 +10429,7 @@ MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
 ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
 ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
 .ifnot MODO
+.ifnot TECLADO                     ; (TECLADO=1: la tabla fija de acertijos no se carga; la misión vive en MGEN)
 MISIONES:
     .word mi_0, 1, 5, 2
     .word 1,10,2,13,3,16,4,19,5,22,6,25
@@ -10788,6 +10789,9 @@ MISIONES:
     .word 0,0,0,0,0,0,0,0,0,0,0,0
     .word 0,0,0,0,0,0,0,0
 
+.else
+.equ MISIONES, 0              ; (TECLADO=1)
+.endif
 
 .else
 .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
@@ -10876,6 +10880,7 @@ n_bsube: .str "bucle con contador ascendente"
 n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
 n_bguarda2:.str "guarda que salta a mitad del cuerpo"
 .ifnot MODO
+.ifnot TECLADO
 mi_0: .str "y = 3x + 7"
 mi_1: .str "y = x*x + x"
 mi_2: .str "y = 2*x*x"
@@ -10897,6 +10902,7 @@ mi_17: .str "cuántos impares hay entre 4 números"
 mi_18: .str "¿están ordenados de menor a mayor? (2 números)"
 mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
 mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
+.endif
 .endif
 str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
 str_at:     .str "-- autotest del verificador --\n"
