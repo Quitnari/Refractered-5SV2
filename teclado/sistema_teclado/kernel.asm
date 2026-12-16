@@ -5270,11 +5270,120 @@ eb_x:
     POP lr
     RET
 
+
+.if TECLADO
+; ---- ORDEN (solo modo teclado): ordena el par de entradas (a, b) -> r1 = máx, r2 = mín, y calcula  c7 = máx OP mín.
+;      Con SUB da |a-b|; con ADD, a+b; etc.  Todo en UN módulo de 11 palabras (la voraz solo mira c7 y no lo armaría paso a paso):
+;      LD r1,a ; LD r2,b ; MOV r3,r1 ; SLT r3,r2 ; JZ r3,+3 ; MOV r3,r1 ; MOV r1,r2 ; MOV r2,r3 ; OP r1,r2 ; ST ; RET
+cand_orden:                     ; a = RV_I, b = RV_J2 (entradas), OP = ALUOPS[RV_M]
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, PRO_N
+    LI r1, OP_LD
+    LI r2, 1
+    LI r3, 0
+    LD r4, r0, RV_I
+    ADDI r4, CH
+    CALL emit_i
+    LI r1, OP_LD
+    LI r2, 2
+    LI r3, 0
+    LD r4, r0, RV_J2
+    ADDI r4, CH
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 3
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_SLT
+    LI r2, 3
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    LI r4, 3
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 3
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 2
+    LI r3, 3
+    LI r4, 0
+    CALL emit_i
+    LD r1, r0, RV_M
+    LD r1, r1, ALUOPS
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    CALL emit_fin
+    POP lr
+    RET
+
+enum_orden:                     ; todos los pares de entradas (a < b) x las 12 operaciones
+    PUSH lr
+    LD r1, r0, V_EN
+    ADDI r1, -1
+    ST r1, r0, RV_N
+    SLTI r1, 2
+    JNZ r1, eor_x
+    LI r1, 0
+    ST r1, r0, RV_I
+eor_a:
+    LD r1, r0, RV_I
+    ADDI r1, 1
+    ST r1, r0, RV_J2
+eor_b:
+    LD r1, r0, RV_J2
+    LD r2, r0, RV_N
+    SLT r1, r2
+    JZ r1, eor_an
+    LI r1, 0
+    ST r1, r0, RV_M
+eor_o:
+    CALL cand_orden
+    CALL probar_candidato
+    LD r1, r0, RV_M
+    ADDI r1, 1
+    ST r1, r0, RV_M
+    SLTI r1, 12                 ; las 12 operaciones de ALUOPS (NOPS son los opcodes de la VM: 36)
+    JNZ r1, eor_o
+    LD r1, r0, RV_J2
+    ADDI r1, 1
+    ST r1, r0, RV_J2
+    JMP eor_b
+eor_an:
+    LD r1, r0, RV_I
+    ADDI r1, 1
+    ST r1, r0, RV_I
+    LD r2, r0, RV_N
+    ADDI r2, -1
+    SLT r1, r2
+    JNZ r1, eor_a
+eor_x:
+    POP lr
+    RET
+.endif
+
 enum_lev:
     PUSH lr
     CALL enum_mapred
     CALL enum_pares
     CALL enum_bucle
+.if TECLADO
+    CALL enum_orden
+.endif
     POP lr
     RET
 
@@ -8639,7 +8748,7 @@ gd_l:
 .equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 .equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
 .equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
-.equ TMAGIC,    0x53595355       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
+.equ TMAGIC,    0x53595356       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
 .equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
 .equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
@@ -8707,9 +8816,9 @@ tkl_l:
     SEQ r1, r2
     RET
 
-tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 10.. ocupadas de P_RLIB)
+tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 11.. ocupadas de P_RLIB)
     LI r1, 0
-    LI r2, 10
+    LI r2, 11
 tkq_l:
     MOV r3, r2
     MULI r3, RL_ENT
@@ -8821,6 +8930,22 @@ tk_semillas:                    ; piezas 4..9 de P_RLIB: "siempre 1" y "impar" (
     LI r3, OP_LD
     LI r4, CH
     LI r5, OP_ADD
+    CALL rl_slot
+    LI r1, 2                    ; 10: (c0 AND 1) XOR 1  (es par; 2 slots: con MAPRED y ADD cuenta cuántos son pares)
+    ST r1, r0, P_RLIB+120
+    LI r1, 1
+    ST r1, r0, P_RLIB+121
+    LI r1, P_RLIB+122
+    LI r2, CH
+    LI r3, OP_LI
+    LI r4, 1
+    LI r5, OP_AND
+    CALL rl_slot
+    LI r1, P_RLIB+127
+    LI r2, CH+7
+    LI r3, OP_LI
+    LI r4, 1
+    LI r5, OP_XOR
     CALL rl_slot
     POP lr
     RET

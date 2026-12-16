@@ -28,16 +28,17 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 
 ## Memoria entre sesiones
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
-- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 8 reglas aprendidas; cuando se llena, no se pisa ninguna.
+- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 7 reglas aprendidas; cuando se llena, no se pisa ninguna.
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
 - `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
 - **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
-- De fábrica ya conoce el cuadrado (`x*x`), el doble y el impar, por eso `a*a + b*b` sale sin memoria.
+- De fábrica ya conoce el cuadrado (`x*x`), el doble, el impar y "es par", por eso `a*a + b*b` y "cuántos de 3 son pares" salen sin memoria.
 - Si confirmás una regla que no se puede recordar (o ya estaba), lo dice y no escribe en el disco.
 
 ## Límites
 - **Ejemplos reservados:** con 6 ejemplos o más, el sistema reserva 2 (el 2º y uno del medio) y no los usa para buscar. Si una regla encaja con los demás pero falla en esos 2, la descarta (memorizó) y prueba otra; si encuentra una, lo dice. Los contraejemplos que corregís después van siempre al entrenamiento.
 - Con menos de 6 ejemplos no se reserva nada y una regla puede encajar con tus ejemplos y fallar con otros (con 4 ejemplos de `a+b+c` inventa una cadena de 4 pasos que da 6 para `1 1 1`). Dá 6 o más ejemplos variados (con ceros y repetidos) y probala con entradas nuevas. **Medido con 25 tareas (`banco_tareas_humanas.py`): con 8 ejemplos aciertan 18 de 25; con 12 ejemplos variados, 21 de 25.** Si es posible, dá unos 12.
+- Nuevo: un operador **orden** calcula `máx OP mín` de dos entradas en un solo módulo (con resta da `|a-b|`).
 - Búsqueda de dos pasos: además de `cadena + cadena`, ahora también prueba `selector máx/mín + paso` (por ej. `max(a-b, 0)` como `máx(a,b) - b`).
 - No aprende de un arranque al otro (no guarda estado en el disco).
 - Sin números negativos.
