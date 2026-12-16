@@ -67,14 +67,18 @@
 .equ PESO_MAX,         20           ; tope del peso de un tipo de retoque (evita que uno monopolice)
 .equ SEC2,            0x5000       ; 132 segundos pasos ya verificados (8 palabras cada uno)
 .if TECLADO
-.equ NSEG,            144          ; (modo teclado: 12 operandos, el 12º es c7)
+.equ NSEG,            288          ; (modo teclado: 24 operandos = 7 canales + constantes 0..15 + c7)
 .else
 .equ NSEG,            132
 .endif
+.if TECLADO
+.equ SEC3,            0x5A00       ; (modo teclado: SEC2 ocupa 288 x 8 = 0x900 palabras desde 0x5000)
+.else
 .equ SEC3,            0x5600       ; selectores max/min(c7, entrada) como segundos pasos (16 palabras cada uno)
+.endif
 .equ NSEL,            6            ; 3 entradas x 2 orientaciones
 .if TECLADO
-.equ NSEGT,           150          ; NSEG + NSEL
+.equ NSEGT,           294          ; NSEG + NSEL
 .else
 .equ NSEGT,           138          ; NSEG + NSEL
 .endif
@@ -2637,6 +2641,18 @@ pp_l:
     LD r5, r0, V_ETMP
     SEQI r5, 0
     ST r5, r3, 5                ; palabra 5 = 1 si el verificador lo aceptó
+.if TECLADO
+    LD r1, r0, TK_KM
+    JNZ r1, ppk_x
+    LD r1, r0, V_EO             ; operando de este segundo paso
+    MOV r2, r1
+    SLTI r2, 11
+    JNZ r2, ppk_x
+    SLTI r1, 23
+    JZ r1, ppk_x
+    ST r0, r3, 5                ; constantes 4..15: no valen en la primera búsqueda
+ppk_x:
+.endif
     MOV r2, r3
     LI r1, PRO_W
     LI r3, 5
@@ -2873,11 +2889,26 @@ bp_lc:
     SLTI r1, 12
 .endif
     JNZ r1, bp_p
+.if TECLADO
+    LD r1, r0, V_EO
+    ADDI r1, 1
+    MOV r2, r1
+    SEQI r2, 11
+    JZ r2, bpk_n
+    LD r2, r0, TK_KM
+    JNZ r2, bpk_n
+    LI r1, 23                   ; primera búsqueda: solo constantes 0..3
+bpk_n:
+    ST r1, r0, V_EO
+    SLTI r1, 23                 ; A: canales 0..6 y constantes 0..15 (c7 vale 0 en el slot 0)
+    JNZ r1, bp_o
+.else
     LD r1, r0, V_EO
     ADDI r1, 1
     ST r1, r0, V_EO
     SLTI r1, 11
     JNZ r1, bp_o
+.endif
     LD r1, r0, V_ES
     ADDI r1, 1
     ST r1, r0, V_ES
@@ -4237,8 +4268,8 @@ cand_cadena:                    ; arma en PRO el módulo de cadena  LD fuente ; 
     CALL armar
     ST r1, r0, PRO_W
 .if TECLADO
-    LD r1, r0, V_EO             ; operando 11 = el resultado parcial c7 (permite c7 OP c7: cuadrados, potencias)
-    SEQI r1, 11
+    LD r1, r0, V_EO             ; operando 23 = el resultado parcial c7 (permite c7 OP c7: cuadrados, potencias); 7..22 = constantes 0..15
+    SEQI r1, 23
     JZ r1, cdn_k
     LI r4, CH+7
     LI r1, OP_LD
@@ -6283,9 +6314,18 @@ me_p:                           ; módulo de cadena:  LD r1,fuente ; operando ; 
     JNZ r1, me_p
     LD r1, r0, V_EO
     ADDI r1, 1
+.if TECLADO
+    MOV r2, r1
+    SEQI r2, 11
+    JZ r2, mek_n
+    LD r2, r0, TK_KM
+    JNZ r2, mek_n
+    LI r1, 23                   ; primera búsqueda: tras la constante 3 sigue c7 (se saltan las constantes 4..15)
+mek_n:
+.endif
     ST r1, r0, V_EO
 .if TECLADO
-    SLTI r1, 12                 ; (en modo teclado el operando 11 es c7)
+    SLTI r1, 24                 ; (en modo teclado: operandos 0..6 canales, 7..22 constantes 0..15, 23 = c7)
 .else
     SLTI r1, 11
 .endif
@@ -8945,6 +8985,7 @@ gd_l:
 .equ TK_CONF,   TKV+10           ; 1 = la persona confirmó (probó y no corrigió) la regla actual
 .equ TK_HAY,    TKV+11           ; 1 = se encontró memoria de una sesión anterior
 .equ TK_MEM,    TKV+12           ; reglas recordadas al arrancar
+.equ TK_KM,     TKV+14           ; 0 = constantes 0..3 (primera búsqueda), 1 = constantes 0..15 (si la primera falla)
 .equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
 .equ TMAGIC,    0x53595357       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
@@ -9034,6 +9075,12 @@ tk_salir:                       ; al terminar: si la persona confirmó la regla,
     PUSH lr
     LD r1, r0, TK_CONF
     JZ r1, tks_x
+    LD r1, r0, TK_NT
+    JNZ r1, tks_ok              ; con ejemplos reservados la regla ya pasó una comprobación sobre ejemplos que no usó
+    LI r1, str_tkp6             ; con menos de 6 ejemplos no hay reservados: puede ser una regla casual, no se guarda
+    CALL puts
+    JMP tks_x
+tks_ok:
     CALL tk_contar
     ST r1, r0, TK_MEM           ; cuántas había antes
     CALL rlib_guardar
@@ -9641,6 +9688,11 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r2, r0, MGEN+3           ; prueba: los últimos TK_NT (0 o 2)
     LI r1, NMIS
     ST r1, r0, P_MIS            ; (>= NMIS: la misión vive en MGEN)
+    LI r1, 0
+    ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
+    LI r1, str_tk6
+    CALL puts
+tkb_t:
     LI r2, 0
     LI r3, NSLOT
 tkb_c:
@@ -9653,15 +9705,20 @@ tkb_g:                          ; BESTG vacío: si todos los intentos memorizan,
     ADDI r3, -1
     ST r2, r3, BESTG
     JNZ r3, tkb_g
-    LI r1, str_tk6
-    CALL puts
     CALL voraz_multi
     CALL evaluar
-    JNZ r1, tkb_f
+    JNZ r1, tkb_r
     CALL validar_prueba         ; ¿también acierta los ejemplos reservados? (con n_test = 0 devuelve 0)
-    JNZ r1, tkb_f
+    JNZ r1, tkb_r
     CALL podar                  ; sin módulos inútiles
     LI r1, 0
+    JMP tkb_f
+tkb_r:
+    LD r2, r0, TK_KM
+    JNZ r2, tkb_f               ; ya se probó con constantes 0..15: no hay regla
+    LI r2, 1
+    ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
+    JMP tkb_t
 tkb_f:
     POP lr
     RET
@@ -9697,6 +9754,7 @@ str_tkp2:   .str " regla(s) aprendida(s) en sesiones anteriores.\n"
 str_tkp3:   .str "[guardado: ahora recuerdo "
 str_tkp4:   .str " regla(s)]\n"
 str_tkp5:   .str "[esta regla no se guarda: ya la recordaba, o no es de 1-2 entradas y 1-2 pasos]\n"
+str_tkp6:   .str "[no la guardo: con menos de 6 ejemplos no puedo comprobar que sea la regla correcta]\n"
 str_tkn:    .str "problema dado por el teclado"
 str_tkr:    .str "(ademas acerto 2 ejemplos que reserve y no use para buscarla)\n"
 str_tkq:    .str "(2 ejemplos quedaron reservados para comprobar: las reglas que no los cumplian se descartaron)\n"

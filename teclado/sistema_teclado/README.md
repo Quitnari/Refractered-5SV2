@@ -44,9 +44,11 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 - Un paso puede usar el resultado parcial como segundo operando (`c7 OP c7`): cuadrados y potencias como `(a+b)^2` o `a^4`.
 - Un primer paso puede ser "combinar todas las entradas" (suma, producto, resta de f(a) y f(b)...), así salen el promedio de 3 (`(a+b+c)/3`) y `(a-b)*(a+b)` (como `a*a - b*b`).
 - Medido con 16 tareas más profundas (sin contar las de 4 entradas, que el modo teclado no admite): 14 de 14.
+- Constantes: busca primero con constantes 0..3 y, solo si no encuentra regla, repite con constantes 0..15 (así `a mod 5`, `a*b mod 7` salen, y una regla simple no pierde contra una casual). Medido con dos conjuntos de 24 tareas nuevas, que no se usaron para ajustar nada: 19 de 24 y 22 de 24 generalizan (sin las constantes grandes: 17 y 16).
+- Con pocos ejemplos puede encontrar una regla que encaja por casualidad (p. ej. `(a+2)>>3` para "a mayor que 5" con ejemplos de 0 a 12). Dá ejemplos variados, incluidos los extremos, y probala con entradas nuevas. Con menos de 6 ejemplos el sistema no reserva ninguno para comprobar la regla, y por eso **no la guarda en la memoria** (dice `[no la guardo: ...]`).
 - Sin números negativos.
 - Solo usa el buscador voraz (cadenas, selectores, comparaciones, pares, bucles con las piezas de la biblioteca). Las reglas se podan (`podar`) para quitar pasos que no sirven.
-- Probado en un PC real (BIOS x86, desde pendrive): modo teclado y memoria entre sesiones con tk16, y la pieza si/entonces con tk17. tk18 y tk20 se probaron en el simulador y en QEMU.
+- Probado en un PC real (BIOS x86, desde pendrive): modo teclado y memoria entre sesiones con tk16, y la pieza si/entonces con tk17. tk22 también (promedio de 3, `(a-b)*(a+b)`, memoria entre sesiones). tk25 se probó en el simulador y en QEMU.
 
 ## Para probar sin escribir nada
 `./probar.sh` muestra la lista de pruebas armadas (doble, mayor, suma3, impar, menor, corregir, factorial, sumatoria); `./probar.sh mayor` corre una. Compila `maquina_k` solo cuando hace falta. `factorial` y `sumatoria` usan un bucle (hasta 15).
