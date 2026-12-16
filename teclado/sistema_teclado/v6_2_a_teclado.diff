@@ -1,5 +1,5 @@
 --- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ /tmp/w/p/kernel_tk16.asm	2026-12-15 21:54:58.224855049 -0300
++++ kernel.asm	2026-12-15 23:21:18.295618144 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -78,16 +78,103 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -5237,11 +5270,120 @@
+@@ -5237,11 +5270,261 @@
      POP lr
      RET
  
 +
 +.if TECLADO
-+; ---- ORDEN (solo modo teclado): ordena el par de entradas (a, b) -> r1 = máx, r2 = mín, y calcula  c7 = máx OP mín.
-+;      Con SUB da |a-b|; con ADD, a+b; etc.  Todo en UN módulo de 11 palabras (la voraz solo mira c7 y no lo armaría paso a paso):
-+;      LD r1,a ; LD r2,b ; MOV r3,r1 ; SLT r3,r2 ; JZ r3,+3 ; MOV r3,r1 ; MOV r1,r2 ; MOV r2,r3 ; OP r1,r2 ; ST ; RET
-+cand_orden:                     ; a = RV_I, b = RV_J2 (entradas), OP = ALUOPS[RV_M]
++; ---- SI/ENTONCES (solo modo teclado): c7 = (cond sobre a y b) ? A : B, todo en UN módulo de <= 12 palabras.
++;      cond: 0 a<b, 1 b<a, 2 a==b.   Opciones (para A y para B):
++;      0 = a, 1 = b, 2 = cero, 3..14 = a OP b (las 12 operaciones), 15..26 = b OP a (se saltan las conmutativas).
++;      Cubre |a-b| (a<b ? b-a : a-b), max(a-b,0) (a<b ? 0 : a-b), y todo lo que antes hacía "orden".
++;      LD r1,a ; LD r2,b ; MOV r3,.. ; SLT/SEQ r3,.. ; (B -> r4) ; JZ r3,largo(A) ; (A -> r4) ; ST r4 ; RET
++.equ RV_OA, VARS+212             ; opción A que se prueba
++.equ RV_OB, VARS+213             ; opción B que se prueba
++.equ RV_CO, VARS+214             ; opción que se está emitiendo
++.equ CD_NOPC, 27                 ; cantidad de opciones
++.equ CD_CMT, 2109                ; máscara de operaciones conmutativas (ADD MUL XOR AND OR SEQ)
++
++cd_red:                         ; r1 = opción -> r1 = 1 si es redundante (b OP a con OP conmutativa)
++    MOV r2, r1
++    SLTI r2, 15
++    JZ r2, cdr_a
++    LI r1, 0
++    RET
++cdr_a:
++    ADDI r1, -15
++    LI r2, CD_CMT
++    SHR r2, r1
++    ANDI r2, 1
++    MOV r1, r2
++    RET
++
++cd_opt:                         ; r1 = opción -> emite el cálculo de r4
++    PUSH lr
++    ST r1, r0, RV_CO
++    SEQI r1, 0
++    JNZ r1, cdo_0
++    LD r1, r0, RV_CO
++    SEQI r1, 1
++    JNZ r1, cdo_1
++    LD r1, r0, RV_CO
++    SEQI r1, 2
++    JNZ r1, cdo_2
++    LD r1, r0, RV_CO
++    SLTI r1, 15
++    JNZ r1, cdo_ab
++    LI r1, OP_MOV               ; b OP a:  MOV r4,r2 ; OP r4,r1
++    LI r2, 4
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    LD r1, r0, RV_CO
++    ADDI r1, -15
++    LD r1, r1, ALUOPS
++    LI r2, 4
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    JMP cdo_x
++cdo_ab:                         ; a OP b:  MOV r4,r1 ; OP r4,r2
++    LI r1, OP_MOV
++    LI r2, 4
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    LD r1, r0, RV_CO
++    ADDI r1, -3
++    LD r1, r1, ALUOPS
++    LI r2, 4
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    JMP cdo_x
++cdo_0:
++    LI r1, OP_MOV
++    LI r2, 4
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    JMP cdo_x
++cdo_1:
++    LI r1, OP_MOV
++    LI r2, 4
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    JMP cdo_x
++cdo_2:
++    LI r1, OP_LI
++    LI r2, 4
++    LI r3, 0
++    LI r4, 0
++    CALL emit_i
++cdo_x:
++    POP lr
++    RET
++
++cand_cond:                      ; a = RV_I, b = RV_J2, cond = RV_M, A = RV_OA, B = RV_OB
 +    PUSH lr
 +    LI r1, 0
 +    ST r1, r0, PRO_N
@@ -103,6 +190,24 @@
 +    LD r4, r0, RV_J2
 +    ADDI r4, CH
 +    CALL emit_i
++    LD r1, r0, RV_M
++    SEQI r1, 0
++    JNZ r1, cdc_0
++    LD r1, r0, RV_M
++    SEQI r1, 1
++    JNZ r1, cdc_1
++    LI r1, OP_MOV               ; a == b
++    LI r2, 3
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_SEQ
++    LI r2, 3
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    JMP cdc_b
++cdc_0:                          ; a < b
 +    LI r1, OP_MOV
 +    LI r2, 3
 +    LI r3, 1
@@ -113,77 +218,113 @@
 +    LI r3, 2
 +    LI r4, 0
 +    CALL emit_i
-+    LI r1, OP_JZ
-+    LI r2, 3
-+    LI r3, 0
-+    LI r4, 3
-+    CALL emit_i
++    JMP cdc_b
++cdc_1:                          ; b < a
 +    LI r1, OP_MOV
++    LI r2, 3
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_SLT
 +    LI r2, 3
 +    LI r3, 1
 +    LI r4, 0
 +    CALL emit_i
-+    LI r1, OP_MOV
-+    LI r2, 1
-+    LI r3, 2
++cdc_b:
++    LD r1, r0, RV_OB
++    CALL cd_opt
++    LD r1, r0, RV_OA            ; largo de A: 1 palabra si la opción < 3, si no 2
++    SLTI r1, 3
++    LI r4, 2
++    SUB r4, r1
++    LI r1, OP_JZ
++    LI r2, 3
++    LI r3, 0
++    CALL emit_i
++    LD r1, r0, RV_OA
++    CALL cd_opt
++    LI r1, OP_ST
++    LI r2, 4
++    LI r3, 0
++    LI r4, CH+7
++    CALL emit_i
++    LI r1, OP_RET
++    LI r2, 0
++    LI r3, 0
 +    LI r4, 0
 +    CALL emit_i
-+    LI r1, OP_MOV
-+    LI r2, 2
-+    LI r3, 3
-+    LI r4, 0
-+    CALL emit_i
-+    LD r1, r0, RV_M
-+    LD r1, r1, ALUOPS
-+    LI r2, 1
-+    LI r3, 2
-+    LI r4, 0
-+    CALL emit_i
-+    CALL emit_fin
 +    POP lr
 +    RET
 +
-+enum_orden:                     ; todos los pares de entradas (a < b) x las 12 operaciones
++enum_cond:                      ; todos los pares de entradas (a < b) x 3 condiciones x opciones A x opciones B
 +    PUSH lr
 +    LD r1, r0, V_EN
 +    ADDI r1, -1
 +    ST r1, r0, RV_N
 +    SLTI r1, 2
-+    JNZ r1, eor_x
++    JNZ r1, ecd_x
 +    LI r1, 0
 +    ST r1, r0, RV_I
-+eor_a:
++ecd_a:
 +    LD r1, r0, RV_I
 +    ADDI r1, 1
 +    ST r1, r0, RV_J2
-+eor_b:
++ecd_b:
 +    LD r1, r0, RV_J2
 +    LD r2, r0, RV_N
 +    SLT r1, r2
-+    JZ r1, eor_an
++    JZ r1, ecd_an
 +    LI r1, 0
 +    ST r1, r0, RV_M
-+eor_o:
-+    CALL cand_orden
++ecd_c:
++    LI r1, 0
++    ST r1, r0, RV_OA
++ecd_oa:
++    LD r1, r0, RV_OA
++    CALL cd_red
++    JNZ r1, ecd_oan
++    LI r1, 0
++    ST r1, r0, RV_OB
++ecd_ob:
++    LD r1, r0, RV_OB
++    LD r2, r0, RV_OA
++    SEQ r1, r2
++    JNZ r1, ecd_obn
++    LD r1, r0, RV_OB
++    CALL cd_red
++    JNZ r1, ecd_obn
++    CALL cand_cond
 +    CALL probar_candidato
++ecd_obn:
++    LD r1, r0, RV_OB
++    ADDI r1, 1
++    ST r1, r0, RV_OB
++    SLTI r1, CD_NOPC
++    JNZ r1, ecd_ob
++ecd_oan:
++    LD r1, r0, RV_OA
++    ADDI r1, 1
++    ST r1, r0, RV_OA
++    SLTI r1, CD_NOPC
++    JNZ r1, ecd_oa
 +    LD r1, r0, RV_M
 +    ADDI r1, 1
 +    ST r1, r0, RV_M
-+    SLTI r1, 12                 ; las 12 operaciones de ALUOPS (NOPS son los opcodes de la VM: 36)
-+    JNZ r1, eor_o
++    SLTI r1, 3
++    JNZ r1, ecd_c
 +    LD r1, r0, RV_J2
 +    ADDI r1, 1
 +    ST r1, r0, RV_J2
-+    JMP eor_b
-+eor_an:
++    JMP ecd_b
++ecd_an:
 +    LD r1, r0, RV_I
 +    ADDI r1, 1
 +    ST r1, r0, RV_I
 +    LD r2, r0, RV_N
 +    ADDI r2, -1
 +    SLT r1, r2
-+    JNZ r1, eor_a
-+eor_x:
++    JNZ r1, ecd_a
++ecd_x:
 +    POP lr
 +    RET
 +.endif
@@ -194,12 +335,12 @@
      CALL enum_pares
      CALL enum_bucle
 +.if TECLADO
-+    CALL enum_orden
++    CALL enum_cond
 +.endif
      POP lr
      RET
  
-@@ -8581,6 +8723,785 @@
+@@ -8581,6 +8864,785 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
