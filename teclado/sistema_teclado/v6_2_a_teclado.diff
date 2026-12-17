@@ -1,5 +1,5 @@
 --- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ /tmp/w/p/kernel_tk28.asm	2026-12-16 23:20:10.285651873 -0300
++++ /tmp/w/p/kernel_tk29.asm	2026-12-17 00:08:20.422730633 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -484,7 +484,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -8581,6 +8961,1904 @@
+@@ -8581,6 +8961,2392 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -549,6 +549,15 @@
 +.equ TDO,       0xBC00           ; valor de cada operando (canal o constante) en cada ejemplo (20 por operando)
 +.equ TDW,       0xBE00           ; vector del segundo paso
 +.equ TDS,       0xC000           ; conjunto de huellas (8192) para no repetir vectores
++.equ TD_DS,     0x8219
++.equ TD_FD,     0x821A
++.equ TD_ID,     0x821B
++.equ TD_Q,      0x821C
++.equ TDG,       0xE000           ; valor 0/1 de cada condición (66) en cada ejemplo (20 por condición)
++.equ TDVL,      0xE600           ; 1 = la condición separa los ejemplos
++.equ TDAA,      0xE700           ; mejor expresión hallada para la rama "verdadera" de cada condición
++.equ TDBB,      0xE800           ; ... para la rama "falsa"
++.equ TDY,       0xE900           ; salida esperada de cada ejemplo
 +.equ TDD,       0x8240           ; descriptor de cada candidato: fuente | operando<<2 | operación<<7
 +.equ TDT,       0x8600           ; valores de cada candidato sobre los ejemplos (20 por candidato)
 +.equ TK_MAXEJ,  20               ; 20 ejemplos x 4 palabras + cabecera caben en MGEN (96 palabras)
@@ -1631,6 +1640,11 @@
 +    JZ r1, tdp_ok
 +tdp_nc:
 +    CALL td_deep                ; cadena de 3 pasos con tablas y descarte de resultados repetidos
++    JZ r1, tdp_ok
++    LD r2, r0, TD_N
++    SEQI r2, 1
++    JZ r2, tdp_ok
++    CALL td_cond2               ; una entrada: si (condición) E1 sino E2, con E = constante o cadena de hasta 2 pasos
 +tdp_ok:
 +    POP lr
 +    RET
@@ -2341,6 +2355,480 @@
 +    POP lr
 +    RET
 +
++
++TD_IMM:     .word OP_ADDI, OP_ADDI, OP_MULI, OP_XORI, OP_ANDI, OP_ORI, OP_SHLI, OP_SHRI, OP_MODI, OP_DIVI, OP_SLTI, OP_SEQI
++
++td_flags:                       ; vector 0/1 de la condición TD_ID en los ejemplos (0 = impar, 1..16 = a<k, 17..32 = a==k-17, x2 invertida)
++    PUSH lr
++    LD r1, r0, TD_ID
++    MOV r2, r1
++    MODI r2, 33
++    ST r2, r0, TD_C
++    DIVI r1, 33
++    ST r1, r0, TD_OR
++    LI r1, 0
++    ST r1, r0, TD_K
++    ST r1, r0, TD_BV
++tfl_k:
++    LD r1, r0, TD_K
++    CALL td_ex
++    LD r2, r1, 0
++    LD r3, r0, TD_C
++    JZ r3, tfl_p
++    MOV r4, r3
++    SLTI r4, 17
++    JZ r4, tfl_e
++    MOV r5, r2
++    SLT r5, r3
++    JMP tfl_s
++tfl_e:
++    ADDI r3, -17
++    MOV r5, r2
++    SEQ r5, r3
++    JMP tfl_s
++tfl_p:
++    MOV r5, r2
++    ANDI r5, 1
++tfl_s:
++    LD r6, r0, TD_OR
++    XOR r5, r6
++    LD r1, r0, TD_K
++    LD r2, r0, TD_ID
++    MULI r2, 20
++    ADD r2, r1
++    ST r5, r2, TDG
++    LD r2, r0, TD_BV
++    ADD r2, r5
++    ST r2, r0, TD_BV
++    ADDI r1, 1
++    ST r1, r0, TD_K
++    LD r2, r0, TD_NT
++    SLT r1, r2
++    JNZ r1, tfl_k
++    LD r1, r0, TD_BV
++    JZ r1, tfl_nv
++    LD r2, r0, TD_NT
++    SUB r1, r2
++    JZ r1, tfl_nv
++    LI r1, 1
++    JMP tfl_w
++tfl_nv:
++    LI r1, 0
++tfl_w:
++    LD r2, r0, TD_ID
++    ST r1, r2, TDVL
++    POP lr
++    RET
++
++td_cmp:                         ; r2 = 0/1: ¿TDW acierta la salida en todos los ejemplos donde la condición TD_Q vale r2? -> r1 = 0 si sí
++    ST r2, r0, TD_A
++    LD r1, r0, TD_Q
++    MULI r1, 20
++    ST r1, r0, TD_BV
++    LI r1, 0
++    ST r1, r0, TD_K
++tcm_k:
++    LD r1, r0, TD_K
++    LD r2, r0, TD_NT
++    SLT r1, r2
++    JZ r1, tcm_ok
++    LD r3, r0, TD_K
++    LD r1, r0, TD_BV
++    ADD r1, r3
++    LD r1, r1, TDG
++    LD r2, r0, TD_A
++    SUB r1, r2
++    JNZ r1, tcm_n
++    LD r1, r3, TDW
++    LD r2, r3, TDY
++    SUB r1, r2
++    JNZ r1, tcm_no
++tcm_n:
++    ADDI r3, 1
++    ST r3, r0, TD_K
++    JMP tcm_k
++tcm_ok:
++    LI r1, 0
++    RET
++tcm_no:
++    LI r1, 1
++    RET
++
++td_vis:                         ; prueba el vector TDW (descriptor TD_DS) como rama de cada condición; TD_FD = condición+1 cuando ya hay las dos ramas
++    LI r1, 0
++    ST r1, r0, TD_Q
++tvs_c:
++    LD r1, r0, TD_Q
++    LD r2, r1, TDVL
++    JZ r2, tvs_n
++    LD r2, r1, TDAA
++    JNZ r2, tvs_b
++    LI r2, 1
++    PUSH lr
++    CALL td_cmp
++    POP lr
++    JNZ r1, tvs_b
++    LD r1, r0, TD_Q
++    LD r2, r0, TD_DS
++    ST r2, r1, TDAA
++tvs_b:
++    LD r1, r0, TD_Q
++    LD r2, r1, TDBB
++    JNZ r2, tvs_k
++    LI r2, 0
++    PUSH lr
++    CALL td_cmp
++    POP lr
++    JNZ r1, tvs_k
++    LD r1, r0, TD_Q
++    LD r2, r0, TD_DS
++    ST r2, r1, TDBB
++tvs_k:
++    LD r1, r0, TD_Q
++    LD r2, r1, TDAA
++    JZ r2, tvs_n
++    LD r2, r1, TDBB
++    JZ r2, tvs_n
++    ADDI r1, 1
++    ST r1, r0, TD_FD
++    RET
++tvs_n:
++    LD r1, r0, TD_Q
++    ADDI r1, 1
++    ST r1, r0, TD_Q
++    SLTI r1, 66
++    JNZ r1, tvs_c
++    RET
++
++td_step_emit:                   ; r1 = operando (0 = a, k+1 = constante k), r2 = operación -> emite  r4 = r4 OP (a | k)
++    PUSH lr
++    ST r2, r0, TD_A
++    JZ r1, tse_r
++    ADDI r1, -1
++    MOV r4, r1
++    LD r2, r0, TD_A
++    SEQI r2, 1
++    JZ r2, tse_i
++    LI r3, 0
++    SUB r3, r4
++    MOV r4, r3                  ; restar k = sumar -k
++tse_i:
++    LD r2, r0, TD_A
++    LD r1, r2, TD_IMM
++    LI r2, 4
++    LI r3, 0
++    CALL emit_i
++    POP lr
++    RET
++tse_r:
++    LD r2, r0, TD_A
++    LD r1, r2, ALUOPS
++    LI r2, 4
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    POP lr
++    RET
++
++td_expr_emit:                   ; r1 = descriptor (1 = constante, 2 = un paso, 3 = dos pasos) -> emite r4 = expresión
++    PUSH lr
++    ST r1, r0, TD_DS
++    ANDI r1, 3
++    SEQI r1, 1
++    JZ r1, tee_s
++    LD r4, r0, TD_DS
++    SHRI r4, 2
++    ANDI r4, 255
++    LI r1, OP_LI
++    LI r2, 4
++    LI r3, 0
++    CALL emit_i
++    POP lr
++    RET
++tee_s:
++    LI r1, OP_MOV
++    LI r2, 4
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    LD r5, r0, TD_DS
++    SHRI r5, 2
++    ANDI r5, 255
++    LD r5, r5, TDD
++    MOV r1, r5
++    SHRI r1, 2
++    ANDI r1, 31
++    SHRI r5, 7
++    MOV r2, r5
++    CALL td_step_emit
++    LD r1, r0, TD_DS
++    ANDI r1, 3
++    SEQI r1, 3
++    JZ r1, tee_f
++    LD r1, r0, TD_DS
++    SHRI r1, 15
++    ANDI r1, 15
++    MOV r2, r1
++    LD r1, r0, TD_DS
++    SHRI r1, 10
++    ANDI r1, 31
++    CALL td_step_emit
++tee_f:
++    POP lr
++    RET
++
++td_inst_c2:                     ; instala  si (condición TD_FD-1) E1 sino E2  y lo comprueba -> r1 = 0 si vale
++    PUSH lr
++    LD r1, r0, TD_FD
++    ADDI r1, -1
++    ST r1, r0, TD_ID
++    MOV r2, r1
++    MODI r2, 33
++    ST r2, r0, TD_C
++    DIVI r1, 33
++    ST r1, r0, TD_OR
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    LI r1, OP_LD
++    LI r2, 1
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LI r1, OP_MOV
++    LI r2, 3
++    LI r3, 1
++    LI r4, 0
++    CALL emit_i
++    LD r5, r0, TD_C
++    JZ r5, tc2_p
++    MOV r6, r5
++    SLTI r6, 17
++    JZ r6, tc2_e
++    LI r1, OP_SLTI
++    LI r2, 3
++    LI r3, 0
++    MOV r4, r5
++    CALL emit_i
++    JMP tc2_x
++tc2_e:
++    ADDI r5, -17
++    LI r1, OP_SEQI
++    LI r2, 3
++    LI r3, 0
++    MOV r4, r5
++    CALL emit_i
++    JMP tc2_x
++tc2_p:
++    LI r1, OP_ANDI
++    LI r2, 3
++    LI r3, 0
++    LI r4, 1
++    CALL emit_i
++tc2_x:
++    LD r1, r0, TD_OR
++    JZ r1, tc2_b
++    LI r1, OP_XORI
++    LI r2, 3
++    LI r3, 0
++    LI r4, 1
++    CALL emit_i
++tc2_b:
++    LD r1, r0, TD_ID
++    LD r1, r1, TDBB
++    CALL td_expr_emit
++    LD r1, r0, TD_ID
++    LD r1, r1, TDAA
++    ANDI r1, 3
++    MOV r4, r1                  ; largo de la rama verdadera (1, 2 o 3 palabras)
++    LI r1, OP_JZ
++    LI r2, 3
++    LI r3, 0
++    CALL emit_i
++    LD r1, r0, TD_ID
++    LD r1, r1, TDAA
++    CALL td_expr_emit
++    LI r1, OP_ST
++    LI r2, 4
++    LI r3, 0
++    LI r4, CH+7
++    CALL emit_i
++    LI r1, OP_RET
++    LI r2, 0
++    LI r3, 0
++    LI r4, 0
++    CALL emit_i
++    LI r1, PRO_W
++    LD r2, r0, PRO_N
++    CALL verificar
++    JNZ r1, tc2_no
++    LI r2, 0
++    CALL td_put5
++    LI r1, 0
++    ST r1, r0, V_DOS
++    CALL evaluar
++    JNZ r1, tc2_no
++    CALL validar_prueba
++    JNZ r1, tc2_no
++    LI r1, 0
++    POP lr
++    RET
++tc2_no:
++    CALL td_limpiar
++    LI r1, 1
++    POP lr
++    RET
++
++td_chk:                         ; -> r1 = 0 si ya se instaló una regla, 1 si hay que seguir
++    PUSH lr
++    LD r1, r0, TD_FD
++    JZ r1, tck_s
++    CALL td_inst_c2
++    JZ r1, tck_f
++    LD r2, r0, TD_FD
++    ADDI r2, -1
++    LI r1, 0
++    ST r1, r2, TDVL             ; esta condición no sirvió: se descarta
++    ST r1, r0, TD_FD
++tck_s:
++    LI r1, 1
++tck_f:
++    POP lr
++    RET
++
++td_cond2:                       ; una entrada: si (condición) E1 sino E2, E = constante o cadena de hasta 2 pasos de a -> r1 = 0 si instaló
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, TD_ID
++tc2f_l:
++    CALL td_flags
++    LD r1, r0, TD_ID
++    ADDI r1, 1
++    ST r1, r0, TD_ID
++    SLTI r1, 66
++    JNZ r1, tc2f_l
++    LI r1, 0
++    LI r2, 66
++tc2z:
++    ADDI r2, -1
++    ST r1, r2, TDAA
++    ST r1, r2, TDBB
++    JNZ r2, tc2z
++    ST r1, r0, TD_FD
++    CALL td_deep_prep
++    LI r1, 0
++    ST r1, r0, TD_K
++tc2y:
++    LD r1, r0, TD_K
++    CALL td_ex
++    LD r2, r0, TD_N
++    ADD r1, r2
++    LD r1, r1, 0
++    LD r2, r0, TD_K
++    ST r1, r2, TDY
++    ADDI r2, 1
++    ST r2, r0, TD_K
++    LD r3, r0, TD_NT
++    SLT r2, r3
++    JNZ r2, tc2y
++    LI r1, 0
++    ST r1, r0, TD_O3
++tc2c:                           ; constantes 0..15
++    LD r1, r0, TD_NT
++tc2cw:
++    ADDI r1, -1
++    LD r2, r0, TD_O3
++    ST r2, r1, TDW
++    JNZ r1, tc2cw
++    LD r2, r0, TD_O3
++    SHLI r2, 2
++    ORI r2, 1
++    ST r2, r0, TD_DS
++    CALL td_vis
++    CALL td_chk
++    JZ r1, tc2_ok
++    LD r1, r0, TD_O3
++    ADDI r1, 1
++    ST r1, r0, TD_O3
++    SLTI r1, 16
++    JNZ r1, tc2c
++    LI r1, 0
++    ST r1, r0, TD_I
++tc2l1:                          ; un paso
++    LD r1, r0, TD_NT
++    LD r2, r0, TD_I
++    MULI r2, 20
++tc2l1w:
++    ADDI r1, -1
++    MOV r3, r2
++    ADD r3, r1
++    LD r3, r3, TDT
++    ST r3, r1, TDW
++    JNZ r1, tc2l1w
++    LD r2, r0, TD_I
++    SHLI r2, 2
++    ORI r2, 2
++    ST r2, r0, TD_DS
++    CALL td_vis
++    CALL td_chk
++    JZ r1, tc2_ok
++    LD r1, r0, TD_I
++    ADDI r1, 1
++    ST r1, r0, TD_I
++    LD r2, r0, TD_NC
++    SLT r1, r2
++    JNZ r1, tc2l1
++    LI r1, 0
++    ST r1, r0, TD_I
++tc2i:                           ; dos pasos
++    LI r1, 0
++    ST r1, r0, TD_O2
++tc2o:
++    LI r1, 0
++    ST r1, r0, TD_P2
++tc2p:
++    CALL td_v2
++    CALL td_setadd
++    JNZ r1, tc2nx
++    LD r2, r0, TD_I
++    SHLI r2, 2
++    ORI r2, 3
++    LD r3, r0, TD_O2
++    SHLI r3, 10
++    OR r2, r3
++    LD r3, r0, TD_P2
++    SHLI r3, 15
++    OR r2, r3
++    ST r2, r0, TD_DS
++    CALL td_vis
++    CALL td_chk
++    JZ r1, tc2_ok
++tc2nx:
++    LD r1, r0, TD_P2
++    ADDI r1, 1
++    ST r1, r0, TD_P2
++    SLTI r1, 12
++    JNZ r1, tc2p
++    LD r1, r0, TD_O2
++    ADDI r1, 1
++    ST r1, r0, TD_O2
++    LD r2, r0, TD_NO
++    SLT r1, r2
++    JNZ r1, tc2o
++    LD r1, r0, TD_I
++    ADDI r1, 1
++    ST r1, r0, TD_I
++    LD r2, r0, TD_NC
++    SLT r1, r2
++    JNZ r1, tc2i
++    LI r1, 1
++    POP lr
++    RET
++tc2_ok:
++    LI r1, 0
++    POP lr
++    RET
++
 +tk_mostrar:
 +    PUSH lr
 +    LI r1, str_tk7
@@ -2389,7 +2877,7 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -9367,6 +11645,7 @@
+@@ -9367,6 +12133,7 @@
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -2397,7 +2885,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +12005,9 @@
+@@ -9726,6 +12493,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -2407,7 +2895,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +12096,7 @@
+@@ -9814,6 +12584,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -2415,7 +2903,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +12119,7 @@
+@@ -9836,6 +12607,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
