@@ -78,3 +78,10 @@ Dos búsquedas nuevas, solo como último recurso (si todo lo anterior no encuent
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9 casos idénticos a tk25; bancos sin regresión; held-out A 19 -> 20/24, B 23/24, C 20 -> 21/24, D 21 -> 22/24.
 - **Conjunto E (24 tareas nuevas): tk26 18/24 -> tk27 21/24 generalizan.** Siguen sin solución: `(a+b)*(a+b+1)`, `(a+1)^3`, y `si a<8: a+10 sino a*2` sobreajusta (5/6).
 - NO probado todavía en PC real.
+
+## tk28: c6 y c7 como operandos de los pasos 2 y 3 (2026-12-16)
+En la cadena de 3 pasos de tk27 el primer paso ahora se guarda en `c6`, el segundo paso lee `c6` y puede usar como operando una entrada, una constante o `c6` (el resultado del paso 1); el tercero lee `c7` y puede usar además `c7` (el valor actual). Resuelve `(a+1)^3` (`c6=a+1; c7=c6*c6; c7=c7*c6`), `(a+b)*(a+b+1)`, `(a+b+1)^2`, `(a+b+2)^2`.
+- Costo: prácticamente igual a tk27 (2 entradas 2,1 s peor caso sin solución; 1 entrada 0,87 s); solo se agregan 3 operandos (filas `c6` y `c7` en la tabla de operandos).
+- TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión (A 20/24, B 23/24, C 21/24, D 22/24).
+- **Conjunto E (ya usado): tk27 21/24 -> tk28 23/24. Conjunto F (24 tareas nuevas): tk27 22/24 -> tk28 24/24 generalizan.**
+- NO probado todavía en PC real.

@@ -1,5 +1,5 @@
 --- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ /tmp/w/p/kernel_tk27.asm	2026-12-16 17:32:20.247582603 -0300
++++ /tmp/w/p/kernel_tk28.asm	2026-12-16 23:20:10.285651873 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -129,10 +129,10 @@
 +    SLTI r1, 36               ; tercera pasada: pieza (0..RL_N-1) x orientación
 +    JMP bp_lc
 +bp_l12:
-     SLTI r1, 12
++    SLTI r1, 12
 +bp_lc:
 +.else
-+    SLTI r1, 12
+     SLTI r1, 12
 +.endif
      JNZ r1, bp_p
 +.if TECLADO
@@ -484,7 +484,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -8581,6 +8961,1854 @@
+@@ -8581,6 +8961,1904 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -1512,15 +1512,14 @@
 +    POP lr
 +    RET
 +
-+td_slot2:                       ; como td_slot pero con fuente c7 (V_ES = 0) y operando canal (< 31)
++td_slot2:                       ; como td_slot pero con fuente r3 (V_ES: 0 = c7, 7 = c6) y operando canal (< 31)
 +    PUSH lr
 +    ST r2, r0, TD_A
 +    MOV r4, r1
 +    SHRI r4, 2
 +    ANDI r4, 31
 +    ST r4, r0, V_EO
-+    LI r4, 0
-+    ST r4, r0, V_ES
++    ST r3, r0, V_ES
 +    SHRI r1, 7
 +    ST r1, r0, V_EP2
 +    CALL cand_cadena
@@ -1980,14 +1979,59 @@
 +    LI r1, 1
 +    RET
 +
-+td_code:                        ; r1 = operando (canal < nin, o constante) -> r1 = código de cand_cadena
++td_code:                        ; r1 = operando (canal < nin, constante, NO = c6, NO+1 = c7) -> r1 = código de cand_cadena
 +    LD r2, r0, TD_N
 +    MOV r3, r1
 +    SLT r3, r2
 +    JNZ r3, tcd_r
++    LD r4, r0, TD_NO
++    MOV r3, r1
++    SEQ r3, r4
++    JZ r3, tcd_n6
++    LI r1, 6                    ; c6 (resultado del primer paso)
++    RET
++tcd_n6:
++    MOV r3, r1
++    SUB r3, r4
++    SEQI r3, 1
++    JZ r3, tcd_k
++    LI r1, 23                   ; c7 (valor actual)
++    RET
++tcd_k:
 +    SUB r1, r2
 +    ADDI r1, 7
 +tcd_r:
++    RET
++
++td_cp1:                         ; fila NO de TDO = vector del paso 1 (candidato TD_I)  (el operando "c6")
++    LD r1, r0, TD_NO
++    MULI r1, 20
++    LD r2, r0, TD_I
++    MULI r2, 20
++    LD r3, r0, TD_NT
++tc1_l:
++    ADDI r3, -1
++    MOV r4, r2
++    ADD r4, r3
++    LD r4, r4, TDT
++    MOV r5, r1
++    ADD r5, r3
++    ST r4, r5, TDO
++    JNZ r3, tc1_l
++    RET
++
++td_cp2:                         ; fila NO+1 de TDO = TDW  (el operando "c7" del tercer paso)
++    LD r1, r0, TD_NO
++    ADDI r1, 1
++    MULI r1, 20
++    LD r3, r0, TD_NT
++tc2_l:
++    ADDI r3, -1
++    LD r4, r3, TDW
++    MOV r5, r1
++    ADD r5, r3
++    ST r4, r5, TDO
++    JNZ r3, tc2_l
 +    RET
 +
 +td_deep_prep:                   ; tabla de operandos, conjunto de huellas con los pasos de 1 operación
@@ -2164,7 +2208,7 @@
 +    LD r1, r0, TD_I
 +    LD r1, r1, TDD
 +    LI r2, 0
-+    LI r3, 0
++    LI r3, 1                    ; el primer paso va a c6
 +    CALL td_slot
 +    LD r1, r0, TD_O2
 +    CALL td_code
@@ -2173,6 +2217,7 @@
 +    SHLI r2, 7
 +    OR r1, r2
 +    LI r2, 1
++    LI r3, 7                    ; el segundo paso lee c6
 +    CALL td_slot2
 +    LD r1, r0, TD_DP
 +    SEQI r1, 3
@@ -2184,6 +2229,7 @@
 +    SHLI r2, 7
 +    OR r1, r2
 +    LI r2, 2
++    LI r3, 0                    ; el tercer paso lee c7
 +    CALL td_slot2
 +tid_c:
 +    LI r1, 0
@@ -2216,6 +2262,7 @@
 +    LI r1, 0
 +    ST r1, r0, TD_I
 +tdq_i:
++    CALL td_cp1
 +    LI r1, 0
 +    ST r1, r0, TD_O2
 +tdq_o:
@@ -2234,6 +2281,7 @@
 +    POP lr
 +    RET                         ; r1 = 0
 +tdq_3:
++    CALL td_cp2
 +    LI r1, 0
 +    ST r1, r0, TD_O3
 +tdq_o3:
@@ -2267,6 +2315,7 @@
 +    ADDI r1, 1
 +    ST r1, r0, TD_O3
 +    LD r2, r0, TD_NO
++    ADDI r2, 2
 +    SLT r1, r2
 +    JNZ r1, tdq_o3
 +tdq_nx:
@@ -2279,6 +2328,7 @@
 +    ADDI r1, 1
 +    ST r1, r0, TD_O2
 +    LD r2, r0, TD_NO
++    ADDI r2, 1
 +    SLT r1, r2
 +    JNZ r1, tdq_o
 +    LD r1, r0, TD_I
@@ -2339,7 +2389,7 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -9367,6 +11595,7 @@
+@@ -9367,6 +11645,7 @@
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -2347,7 +2397,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +11955,9 @@
+@@ -9726,6 +12005,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -2357,7 +2407,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +12046,7 @@
+@@ -9814,6 +12096,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -2365,7 +2415,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +12069,7 @@
+@@ -9836,6 +12119,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
