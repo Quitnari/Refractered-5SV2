@@ -94,3 +94,41 @@ En la cadena de 3 pasos de tk27 el primer paso ahora se guarda en `c6`, el segun
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión.
 - **Conjunto G (24 tareas nuevas, 8 por tramos): tk28 17/24 -> tk29 21/24 generalizan.** Quedan: `si a==3: 9 sino a` (no encontrada) y dos con umbral mal ubicado (5/6).
 - NO probado todavía en PC real.
+
+## tk30: constantes y módulo deducidos de los datos (2026-12-17)
+Primera etapa de "analizar primero, construir después" dentro del kernel (viene del prototipo aparte `prototipo_directo`). Último recurso antes de los pares (solo 1 o 2 entradas): en vez de probar constantes una por una (techo 15), las DEDUCE del primer ejemplo y verifica con los demás.
+- `y = m1*a + m2*b + c`: c = y0 − m1·a0 − m2·b0 (con signo, hasta ±32767). Solo se recorren multiplicadores chicos (1 entrada: 1..1023; 2 entradas: 0..63 cada uno).
+- `y = (m1*a + m2*b + c) mod P`: P se lee de los datos, entre max(y)+1 y max(y)+8.
+- `y = a xor k` (1 entrada): k = y0 xor a0.
+- Módulo de 5..9 palabras; pasa `verificar`, `evaluar` y los ejemplos reservados. No se guarda en la memoria (cosmético: el texto del módulo se muestra como `c0 ? c...`, la regla funciona).
+- Costo (peor caso sin solución): sin cambio medible (1 entrada 1,1 s; 2 entradas 1,8 s; 3 entradas 3,6 s).
+- TECLADO=0 idéntico a v6.2; MODO=1 idéntico al MODO=1 de v6.2 (nota: el archivo viejo `m1v3.img` ya no coincide ni con v6.2 ni con tk29, así que se compara contra la construcción de v6.2); `probar.sh` 9/9 igual; bancos A–H idénticos a tk29 (sin regresión); QEMU (BIOS) OK con `a*7+340 -> 10 = 410`.
+- **Banco I (16 tareas con constantes grandes: a+340, a*7+340, a mod 23, (a*13+5) mod 31, a xor 200, (a+b*3) mod 17, ...): tk29 2/16 -> tk30 16/16.** Banco escrito antes de medir; el rango de P (+8) se amplió después de ver 2 fallos con +3.
+- NO probado todavía en PC real.
+
+## tk31: pregunta activa para umbrales + texto de las reglas deducidas (2026-12-17)
+- **Pregunta activa (1 entrada, condiciones `a<k`).** Cuando la regla encontrada es `si a<k: A sino B` y entre el mayor `a` que cumple y el menor que no hay hueco (el umbral podría estar en varios sitios), el sistema lo dice: `(ojo: con estos ejemplos tengo mas de una regla posible. Probame con X para ver cual es la correcta.)`. Si probás justo X (con Enter si acierta, o escribiendo el resultado correcto si no), ese resultado se agrega como ejemplo y se busca de nuevo, aunque la regla actual acertara; se repite hasta cerrar el hueco (máx. 20 ejemplos).
+- Las reglas deducidas por tk30 ahora se muestran como `y = 7*a + 340`, `y = (4*a + b) mod 29`, `y = a xor 200` (antes `c0 ? c...`). Comentario `+3` corregido a `+8`.
+- Nota: `td_dir` no corre con exactamente 6 ejemplos iniciales (2 reservados -> 4 de entrenamiento < 5); entra desde 7.
+- Medición (usuario simulado que prueba lo sugerido y corrige): bancos A–H, 192 tareas: **176 -> 182** generalizan (11 tareas con hueco, 21 preguntas en total, 1–3 por tarea). Las otras 10 fallas no son de umbral.
+- Sin regresión: bancos A–I idénticos a tk30 cuando no se atiende la sugerencia; `probar.sh` 9/9 igual; TECLADO=0 == v6.2; MODO=1 == v6.2 con MODO=1; QEMU BIOS OK.
+- NO probado todavía en PC real.
+
+## tk32: segunda opinión para empates entre reglas distintas (2026-12-17)
+Con 1 entrada, cuando la regla se encuentra en la primera pasada (constantes 0..3), el sistema busca una **regla competidora**: primero la búsqueda voraz con constantes 0..15 y, si no da una distinta, el condicional `si a<k: E1 sino E2`. Si existe y las dos difieren en algún punto de `0..max(x)+4`, sugiere ese punto (de preferencia fuera del rango observado): `(ojo: ... Probame con X ...)`. Se resuelve igual que en tk31 (el resultado de X pasa a ser un ejemplo).
+- Caso típico: `a>5` con ejemplos 0..11: la primera regla es `(a+2)>>3` o `(a>>1)/3`; la competidora vale 1 en 15 y la otra 2. Sin esta etapa el sistema nunca lo notaba.
+- Costo: solo corre cuando ya hay regla y nin=1; con regla clara (2a+1) +0,01 s; peor caso sin solución sin cambio (1 ent 1,1 s; 2 ent 1,7 s; 3 ent 3,6 s).
+- Limpieza de tk31: `DR_SHOW` y `TK_HINT` se restauran si la búsqueda de `tk_ca` falla (la regla vieja vuelve con su sugerencia y su texto); se quitó un `JMP` muerto en `tk_conf`.
+- Medición (usuario simulado, bancos A–H, 192 tareas): tk30 176 -> tk31 182 -> **tk32 183** generalizan; 12 tareas con pregunta, 22 preguntas. Sin regresión: A–I igual que tk31, `probar.sh` 9/9, TECLADO=0 == v6.2, MODO=1 == v6.2 con MODO=1, QEMU BIOS OK (`a>5`: sugiere 15).
+- Límite honesto: solo ve competidoras de esas dos familias; empates entre reglas de la misma pasada siguen sin detectarse.
+- NO probado todavía en PC real.
+
+## tk33: correcciones de la auditoría de tk32 (2026-12-17)
+Una revisión encontró un bug real en tk32 y se corrigió en esta versión:
+- **Bug:** la segunda opinión llamaba a `td_cond2` sin haber armado la tabla de pasos simples (`TD_NO`, `TD_NC`, `TDD`, `TDT`) que solo construía `tk_dos`; funcionaba sobre tablas vacías o viejas. No se vio en `a>5` porque ahí la competidora aparecía antes (búsqueda voraz). **Arreglo:** esa construcción se separó de `tk_dos` en la subrutina `td_build` y se llama también desde `tk_segunda`. Además tk_dos sigue igual (misma imagen de resultados en los bancos).
+- Efecto de arreglarlo: `td_cond2` ahora sí encuentra competidoras, y aparecieron preguntas de más en reglas periódicas correctas (`a mod 4`, `a div 3 * 3`, múltiplo de 3). Se limitó: máximo **2 sugerencias de segunda opinión por sesión**, y **no se pone en duda una regla de un solo módulo** (`c0 ADD c0`, etc.; sin esto `doble` con 4 ejemplos preguntaba).
+- Rollback de `tk_ca`: ahora también se restauran `DR_M1, DR_M2, DR_C, DR_P, DR_MD`, así una regla deducida vieja se vuelve a mostrar con sus propios coeficientes.
+- La sugerencia se acota a 59999 (máximo del teclado).
+- Medición (usuario simulado, A–H, 192 tareas): **183 generalizan** (igual que tk32); 26 preguntas en 16 tareas (la mayoría umbrales). Sin regresión: A–I iguales, `probar.sh` 9/9 idéntico a tk30, TECLADO=0 == v6.2, MODO=1, QEMU OK; peor caso sin solución sin cambio (1,2 / 1,7 / 3,5 s).
+- Límite: las 4 tareas periódicas siguen recibiendo 1 pregunta innecesaria (la respuesta confirma la regla, no la cambia).
+- NO probado todavía en PC real.
