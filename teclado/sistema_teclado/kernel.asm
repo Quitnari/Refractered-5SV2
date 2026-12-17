@@ -9985,15 +9985,14 @@ tdi_no:
     POP lr
     RET
 
-td_slot2:                       ; como td_slot pero con fuente c7 (V_ES = 0) y operando canal (< 31)
+td_slot2:                       ; como td_slot pero con fuente r3 (V_ES: 0 = c7, 7 = c6) y operando canal (< 31)
     PUSH lr
     ST r2, r0, TD_A
     MOV r4, r1
     SHRI r4, 2
     ANDI r4, 31
     ST r4, r0, V_EO
-    LI r4, 0
-    ST r4, r0, V_ES
+    ST r3, r0, V_ES
     SHRI r1, 7
     ST r1, r0, V_EP2
     CALL cand_cadena
@@ -10453,14 +10452,59 @@ tsa_d:
     LI r1, 1
     RET
 
-td_code:                        ; r1 = operando (canal < nin, o constante) -> r1 = código de cand_cadena
+td_code:                        ; r1 = operando (canal < nin, constante, NO = c6, NO+1 = c7) -> r1 = código de cand_cadena
     LD r2, r0, TD_N
     MOV r3, r1
     SLT r3, r2
     JNZ r3, tcd_r
+    LD r4, r0, TD_NO
+    MOV r3, r1
+    SEQ r3, r4
+    JZ r3, tcd_n6
+    LI r1, 6                    ; c6 (resultado del primer paso)
+    RET
+tcd_n6:
+    MOV r3, r1
+    SUB r3, r4
+    SEQI r3, 1
+    JZ r3, tcd_k
+    LI r1, 23                   ; c7 (valor actual)
+    RET
+tcd_k:
     SUB r1, r2
     ADDI r1, 7
 tcd_r:
+    RET
+
+td_cp1:                         ; fila NO de TDO = vector del paso 1 (candidato TD_I)  (el operando "c6")
+    LD r1, r0, TD_NO
+    MULI r1, 20
+    LD r2, r0, TD_I
+    MULI r2, 20
+    LD r3, r0, TD_NT
+tc1_l:
+    ADDI r3, -1
+    MOV r4, r2
+    ADD r4, r3
+    LD r4, r4, TDT
+    MOV r5, r1
+    ADD r5, r3
+    ST r4, r5, TDO
+    JNZ r3, tc1_l
+    RET
+
+td_cp2:                         ; fila NO+1 de TDO = TDW  (el operando "c7" del tercer paso)
+    LD r1, r0, TD_NO
+    ADDI r1, 1
+    MULI r1, 20
+    LD r3, r0, TD_NT
+tc2_l:
+    ADDI r3, -1
+    LD r4, r3, TDW
+    MOV r5, r1
+    ADD r5, r3
+    ST r4, r5, TDO
+    JNZ r3, tc2_l
     RET
 
 td_deep_prep:                   ; tabla de operandos, conjunto de huellas con los pasos de 1 operación
@@ -10637,7 +10681,7 @@ td_inst_deep:                   ; instala paso1 ; c7 OP2 x [; c7 OP3 y] y lo com
     LD r1, r0, TD_I
     LD r1, r1, TDD
     LI r2, 0
-    LI r3, 0
+    LI r3, 1                    ; el primer paso va a c6
     CALL td_slot
     LD r1, r0, TD_O2
     CALL td_code
@@ -10646,6 +10690,7 @@ td_inst_deep:                   ; instala paso1 ; c7 OP2 x [; c7 OP3 y] y lo com
     SHLI r2, 7
     OR r1, r2
     LI r2, 1
+    LI r3, 7                    ; el segundo paso lee c6
     CALL td_slot2
     LD r1, r0, TD_DP
     SEQI r1, 3
@@ -10657,6 +10702,7 @@ td_inst_deep:                   ; instala paso1 ; c7 OP2 x [; c7 OP3 y] y lo com
     SHLI r2, 7
     OR r1, r2
     LI r2, 2
+    LI r3, 0                    ; el tercer paso lee c7
     CALL td_slot2
 tid_c:
     LI r1, 0
@@ -10689,6 +10735,7 @@ tdq_go:
     LI r1, 0
     ST r1, r0, TD_I
 tdq_i:
+    CALL td_cp1
     LI r1, 0
     ST r1, r0, TD_O2
 tdq_o:
@@ -10707,6 +10754,7 @@ tdq_p:
     POP lr
     RET                         ; r1 = 0
 tdq_3:
+    CALL td_cp2
     LI r1, 0
     ST r1, r0, TD_O3
 tdq_o3:
@@ -10740,6 +10788,7 @@ tdq_n3:
     ADDI r1, 1
     ST r1, r0, TD_O3
     LD r2, r0, TD_NO
+    ADDI r2, 2
     SLT r1, r2
     JNZ r1, tdq_o3
 tdq_nx:
@@ -10752,6 +10801,7 @@ tdq_nx:
     ADDI r1, 1
     ST r1, r0, TD_O2
     LD r2, r0, TD_NO
+    ADDI r2, 1
     SLT r1, r2
     JNZ r1, tdq_o
     LD r1, r0, TD_I
