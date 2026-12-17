@@ -85,3 +85,12 @@ En la cadena de 3 pasos de tk27 el primer paso ahora se guarda en `c6`, el segun
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión (A 20/24, B 23/24, C 21/24, D 22/24).
 - **Conjunto E (ya usado): tk27 21/24 -> tk28 23/24. Conjunto F (24 tareas nuevas): tk27 22/24 -> tk28 24/24 generalizan.**
 - NO probado todavía en PC real.
+
+## tk29: condicionales de una entrada con ramas ricas (2026-12-17)
+Último recurso (después de todo lo anterior, solo con 1 entrada): `si (condición) E1 sino E2`, donde cada rama es una constante (0..15), un paso o una cadena de hasta 2 pasos sobre `a`, y la condición es `impar`, `a<k` o `a==k` (o su inversa). Resuelve `collatz` (si impar 3a+1, si no a/2), `si a>5: a-5 sino 5`, `si impar: 2a+1 sino a/2`, `si a>12: 12 sino a+1`.
+- Se enumeran una sola vez todas las expresiones distintas (tabla + huellas, como en la cadena de 3 pasos) y cada una se prueba como rama contra las 66 condiciones; cuando una condición tiene las dos ramas, se arma un módulo de <=14 palabras (usa instrucciones con inmediato: restar k = sumar -k), pasa `verificar`, `evaluar` y los ejemplos reservados.
+- No se guarda en la memoria. Con salidas al azar (sin regla) no inventa reglas (0 de 8 falsas).
+- Costo (peor caso sin solución, 1 entrada): 0,85 -> 1,08 s; 2 y 3 entradas sin cambios.
+- TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión.
+- **Conjunto G (24 tareas nuevas, 8 por tramos): tk28 17/24 -> tk29 21/24 generalizan.** Quedan: `si a==3: 9 sino a` (no encontrada) y dos con umbral mal ubicado (5/6).
+- NO probado todavía en PC real.
