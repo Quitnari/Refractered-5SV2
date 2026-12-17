@@ -9474,6 +9474,8 @@ tk_pg:
     SLTI r3, TK_MAXEJ
     JNZ r3, tk_pe
 tk_res:                         ; ---- hay ejemplos: se busca la regla
+    LI r1, 0
+    ST r1, r0, SG_NH
     CALL tk_reservar
     CALL tk_buscar
     JNZ r1, tk_no
@@ -9545,12 +9547,21 @@ tk_ok1:
 tk_conf:                        ; la persona vio que la regla acierta: cuenta como confirmada
     LI r1, 1
     ST r1, r0, TK_CONF
-    JMP tk_pr
+    LD r1, r0, TK_HINT          ; tk31: si probo justo la entrada sugerida, su resultado pasa a ser un ejemplo mas
+    JZ r1, tk_pr                ; (asi la busqueda puede achicar el hueco aunque la regla actual acierte)
+    ADDI r1, -1
+    LD r2, r0, TKS
+    SUB r1, r2
+    JNZ r1, tk_pr
+    LD r1, r0, CH+7
+    ST r1, r0, TKN
+    JMP tk_cx2
 tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nuevo
     LD r1, r0, TKN              ; si coincide con lo que dio el sistema, no hay nada que corregir
     LD r2, r0, CH+7
     SUB r1, r2
     JZ r1, tk_conf
+tk_cx2:
     LD r2, r0, TK_K
     MOV r3, r2
     SLTI r3, TK_MAXEJ
@@ -9599,6 +9610,20 @@ tk_cg:
     LD r2, r0, TK_K
     ADDI r2, 1
     ST r2, r0, TK_K
+    LD r1, r0, TK_HINT
+    ST r1, r0, SG_H1
+    LD r1, r0, DR_SHOW
+    ST r1, r0, SG_H2
+    LD r1, r0, DR_M1
+    ST r1, r0, SG_D
+    LD r1, r0, DR_M2
+    ST r1, r0, SG_D+1
+    LD r1, r0, DR_C
+    ST r1, r0, SG_D+2
+    LD r1, r0, DR_P
+    ST r1, r0, SG_D+3
+    LD r1, r0, DR_MD
+    ST r1, r0, SG_D+4
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -9612,6 +9637,20 @@ tk_cg:
     LI r2, P_EST
     LI r3, 160
     CALL copiar
+    LD r1, r0, SG_H1            ; la regla vieja vuelve con su sugerencia y su forma de mostrarse
+    ST r1, r0, TK_HINT
+    LD r1, r0, SG_H2
+    ST r1, r0, DR_SHOW
+    LD r1, r0, SG_D
+    ST r1, r0, DR_M1
+    LD r1, r0, SG_D+1
+    ST r1, r0, DR_M2
+    LD r1, r0, SG_D+2
+    ST r1, r0, DR_C
+    LD r1, r0, SG_D+3
+    ST r1, r0, DR_P
+    LD r1, r0, SG_D+4
+    ST r1, r0, DR_MD
     LI r1, str_tkh
     CALL puts
     LI r1, str_tk7
@@ -9731,6 +9770,8 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r1, r0, P_MIS            ; (>= NMIS: la misión vive en MGEN)
     LI r1, 0
     ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
+    ST r1, r0, TK_HINT
+    ST r1, r0, DR_SHOW
     LI r1, str_tk6
     CALL puts
 tkb_t:
@@ -9752,9 +9793,21 @@ tkb_g:                          ; BESTG vacío: si todos los intentos memorizan,
     CALL validar_prueba         ; ¿también acierta los ejemplos reservados? (con n_test = 0 devuelve 0)
     JNZ r1, tkb_r
     CALL podar                  ; sin módulos inútiles
+    LD r2, r0, TK_KM
+    JNZ r2, tkb_ok
+    LD r2, r0, TK_NIN
+    SEQI r2, 1
+    JZ r2, tkb_ok
+    CALL tk_segunda             ; tk32: ¿hay otra regla distinta (constantes 0..15) que tambien acierte? -> sugerencia
+tkb_ok:
     LI r1, 0
     JMP tkb_f
 tkb_r:
+    CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
+    JNZ r1, tkb_r0
+    LI r1, 0
+    JMP tkb_f
+tkb_r0:
     CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
     JNZ r1, tkb_r2
     LI r1, 0
@@ -10018,6 +10071,11 @@ tk_dos:                         ; -> r1 = 0 si instaló una regla de dos resulta
     ST r2, r0, TD_N
     LD r2, r1, 2
     ST r2, r0, TD_NT
+    CALL td_build               ; tk33: tabla de candidatos (TD_NO, TD_NC, TDD, TDT)
+    LD r1, r0, TD_B             ; salida esperada del primer ejemplo (descarte rápido)
+    JMP tdd_y0
+td_build:                       ; construye la tabla de pasos simples sobre los ejemplos (depende de TK_KM)
+    PUSH lr
     LD r2, r0, TD_N
     LD r3, r0, TK_KM
     JZ r3, tdd_k4
@@ -10055,7 +10113,9 @@ tdd_p:
     LD r2, r0, TD_N
     SLT r1, r2
     JNZ r1, tdd_s
-    LD r1, r0, TD_B             ; salida esperada del primer ejemplo (descarte rápido)
+    POP lr
+    RET
+tdd_y0:
     LD r2, r0, TD_N
     ADD r1, r2
     ADDI r1, 4
@@ -10291,6 +10351,7 @@ tic_b:
     JNZ r1, tic_no
     CALL validar_prueba
     JNZ r1, tic_no
+    CALL td_gap                 ; tk31: ¿el umbral queda ambiguo entre dos ejemplos? -> sugerencia
     LI r1, 0
     POP lr
     RET
@@ -11143,6 +11204,7 @@ tc2_b:
     JNZ r1, tc2_no
     CALL validar_prueba
     JNZ r1, tc2_no
+    CALL td_gap
     LI r1, 0
     POP lr
     RET
@@ -11166,6 +11228,676 @@ td_chk:                         ; -> r1 = 0 si ya se instaló una regla, 1 si ha
 tck_s:
     LI r1, 1
 tck_f:
+    POP lr
+    RET
+
+
+
+; =====================================================================
+;  tk30: ANALISIS DIRECTO DE CONSTANTES (sin techo de 15)
+;  Una o dos entradas.  En vez de probar constantes una por una, se DEDUCE de los ejemplos:
+;     y = m1*a + m2*b + c        (c = y0 - m1*a0 - m2*b0, leido del primer ejemplo)
+;     y = (m1*a + m2*b + c) mod P   con P leido de max(y): P = max(y)+1 .. max(y)+8
+;     y = a xor k                (k = y0 xor a0)
+;  Solo se recorren los multiplicadores chicos; la constante y el modulo salen de los datos.
+;  Es un ultimo recurso antes de tk_dos: lo que ya se resolvia sigue igual.
+; =====================================================================
+.equ DR_M1,      0x8222
+.equ DR_M2,      0x8223
+.equ DR_P,       0x8224
+.equ DR_C,       0x8225
+.equ DR_YM,      0x8226
+.equ DR_K,       0x8227
+.equ DR_PI,      0x8228
+.equ DR_ML1,     0x8229
+.equ DR_ML2,     0x822A
+.equ DR_MD,      0x822B
+.equ TK_HINT,    0x822C           ; 0 = nada ; X+1 = sugerencia: probar con a = X
+.equ DR_SHOW,    0x822D           ; 1 = la regla instalada viene de td_dir (se muestra con su propia linea)
+.equ DX0,       0xEA00
+.equ DX1,       0xEA20
+.equ DYY,       0xEA40
+
+td_dir:                         ; -> r1 = 0 si instalo una regla deducida de los datos
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r2, r0, TD_N
+    SLTI r2, 3
+    JZ r2, dr_no
+    LD r2, r0, TD_NT
+    SLTI r2, 5
+    JNZ r2, dr_no
+    LI r1, 0
+    ST r1, r0, DR_K
+    ST r1, r0, DR_YM
+dr_cp:
+    LD r1, r0, DR_K
+    CALL td_ex
+    LD r2, r1, 0
+    LD r3, r0, DR_K
+    ST r2, r3, DX0
+    LI r5, 0
+    LD r4, r0, TD_N
+    SEQI r4, 2
+    JZ r4, dr_c1
+    LD r5, r1, 1
+dr_c1:
+    ST r5, r3, DX1
+    LD r4, r0, TD_N
+    ADD r4, r1
+    LD r4, r4, 0
+    ST r4, r3, DYY
+    LD r6, r0, DR_YM
+    SLT r6, r4
+    JZ r6, dr_nm
+    ST r4, r0, DR_YM
+dr_nm:
+    ADDI r3, 1
+    ST r3, r0, DR_K
+    LD r2, r0, TD_NT
+    SLT r3, r2
+    JNZ r3, dr_cp
+    LI r1, 64                   ; multiplicadores: 1 entrada 1..1023 ; 2 entradas 0..63 cada uno
+    LI r2, 64
+    LD r3, r0, TD_N
+    SEQI r3, 1
+    JZ r3, dr_l
+    LI r1, 1024
+    LI r2, 1
+dr_l:
+    ST r1, r0, DR_ML1
+    ST r2, r0, DR_ML2
+    LI r1, 0
+    ST r1, r0, DR_MD
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JZ r1, dr_pi0
+    LD r1, r0, DX0              ; a xor k
+    LD r2, r0, DYY
+    XOR r1, r2
+    ST r1, r0, DR_C
+    LI r1, 1
+    ST r1, r0, DR_MD
+    LI r1, 1
+    ST r1, r0, DR_K
+dr_xk:
+    LD r1, r0, DR_K
+    LD r2, r0, TD_NT
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, dr_xh
+    LD r2, r1, DX0
+    LD r3, r0, DR_C
+    XOR r2, r3
+    LD r4, r1, DYY
+    SEQ r2, r4
+    JZ r2, dr_xn
+    ADDI r1, 1
+    ST r1, r0, DR_K
+    JMP dr_xk
+dr_xh:
+    CALL td_inst_dir
+    JZ r1, dr_ok
+dr_xn:
+    LI r1, 0
+    ST r1, r0, DR_MD
+dr_pi0:
+    LI r1, 0
+    ST r1, r0, DR_PI
+dr_p:
+    LD r1, r0, DR_PI
+    JZ r1, dr_p0
+    LD r2, r0, DR_YM
+    ADD r1, r2
+dr_p0:
+    ST r1, r0, DR_P
+    LD r1, r0, DR_PI
+    LD r3, r0, DR_YM
+    OR r1, r3                   ; si P = 1 (todo 0) no hay nada que deducir
+    JZ r1, dr_pn
+    LI r1, 0
+    ST r1, r0, DR_M1
+dr_m1:
+    LI r1, 0
+    ST r1, r0, DR_M2
+dr_m2:
+    LD r1, r0, DR_M1
+    LD r2, r0, DR_M2
+    OR r1, r2
+    JZ r1, dr_nx               ; m1 = m2 = 0: constante, no
+    LD r1, r0, DR_M1
+    LD r2, r0, DX0
+    MUL r1, r2
+    LD r3, r0, DR_M2
+    LD r4, r0, DX1
+    MUL r3, r4
+    ADD r1, r3                  ; r1 = m1*a0 + m2*b0
+    LD r2, r0, DR_P
+    LD r5, r0, DYY
+    JZ r2, dr_cz
+    MOD r1, r2                  ; con modulo: c = (y0 + P - t mod P) mod P
+    ADD r5, r2
+    SUB r5, r1
+    MOD r5, r2
+    JMP dr_cs
+dr_cz:
+    SUB r5, r1                  ; sin modulo: c = y0 - t (debe caber en 16 bits con signo)
+    LI r6, 32768
+    ADD r6, r5
+    SHRI r6, 16
+    JNZ r6, dr_nx
+dr_cs:
+    ST r5, r0, DR_C
+    LI r1, 1
+    ST r1, r0, DR_K
+dr_k:
+    LD r1, r0, DR_K
+    LD r2, r0, TD_NT
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, dr_hit
+    LD r2, r1, DX0
+    LD r3, r0, DR_M1
+    MUL r2, r3
+    LD r4, r1, DX1
+    LD r3, r0, DR_M2
+    MUL r4, r3
+    ADD r2, r4
+    LD r3, r0, DR_C
+    ADD r2, r3
+    LD r3, r0, DR_P
+    JZ r3, dr_k2
+    MOD r2, r3
+dr_k2:
+    LD r4, r1, DYY
+    SEQ r2, r4
+    JZ r2, dr_nx
+    ADDI r1, 1
+    ST r1, r0, DR_K
+    JMP dr_k
+dr_hit:
+    CALL td_inst_dir
+    JZ r1, dr_ok
+dr_nx:
+    LD r1, r0, DR_M2
+    ADDI r1, 1
+    ST r1, r0, DR_M2
+    LD r2, r0, DR_ML2
+    SLT r1, r2
+    JNZ r1, dr_m2
+    LD r1, r0, DR_M1
+    ADDI r1, 1
+    ST r1, r0, DR_M1
+    LD r2, r0, DR_ML1
+    SLT r1, r2
+    JNZ r1, dr_m1
+dr_pn:
+    LD r1, r0, DR_PI
+    ADDI r1, 1
+    ST r1, r0, DR_PI
+    SLTI r1, 9
+    JNZ r1, dr_p
+dr_no:
+    LI r1, 1
+    POP lr
+    RET
+dr_ok:
+    LI r1, 0
+    POP lr
+    RET
+
+
+.equ SG_MAX,    0xEA60
+.equ SG_X,      0xEA61
+.equ SG_YA,     0xEA62
+.equ SG_K,      0xEA63
+.equ SG_NE,     0xEA64
+.equ SG_B,      0xEA65
+.equ SG_T,      0xEA68
+.equ SG_NH,     0xEA6E           ; sugerencias de segunda opinion ya hechas en esta sesion (maximo 2)
+.equ SG_D,      0xEA69           ; 5 palabras: DR_M1, DR_M2, DR_C, DR_P, DR_MD de la regla vieja
+.equ SG_H1,     0xEA66           ; copia de TK_HINT / DR_SHOW durante una busqueda que puede fallar (tk_ca)
+.equ SG_H2,     0xEA67
+.equ SGA,       0xEB00           ; copia de la regla hallada (160 palabras)
+.equ SGB,       0xEBA0           ; copia de la regla competidora
+
+tk_segunda:                     ; con 1 entrada y regla hallada con constantes 0..3: busca otra con 0..15 y, si difieren, sugiere donde
+    LD r1, r0, SG_NH
+    SLTI r1, 2
+    JNZ r1, sg_go               ; ya se hicieron 2 sugerencias en esta sesion: no se insiste
+    RET
+sg_go:
+    LI r1, 0                    ; con una regla de un solo modulo (c0 ADD c0, c0 MUL 3...) no se pone en duda: es lo mas simple que hay
+    LI r2, NSLOT
+sg_n:
+    ADDI r2, -1
+    LD r3, r2, P_EST
+    JZ r3, sg_n1
+    ADDI r1, 1
+sg_n1:
+    JNZ r2, sg_n
+    SLTI r1, 2
+    JZ r1, sg_go2
+    RET
+sg_go2:
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, SG_B
+    LD r2, r1, 2
+    LD r3, r1, 3
+    ADD r2, r3
+    ST r2, r0, SG_NE
+    LI r2, 0
+    ST r2, r0, SG_MAX
+    ST r2, r0, SG_K
+sg_m:
+    LD r1, r0, SG_K
+    LD r2, r0, SG_NE
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, sg_m2
+    MULI r1, 2
+    LD r2, r0, SG_B
+    ADD r1, r2
+    LD r1, r1, 4
+    LD r2, r0, SG_MAX
+    MOV r3, r2
+    SLT r3, r1
+    JZ r3, sg_mn
+    ST r1, r0, SG_MAX
+sg_mn:
+    LD r1, r0, SG_K
+    ADDI r1, 1
+    ST r1, r0, SG_K
+    JMP sg_m
+sg_m2:
+    LI r1, P_EST
+    LI r2, SGA
+    LI r3, 160
+    CALL copiar
+    LI r1, 0
+    ST r1, r0, SG_T
+sg_s:                           ; intento SG_T: 0 = busqueda voraz con constantes 0..15 ; 1 = condicional si a<k: E1 sino E2
+    LI r1, 1
+    ST r1, r0, TK_KM
+    LI r2, 0
+    LI r3, NSLOT
+sg_c:
+    ADDI r3, -1
+    ST r2, r3, P_EST
+    ST r2, r3, P_NC
+    JNZ r3, sg_c
+    LI r3, 160
+sg_g:
+    ADDI r3, -1
+    ST r2, r3, BESTG
+    JNZ r3, sg_g
+    LD r1, r0, SG_T
+    JNZ r1, sg_cd
+    CALL voraz_multi
+    CALL evaluar
+    JNZ r1, sg_nx
+    CALL validar_prueba
+    JNZ r1, sg_nx
+    CALL podar
+    JMP sg_f
+sg_cd:
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    CALL td_build               ; la tabla de candidatos se arma aqui (no depende de que tk_dos haya corrido)
+    CALL td_cond2
+    JNZ r1, sg_nx
+    LI r1, 0
+    ST r1, r0, TK_HINT          ; la sugerencia es sobre la regla A, no sobre la competidora
+sg_f:
+    LI r1, P_EST
+    LI r2, SGB
+    LI r3, 160
+    CALL copiar
+    LD r1, r0, SG_MAX
+    ADDI r1, 4
+    MOV r2, r1
+    SLTI r2, 60000
+    JNZ r2, sg_xo
+    LI r1, 59999                ; el teclado no acepta mas de 59999
+sg_xo:
+    ST r1, r0, SG_X
+sg_x:
+    LI r1, SGA
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+    CALL sg_run
+    ST r1, r0, SG_YA
+    LI r1, SGB
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+    CALL sg_run
+    LD r2, r0, SG_YA
+    SUB r1, r2
+    JNZ r1, sg_d
+    LD r1, r0, SG_X
+    JZ r1, sg_nx
+    ADDI r1, -1
+    ST r1, r0, SG_X
+    JMP sg_x
+sg_nx:                          ; esta competidora no existe o es equivalente: se prueba la siguiente
+    LD r1, r0, SG_T
+    ADDI r1, 1
+    ST r1, r0, SG_T
+    SLTI r1, 2
+    JNZ r1, sg_s
+    JMP sg_r
+sg_d:
+    LD r1, r0, SG_X
+    ADDI r1, 1
+    ST r1, r0, TK_HINT
+    LD r1, r0, SG_NH
+    ADDI r1, 1
+    ST r1, r0, SG_NH
+sg_r:
+    LI r1, SGA
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+    LI r1, 0
+    ST r1, r0, TK_KM
+    POP lr
+    RET
+sg_run:                         ; corre la regla instalada con a = SG_X -> r1 = resultado
+    PUSH lr
+    LI r2, 0
+    LI r4, 8
+sg_z:
+    ST r2, r4, CH-1
+    ADDI r4, -1
+    JNZ r4, sg_z
+    LD r4, r0, SG_X
+    ST r4, r0, CH
+    CALL correr_cadena
+    LD r1, r0, CH+7
+    POP lr
+    RET
+
+td_gap:                         ; condicion a<k (TD_C = 1..16) con 1 entrada: si entre el mayor a que cumple y el menor que no
+                                ; hay hueco, el umbral podria estar en varios sitios -> TK_HINT = (lo+hi)/2 + 1
+    PUSH lr
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JZ r1, tg_f
+    LD r1, r0, TD_C
+    JZ r1, tg_f
+    SLTI r1, 17
+    JZ r1, tg_f
+    LI r1, 0
+    ST r1, r0, DR_K             ; j
+    ST r1, r0, DR_M1            ; hay lo
+    ST r1, r0, DR_M2            ; hay hi
+    ST r1, r0, DR_C             ; lo
+    ST r1, r0, DR_P             ; hi
+tg_l:
+    LD r1, r0, DR_K
+    CALL td_ex
+    LD r2, r1, 0                ; a del ejemplo j
+    LD r3, r0, TD_C
+    MOV r4, r2
+    SLT r4, r3                  ; a < k ?
+    JZ r4, tg_h
+    LD r5, r0, DR_M1
+    JZ r5, tg_sl
+    LD r5, r0, DR_C
+    SLT r5, r2                  ; lo < a ?
+    JZ r5, tg_n
+tg_sl:
+    ST r2, r0, DR_C
+    LI r5, 1
+    ST r5, r0, DR_M1
+    JMP tg_n
+tg_h:
+    LD r5, r0, DR_M2
+    JZ r5, tg_sh
+    LD r5, r0, DR_P
+    MOV r6, r2
+    SLT r6, r5                  ; a < hi ?
+    JZ r6, tg_n
+tg_sh:
+    ST r2, r0, DR_P
+    LI r5, 1
+    ST r5, r0, DR_M2
+tg_n:
+    LD r1, r0, DR_K
+    ADDI r1, 1
+    ST r1, r0, DR_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, tg_l
+    LD r1, r0, DR_M1
+    LD r2, r0, DR_M2
+    AND r1, r2
+    JZ r1, tg_f
+    LD r1, r0, DR_P
+    LD r2, r0, DR_C
+    SUB r1, r2                  ; hi - lo
+    SLTI r1, 2
+    JNZ r1, tg_f                ; vecinos: no hay hueco
+    LD r1, r0, DR_P
+    ADD r1, r2
+    SHRI r1, 1
+    ADDI r1, 1
+    ST r1, r0, TK_HINT
+tg_f:
+    POP lr
+    RET
+
+dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
+    PUSH lr
+    LI r1, str_dr0
+    CALL puts
+    LD r1, r0, DR_MD
+    JZ r1, dp_a
+    LI r1, str_drx
+    CALL puts
+    LD r1, r0, DR_C
+    CALL putn
+    JMP dp_z
+dp_a:
+    LD r1, r0, DR_P
+    JZ r1, dp_b
+    LI r1, str_drl
+    CALL puts
+dp_b:
+    LD r1, r0, DR_M1
+    JZ r1, dp_c
+    SEQI r1, 1
+    JNZ r1, dp_b1
+    LD r1, r0, DR_M1
+    CALL putn
+    LI r1, str_drt
+    CALL puts
+dp_b1:
+    LI r1, str_dra
+    CALL puts
+dp_c:
+    LD r1, r0, DR_M2
+    JZ r1, dp_d
+    LD r2, r0, DR_M1
+    JZ r2, dp_c1
+    LI r1, str_drp
+    CALL puts
+dp_c1:
+    LD r1, r0, DR_M2
+    SEQI r1, 1
+    JNZ r1, dp_c2
+    LD r1, r0, DR_M2
+    CALL putn
+    LI r1, str_drt
+    CALL puts
+dp_c2:
+    LI r1, str_drb
+    CALL puts
+dp_d:
+    LD r1, r0, DR_C
+    JZ r1, dp_e
+    LD r2, r0, DR_M1
+    LD r3, r0, DR_M2
+    OR r2, r3
+    SHRI r1, 31
+    JNZ r1, dp_neg
+    JZ r2, dp_pos
+    LI r1, str_drp
+    CALL puts
+dp_pos:
+    LD r1, r0, DR_C
+    CALL putn
+    JMP dp_e
+dp_neg:
+    LI r1, str_drn
+    CALL puts
+    LI r1, 0
+    LD r2, r0, DR_C
+    SUB r1, r2
+    CALL putn
+dp_e:
+    LD r1, r0, DR_P
+    JZ r1, dp_z
+    LI r1, str_drr
+    CALL puts
+    LI r1, str_drm
+    CALL puts
+    LD r1, r0, DR_P
+    CALL putn
+dp_z:
+    CALL putnl
+    POP lr
+    RET
+
+str_dr0:    .str "   slot 0: deducida de los datos: y = "
+str_drx:    .str "a xor "
+str_dra:    .str "a"
+str_drb:    .str "b"
+str_drl:    .str "("
+str_drr:    .str ")"
+str_drt:    .str "*"
+str_drm:    .str " mod "
+str_drp:    .str " + "
+str_drn:    .str " - "
+str_drh1:   .str "(ojo: con estos ejemplos tengo mas de una regla posible. Probame con "
+str_drh2:   .str " para ver cual es la correcta.)\n"
+
+td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
+    PUSH lr
+    CALL td_limpiar
+    LI r1, 0
+    ST r1, r0, PRO_N
+    LI r1, OP_LD
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    LD r1, r0, DR_MD
+    JZ r1, di_a
+    LI r1, OP_XORI
+    LI r2, 1
+    LI r3, 0
+    LD r4, r0, DR_C
+    CALL emit_i
+    JMP di_f
+di_a:
+    LD r1, r0, DR_M1
+    JNZ r1, di_m
+    LI r1, OP_LD                ; m1 = 0: la regla solo usa b
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH+1
+    CALL emit_i
+    LD r4, r0, DR_M2
+    JMP di_q
+di_m:
+    LD r4, r0, DR_M1
+di_q:
+    SEQI r4, 1
+    JNZ r4, di_2
+    LD r1, r0, DR_M1
+    JNZ r1, di_q1
+    LD r4, r0, DR_M2
+    JMP di_q2
+di_q1:
+    LD r4, r0, DR_M1
+di_q2:
+    LI r1, OP_MULI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+di_2:
+    LD r1, r0, DR_M1
+    JZ r1, di_c                ; solo b: ya esta en r1
+    LD r1, r0, DR_M2
+    JZ r1, di_c
+    LI r1, OP_LD
+    LI r2, 2
+    LI r3, 0
+    LI r4, CH+1
+    CALL emit_i
+    LD r4, r0, DR_M2
+    SEQI r4, 1
+    JNZ r4, di_3
+    LI r1, OP_MULI
+    LI r2, 2
+    LI r3, 0
+    LD r4, r0, DR_M2
+    CALL emit_i
+di_3:
+    LI r1, OP_ADD
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+di_c:
+    LD r4, r0, DR_C
+    JZ r4, di_p
+    LI r1, OP_ADDI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+di_p:
+    LD r4, r0, DR_P
+    JZ r4, di_f
+    LI r1, OP_MODI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+di_f:
+    CALL emit_fin
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    JNZ r1, di_no
+    LI r2, 0
+    CALL td_put5
+    LI r1, 0
+    ST r1, r0, V_DOS
+    CALL evaluar
+    JNZ r1, di_no
+    CALL validar_prueba
+    JNZ r1, di_no
+    LI r1, 1
+    ST r1, r0, DR_SHOW
+    LI r1, 0
+    POP lr
+    RET
+di_no:
+    CALL td_limpiar
+    LI r1, 1
     POP lr
     RET
 
@@ -11312,6 +12044,16 @@ tk_mostrar:
     LI r1, str_tkr
     CALL puts
 tkm_f:
+    LD r1, r0, TK_HINT
+    JZ r1, tkm_g
+    LI r1, str_drh1
+    CALL puts
+    LD r1, r0, TK_HINT
+    ADDI r1, -1
+    CALL putn
+    LI r1, str_drh2
+    CALL puts
+tkm_g:
     POP lr
     RET
 
@@ -11504,6 +12246,14 @@ ic_f:
 
 imprimir_modulo:                ; r1 = slot
     PUSH lr
+.if TECLADO
+    LD r2, r0, DR_SHOW
+    JZ r2, im_nd
+    CALL dr_imprimir
+    POP lr
+    RET
+im_nd:
+.endif
     ST r1, r0, V_TMP
     LD r2, r1, P_NC
     SEQI r2, 6
