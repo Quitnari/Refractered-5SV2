@@ -115,3 +115,6 @@ El modo teclado deduce ahora reglas con signo y hasta 3 términos entre `a`, `b`
 
 ### tk37 (2026-12-18): lo aprendido en una sesión ayuda en la siguiente
 Una regla que el usuario enseña (por ejemplo `a xor 5` o `a mod 7`) queda guardada y, en una sesión posterior, el sistema la usa como pieza dentro de un bucle de suma (`suma de (i xor 5)` para `i = 1..a`), algo que en frío no puede resolver. Medido sobre 6 piezas: tk36 no resolvía ninguna tras aprenderla, tk37 resuelve 5 de 6 (la sexta ya se resolvía en frío). Probado con dos arranques BIOS seguidos en el mismo disco. Sin regresión en los 17 bancos anteriores. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk38 (2026-12-18): selector + aritmética
+La regla puede ser una combinación lineal de `max`, `min` (y, con 3 entradas, de la suma): `max*2+min`, `2*max-min`, `min*2+5`, `mediana de 3` (= suma - max - min), `max-min de 3`. Con 3 entradas usa tres slots (máximo -> c5, mínimo -> c6, combinación). Banco nuevo de 18 tareas: 4/18 -> 17/18; los 17 bancos anteriores sin regresión (7 mejoras). Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
