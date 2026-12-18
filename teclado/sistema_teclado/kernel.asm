@@ -4854,6 +4854,43 @@ set_lpc:                        ; r1 = índice -> V_LPC
     ST r1, r0, V_LPC
     RET
 
+.if TECLADO
+emit_mm:                        ; tk39: emite  r1 = max(r1, r2)  (RV_O = RL_N)  o  min  (RV_O = RL_N+1), 4 palabras
+    PUSH lr
+    LD r5, r0, RV_O
+    SEQI r5, RL_N               ; r5 = 1 si es max
+    LI r1, OP_MOV
+    LI r2, 3
+    LI r3, 1
+    JNZ r5, emm_a
+    LI r3, 2
+emm_a:
+    LI r4, 0
+    CALL emit_i
+    LD r5, r0, RV_O
+    SEQI r5, RL_N
+    LI r1, OP_SLT
+    LI r2, 3
+    LI r3, 2
+    JNZ r5, emm_b
+    LI r3, 1
+emm_b:
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    POP lr
+    RET
+.endif
+
 cand_mapred:                    ; c7 = op2( f(c0), f(c1), ... )  con f = identidad (RV_F = RL_N) o una pieza unaria
     PUSH lr
     LI r1, 0
@@ -4888,6 +4925,14 @@ cmr_p:
 cmr_c:
     LD r1, r0, RV_I
     JZ r1, cmr_n
+.if TECLADO
+    LD r1, r0, RV_O
+    SLTI r1, RL_N
+    JNZ r1, cmr_cl
+    CALL emit_mm                ; tk39: r1 = max/min(r1, r2)
+    JMP cmr_n
+cmr_cl:
+.endif
     LI r1, 1
     ST r1, r0, RV_ACC
     LI r1, 2
@@ -5177,6 +5222,17 @@ emr_fok:
     LI r1, 0
     ST r1, r0, RV_O
 emr_o:
+.if TECLADO
+    LD r1, r0, RV_O             ; tk39: RV_O = RL_N (max) y RL_N+1 (min) son combinadores fijos, conmutativos
+    SLTI r1, RL_N
+    JNZ r1, emr_ol
+    LI r1, 1
+    ST r1, r0, RV_M
+    CALL cand_mapred
+    CALL probar_candidato
+    JMP emr_on
+emr_ol:
+.endif
     LD r1, r0, RV_O
     CALL rl_cls
     ANDI r1, 2
@@ -5195,7 +5251,11 @@ emr_on:
     LD r1, r0, RV_O
     ADDI r1, 1
     ST r1, r0, RV_O
+.if TECLADO
+    SLTI r1, RL_N+2
+.else
     SLTI r1, RL_N
+.endif
     JNZ r1, emr_o
 emr_fn:
     LD r1, r0, RV_F
@@ -12342,6 +12402,43 @@ t3_n:
     MOV r6, r4
 t3_s:
     LD r1, r0, Q3_X
+    SLTI r1, 9
+    JNZ r1, t3_s8
+    LD r1, r0, Q3_X             ; tk39: 9 = c ; 10..15 = max/min de (a,b), (a,c), (b,c)
+    SEQI r1, 9
+    JZ r1, t3_pr
+    MOV r1, r6
+    POP lr
+    RET
+t3_pr:
+    LD r1, r0, Q3_X
+    ADDI r1, -10
+    MOV r5, r1
+    ANDI r5, 1                  ; r5 = 1 si es minimo
+    SHRI r1, 1                  ; 0 = (a,b), 1 = (a,c), 2 = (b,c)
+    JNZ r1, t3_p1
+    MOV r6, r4                  ; (a,b)
+    JMP t3_pp
+t3_p1:
+    SEQI r1, 2
+    JZ r1, t3_pp                ; (a,c): r3, r6
+    MOV r3, r4                  ; (b,c)
+t3_pp:
+    MOV r1, r3
+    MOV r7, r3
+    SLT r7, r6                  ; a < c
+    MOV r8, r6
+    SLT r8, r3                  ; c < a
+    JNZ r5, t3_pm
+    MOV r8, r7
+t3_pm:
+    JZ r8, t3_px
+    MOV r1, r6
+t3_px:
+    POP lr
+    RET
+t3_s8:
+    LD r1, r0, Q3_X
     SEQI r1, 8
     JZ r1, t3_o
     MOV r1, r3
@@ -12584,12 +12681,21 @@ de_m2:
     LI r4, 0
     CALL emit_i
     JMP de_m
-de_t3:                          ; 3 entradas: max (6) = c5, min (7) = c6, suma (8) = c0 + c1 + c2
+de_t3:                          ; 3 entradas: suma (8) = c0 + c1 + c2 ; c (9) = c2 ; selectores: el canal que dice el mapa (c5 / c6)
     LD r1, r0, DQ_T
     SEQI r1, 8
     JNZ r1, de_sm
-    LD r4, r0, DQ_T
-    ADDI r4, CH-1
+    LI r4, CH+2
+    LD r1, r0, DQ_T
+    SEQI r1, 9
+    JNZ r1, de_ld
+    LI r4, CH+5
+    LD r1, r0, DQ_T
+    LD r2, r0, Q3_SC5
+    SEQ r1, r2
+    JNZ r1, de_ld
+    LI r4, CH+6
+de_ld:
     LI r1, OP_LD
     LD r2, r0, DQ_R
     LI r3, 0
@@ -12776,6 +12882,17 @@ pq_c:
 dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
     PUSH lr
     ST r1, r0, DQ_T
+    SLTI r1, 9
+    JNZ r1, pm_0
+    LD r1, r0, DQ_T             ; tk39: 9..15 (solo con 3 entradas)
+    ADDI r1, -9
+    LD r1, r1, pm_tab
+    ST r1, r0, Q3_X
+    JMP pm_00
+pm_0:
+    LI r1, 0
+    ST r1, r0, Q3_X
+pm_00:
     MOV r3, r2
     SEQI r3, 1
     JNZ r3, pm_t
@@ -12784,6 +12901,8 @@ dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*t
     LI r1, str_drt
     CALL puts
 pm_t:
+    LD r1, r0, Q3_X
+    JNZ r1, pm_p
     LD r1, r0, DQ_T
     JZ r1, pm_a
     SEQI r1, 1
@@ -12848,6 +12967,12 @@ str_qmx:    .str "max(a,b)"
 str_qmn:    .str "min(a,b)"
 str_qmx3:   .str "max(a,b,c)"
 str_qmn3:   .str "min(a,b,c)"
+str_qc:     .str "c"
+str_qxac:   .str "max(a,c)"
+str_qnac:   .str "min(a,c)"
+str_qxbc:   .str "max(b,c)"
+str_qnbc:   .str "min(b,c)"
+pm_tab:     .word str_qc, str_qmx, str_qmn, str_qxac, str_qnac, str_qxbc, str_qnbc
 str_qsm:    .str "(a+b+c)"
 
 
@@ -12860,6 +12985,9 @@ str_qsm:    .str "(a+b+c)"
 ;  1 entrada: solo la pareja (a*a, a), por ejemplo  500 - a*a.
 ; =====================================================================
 .equ DQC,    0xECC0
+.equ Q3_SC5, 0xECE0               ; tk39: termino selector que quedo en c5 (slot 0)
+.equ Q3_SC6, 0xECE1               ;       y en c6 (slot 1)
+.equ Q3_NSL, 0xECE2               ;       cuantos selectores se instalaron (= slot de la combinacion)
 .equ Q3_S,   0xECA0
 .equ Q3_NS,  0xECA1
 .equ Q3_E,   0xECA2
@@ -12892,6 +13020,12 @@ q3_tab:                         ; 10 parejas (B = 5, termino nulo) y 10 ternas
     .word 2,1,0, 3,1,0, 4,1,0, 3,2,0, 4,2,0, 4,3,0, 3,2,1, 4,2,1, 4,3,1, 4,3,2
     .word 7,5,6, 6,5,0, 6,5,1, 7,5,0, 7,5,1                     ; tk38 (2 entradas): m*min + n*max + c, y max/min con a o b
     .word 7,5,8, 6,5,8, 7,6,8                                   ; tk38 (3 entradas): max, min y suma de a, b, c
+                                ; tk39 (3 entradas): max3/min3 con una entrada; selectores de pares (10..15) con una entrada; dos selectores de pares
+    .word 6,5,9, 6,5,0, 6,5,1, 7,5,9, 7,5,0, 7,5,1, 10,5,9, 10,5,0
+    .word 10,5,1, 11,5,9, 11,5,0, 11,5,1, 12,5,9, 12,5,0, 12,5,1, 13,5,9
+    .word 13,5,0, 13,5,1, 14,5,9, 14,5,0, 14,5,1, 15,5,9, 15,5,0, 15,5,1
+    .word 10,5,11, 10,5,12, 10,5,13, 10,5,14, 10,5,15, 11,5,12, 11,5,13, 11,5,14
+    .word 11,5,15, 12,5,13, 12,5,14, 12,5,15, 13,5,14, 13,5,15, 14,5,15
 
 td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*B + m2*C + c  (con signo)
     PUSH lr
@@ -12907,7 +13041,7 @@ td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*
     LD r2, r0, TD_NT
     SLTI r2, 5
     JNZ r2, q3_no
-    LI r1, 28
+    LI r1, 67
     ST r1, r0, Q3_NS
 q3_ns:
     LI r1, 0
@@ -12955,14 +13089,14 @@ q3_set:
     JNZ r2, q3_nxs
 q3_np:
     LD r2, r0, TD_N             ; terminos que no sirven: 1 entrada -> los que usan b (1, 3, 4, 6, 7, 8);
-    LI r7, 474                  ;                          2 entradas -> la suma (8); 3 entradas -> a, b, a*a, b*b, a*b
+    LI r7, 65498                ; tk39: terminos 0..15. 1 entrada: 1,3,4,6..15 ; 2 entradas: 8..15 ; 3 entradas: a*a, b*b, a*b
     SEQI r2, 1
     JNZ r2, q3_mk
     LD r2, r0, TD_N
-    LI r7, 256
+    LI r7, 65280
     SEQI r2, 2
     JNZ r2, q3_mk
-    LI r7, 31
+    LI r7, 28
 q3_mk:
     LI r5, 0
 q3_b:
@@ -13193,7 +13327,7 @@ td_inst_q3:                     ; instala y comprueba la regla de td_q3 -> r1 = 
     LD r1, r0, TD_N
     SEQI r1, 3
     JZ r1, i3_s0
-    CALL td_pro3                ; tk38, 3 entradas: slot 0 = maximo -> c5, slot 1 = minimo -> c6; la combinacion va al slot 2
+    CALL td_sel3                ; tk39, 3 entradas: los selectores usados van a los slots 0, 1 (c5, c6); la combinacion al siguiente
     JNZ r1, di_no
     JMP i3_nop
 i3_s0:
@@ -13315,12 +13449,12 @@ i3_f:
     LD r1, r0, TD_N
     SEQI r1, 3
     JZ r1, di_f
-    CALL emit_fin               ; 3 entradas: la combinacion es el slot 2
+    CALL emit_fin               ; 3 entradas: la combinacion va al slot siguiente a los selectores
     LI r1, PRO_W
     LD r2, r0, PRO_N
     CALL verificar
     JNZ r1, di_no
-    LI r2, 2
+    LD r2, r0, Q3_NSL
     CALL td_put5
     LI r1, 0
     ST r1, r0, V_DOS
@@ -13334,34 +13468,140 @@ i3_f:
     POP lr
     RET
 
-td_pro3:                        ; instala los slots 0 (maximo de a, b, c -> c5) y 1 (minimo -> c6) y deja PRO_N = 0
+td_sel3:                        ; tk39: instala un modulo por cada termino selector usado (m != 0) -> r1 = 0 si todo vale
     PUSH lr
-    LI r1, t3_max
+    LI r1, 0
+    ST r1, r0, Q3_NSL
+    ST r1, r0, Q3_SC5
+    ST r1, r0, Q3_SC6
+    ST r1, r0, Q3_I
+ts3_l:
+    LD r1, r0, Q3_I
+    LD r2, r1, Q3_M0
+    JZ r2, ts3_n
+    LD r2, r1, Q3_T0
+    MOV r3, r2
+    SLTI r3, 6
+    JNZ r3, ts3_n
+    MOV r3, r2
+    SEQI r3, 8
+    JNZ r3, ts3_n
+    MOV r3, r2
+    SEQI r3, 9
+    JNZ r3, ts3_n
+    LD r1, r0, Q3_NSL           ; r2 = termino selector: va a c5 (primero) o c6
+    ST r2, r1, Q3_SC5
+    CALL ts3_mod
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    JNZ r1, ts3_f
+    LD r2, r0, Q3_NSL
+    CALL td_put5
+    LD r1, r0, Q3_NSL
+    ADDI r1, 1
+    ST r1, r0, Q3_NSL
+ts3_n:
+    LD r1, r0, Q3_I
+    ADDI r1, 1
+    ST r1, r0, Q3_I
+    SLTI r1, 3
+    JNZ r1, ts3_l
+    LI r1, 0
+ts3_f:
+    LI r2, 0
+    ST r2, r0, PRO_N
+    POP lr
+    RET
+
+ts3_mod:                        ; r2 = termino selector -> arma en PRO_W el modulo que deja su valor en c5 + Q3_NSL
+    PUSH lr
+    LI r1, 0
+    ST r1, r0, PRO_N
+    MOV r1, r2
+    SLTI r1, 8
+    JZ r1, ts3_p
+    LI r1, t3_max               ; 6 = maximo de las 3, 7 = minimo
+    SEQI r2, 6
+    JNZ r2, ts3_c
+    LI r1, t3_min
+ts3_c:
     LI r2, PRO_W
     LI r3, 13
     CALL copiar
     LI r1, 13
     ST r1, r0, PRO_N
-    LI r1, PRO_W
-    LI r2, 13
-    CALL verificar              ; los modulos fijos tambien pasan por el verificador
-    JNZ r1, tp3_f
-    LI r2, 0
-    CALL td_put5
-    LI r1, t3_min
-    LI r2, PRO_W
-    LI r3, 13
-    CALL copiar
-    LI r1, PRO_W
-    LI r2, 13
-    CALL verificar
-    JNZ r1, tp3_f
+    LI r1, 11
+    LD r2, r0, Q3_NSL
+    ADDI r2, CH+5
+    CALL patch_imm
+    POP lr
+    RET
+ts3_p:                          ; 10..15: LD r1,cI ; LD r2,cJ ; MOV r4,.. ; SLT r4,.. ; JZ r4,+1 ; MOV r1,r2 ; ST ; RET
+    ADDI r2, -10
+    ST r2, r0, Q3_X
+    SHRI r2, 1
+    LI r4, CH                   ; I = a salvo en (b,c)
+    MOV r3, r2
+    SEQI r3, 2
+    JZ r3, ts3_i
+    LI r4, CH+1
+ts3_i:
+    LI r1, OP_LD
     LI r2, 1
-    CALL td_put5
-    LI r1, 0
-tp3_f:
+    LI r3, 0
+    CALL emit_i
+    LD r2, r0, Q3_X
+    SHRI r2, 1
+    LI r4, CH+2                 ; J = c salvo en (a,b)
+    JNZ r2, ts3_j
+    LI r4, CH+1
+ts3_j:
+    LI r1, OP_LD
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LD r5, r0, Q3_X
+    ANDI r5, 1                  ; 1 = minimo
+    LI r1, OP_MOV
+    LI r2, 4
+    LI r3, 1
+    JZ r5, ts3_a
+    LI r3, 2
+ts3_a:
+    LI r4, 0
+    CALL emit_i
+    LD r5, r0, Q3_X
+    ANDI r5, 1
+    LI r1, OP_SLT
+    LI r2, 4
+    LI r3, 2
+    JZ r5, ts3_b
+    LI r3, 1
+ts3_b:
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_JZ
+    LI r2, 4
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_ST
+    LI r2, 1
+    LI r3, 0
+    LD r4, r0, Q3_NSL
+    ADDI r4, CH+5
+    CALL emit_i
+    LI r1, OP_RET
     LI r2, 0
-    ST r2, r0, PRO_N
+    LI r3, 0
+    LI r4, 0
+    CALL emit_i
     POP lr
     RET
 t3_max:                         ; LD r1,c0 ; LD r2,c1 ; LD r3,c2 ; r1 = max (2 comparaciones con salto) ; ST r1,c5 ; RET
@@ -13975,8 +14215,25 @@ im_p10:
     SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
     SEQI r3, 27
     OR r3, r4
+.if TECLADO
+    JZ r3, imprimir_lev
+    MOV r3, r1                  ; tk39: ademas el bucle tiene un JNZ; el max/min de MAPRED (10 palabras) no
+    SHLI r3, 4
+    ADDI r3, P_MODS
+    LI r4, 10
+im_pj:
+    LD r2, r3, 0
+    SHRI r2, 24
+    SEQI r2, OP_JNZ
+    JNZ r2, im_ol
+    ADDI r3, 1
+    ADDI r4, -1
+    JNZ r4, im_pj
+    JMP imprimir_lev
+.else
     JNZ r3, im_ol
     JMP imprimir_lev
+.endif
 .endif
 im_ol:
     LD r2, r1, P_NC
