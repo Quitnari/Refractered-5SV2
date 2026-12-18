@@ -9644,6 +9644,12 @@ tk_cg:
     ST r1, r0, DQ_SV+3
     LD r1, r0, DQ_C
     ST r1, r0, DQ_SV+4
+    LI r2, 7
+q3_sv:
+    ADDI r2, -1
+    LD r1, r2, Q3_M0
+    ST r1, r2, Q3_SV
+    JNZ r2, q3_sv
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -9689,6 +9695,12 @@ tk_cg:
     ST r1, r0, DQ_M2
     LD r1, r0, DQ_SV+4
     ST r1, r0, DQ_C
+    LI r2, 7
+q3_rs:
+    ADDI r2, -1
+    LD r1, r2, Q3_SV
+    ST r1, r2, Q3_M0
+    JNZ r2, q3_rs
     LD r1, r0, PSV+4
     ST r1, r0, PDG
     LI r1, str_tkh
@@ -9854,6 +9866,11 @@ tkb_r0:
     JMP tkb_f
 tkb_rq:
     CALL td_q2                  ; tk35: 2 entradas, hasta 2 terminos entre a, b, a*a, b*b, a*b con constantes deducidas
+    JNZ r1, tkb_rq3
+    LI r1, 0
+    JMP tkb_f
+tkb_rq3:
+    CALL td_q3                  ; tk36: multiplicadores con signo y hasta 3 terminos (el ultimo se despeja por division exacta)
     JNZ r1, tkb_r1
     LI r1, 0
     JMP tkb_f
@@ -11756,6 +11773,9 @@ dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1,
     LD r1, r0, DR_SHOW
     SEQI r1, 3
     JNZ r1, dr_q2
+    LD r1, r0, DR_SHOW
+    SEQI r1, 4
+    JNZ r1, dr_q3
 dp_nopoly:
     PUSH lr
     LI r1, str_dr0
@@ -12242,6 +12262,9 @@ dq_tv:                          ; r1 = termino, r2 = k -> r1 = valor del termino
     LD r4, r2, DX1
     JZ r1, dv_a
     MOV r5, r1
+    SEQI r5, 5
+    JNZ r5, dv_z
+    MOV r5, r1
     SEQI r5, 1
     JNZ r5, dv_b
     MOV r5, r1
@@ -12252,6 +12275,9 @@ dq_tv:                          ; r1 = termino, r2 = k -> r1 = valor del termino
     JNZ r5, dv_bb
     MOV r1, r3
     MUL r1, r4
+    RET
+dv_z:
+    LI r1, 0
     RET
 dv_a:
     MOV r1, r3
@@ -12598,6 +12624,485 @@ pm_p:
 str_qaa:    .str "a*a"
 str_qbb:    .str "b*b"
 str_qab:    .str "a*b"
+
+
+; =====================================================================
+;  tk36: MULTIPLICADORES CON SIGNO y hasta 3 terminos entre  0=a 1=b 2=a*a 3=b*b 4=a*b   (5 = termino nulo)
+;     y = m0*A + m1*B + m2*C + c        A, B, C = terminos de la fila S de q3_tab
+;  Se recorren m0 y m1 con signo (pares: m0 en -63..63, m1 = 0 ; ternas: ambos en -31..31) y el ultimo, m2, se DESPEJA:
+;     m2 = (dY - m0*dA - m1*dB) / dC     (division exacta con signo, dY = y[e]-y[0], etc.)  en -4096..4095
+;  c sale del primer ejemplo (16 bits con signo) y se comprueban todos los ejemplos. Las ternas piden >= 6 de entrenamiento.
+;  1 entrada: solo la pareja (a*a, a), por ejemplo  500 - a*a.
+; =====================================================================
+.equ DQC,    0xECC0
+.equ Q3_S,   0xECA0
+.equ Q3_NS,  0xECA1
+.equ Q3_E,   0xECA2
+.equ Q3_DA,  0xECA3
+.equ Q3_DB,  0xECA4
+.equ Q3_DC,  0xECA5
+.equ Q3_DY,  0xECA6
+.equ Q3_M0,  0xECA7
+.equ Q3_M1,  0xECA8
+.equ Q3_M2,  0xECA9
+.equ Q3_C,   0xECAA
+.equ Q3_T0,  0xECAB
+.equ Q3_T1,  0xECAC
+.equ Q3_T2,  0xECAD
+.equ Q3_LO,  0xECAE
+.equ Q3_EN,  0xECAF
+.equ Q3_K,   0xECB0
+.equ Q3_P,   0xECB1
+.equ Q3_I,   0xECB2
+.equ Q3_A,   0xECB3
+.equ Q3_CD,  0xECB4
+.equ Q3_SV,  0xECB8               ; 7 palabras: copia de M0, M1, M2, C, T0, T1, T2 (7 contiguas desde Q3_M0) durante una busqueda que puede fallar
+
+q3_tab:                         ; 10 parejas (B = 5, termino nulo) y 10 ternas
+    .word 1,5,0, 2,5,0, 3,5,0, 4,5,0, 2,5,1, 3,5,1, 4,5,1, 3,5,2, 4,5,2, 4,5,3
+    .word 2,1,0, 3,1,0, 4,1,0, 3,2,0, 4,2,0, 4,3,0, 3,2,1, 4,2,1, 4,3,1, 4,3,2
+
+td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*B + m2*C + c  (con signo)
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r2, r0, TD_N
+    SLTI r2, 3
+    JZ r2, q3_no
+    LD r2, r0, TD_NT
+    SLTI r2, 5
+    JNZ r2, q3_no
+    LI r1, 10
+    ST r1, r0, Q3_NS
+    LD r2, r0, TD_NT
+    SLTI r2, 6
+    JNZ r2, q3_ns
+    LI r1, 20
+    ST r1, r0, Q3_NS
+q3_ns:
+    LI r1, 0
+    ST r1, r0, Q3_K
+q3_f:
+    LD r1, r0, Q3_K
+    CALL td_ex
+    LD r3, r0, Q3_K
+    LD r2, r1, 0
+    ST r2, r3, DX0
+    LI r2, 0
+    LD r4, r0, TD_N
+    SEQI r4, 2
+    JZ r4, q3_f1
+    LD r2, r1, 1
+q3_f1:
+    ST r2, r3, DX1
+    LD r4, r0, TD_N
+    ADD r4, r1
+    LD r4, r4, 0
+    ST r4, r3, DYY
+    ADDI r3, 1
+    ST r3, r0, Q3_K
+    LD r2, r0, TD_NT
+    SLT r3, r2
+    JNZ r3, q3_f
+    LI r1, 0
+    ST r1, r0, Q3_S
+q3_set:
+    LD r1, r0, Q3_S
+    MULI r1, 3
+    LI r2, q3_tab
+    ADD r1, r2
+    LD r2, r1, 0
+    ST r2, r0, Q3_T0
+    LD r2, r1, 1
+    ST r2, r0, Q3_T1
+    LD r2, r1, 2
+    ST r2, r0, Q3_T2
+    LD r2, r0, TD_N
+    SEQI r2, 1
+    JZ r2, q3_s1
+    LI r5, 0                    ; con 1 entrada no sirven los terminos que usan b (1, 3, 4)
+q3_b:
+    LD r3, r5, Q3_T0
+    LI r4, 26
+    SHR r4, r3
+    ANDI r4, 1
+    JNZ r4, q3_nxs
+    ADDI r5, 1
+    MOV r6, r5
+    SLTI r6, 3
+    JNZ r6, q3_b
+q3_s1:
+    LI r1, 0
+    ST r1, r0, Q3_K
+q3_t:
+    LD r1, r0, Q3_T0
+    LD r2, r0, Q3_K
+    CALL dq_tv
+    LD r2, r0, Q3_K
+    ST r1, r2, DQA
+    LD r1, r0, Q3_T1
+    LD r2, r0, Q3_K
+    CALL dq_tv
+    LD r2, r0, Q3_K
+    ST r1, r2, DQB
+    LD r1, r0, Q3_T2
+    LD r2, r0, Q3_K
+    CALL dq_tv
+    LD r2, r0, Q3_K
+    ST r1, r2, DQC
+    ADDI r2, 1
+    ST r2, r0, Q3_K
+    LD r3, r0, TD_NT
+    SLT r2, r3
+    JNZ r2, q3_t
+    LI r1, 1                    ; e = primer ejemplo donde C cambia respecto del ejemplo 0
+    ST r1, r0, Q3_E
+q3_e:
+    LD r1, r0, Q3_E
+    LD r2, r0, TD_NT
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, q3_nxs
+    LD r2, r1, DQC
+    LD r3, r0, DQC
+    SUB r2, r3
+    JNZ r2, q3_e1
+    ADDI r1, 1
+    ST r1, r0, Q3_E
+    JMP q3_e
+q3_e1:
+    ST r2, r0, Q3_DC
+    LD r1, r0, Q3_E
+    LD r2, r1, DQA
+    LD r3, r0, DQA
+    SUB r2, r3
+    ST r2, r0, Q3_DA
+    LD r2, r1, DQB
+    LD r3, r0, DQB
+    SUB r2, r3
+    ST r2, r0, Q3_DB
+    LD r2, r1, DYY
+    LD r3, r0, DYY
+    SUB r2, r3
+    ST r2, r0, Q3_DY
+    LD r2, r0, Q3_DC            ; dC > 0: si es negativa se cambia el signo de toda la ecuacion
+    SHRI r2, 31
+    JZ r2, q3_pos
+    LI r5, 0
+    LD r2, r0, Q3_DC
+    SUB r5, r2
+    ST r5, r0, Q3_DC
+    LI r5, 0
+    LD r2, r0, Q3_DA
+    SUB r5, r2
+    ST r5, r0, Q3_DA
+    LI r5, 0
+    LD r2, r0, Q3_DB
+    SUB r5, r2
+    ST r5, r0, Q3_DB
+    LI r5, 0
+    LD r2, r0, Q3_DY
+    SUB r5, r2
+    ST r5, r0, Q3_DY
+q3_pos:
+    LD r1, r0, Q3_S
+    SLTI r1, 10
+    ST r1, r0, Q3_P             ; 1 = pareja
+    JNZ r1, q3_lp
+    LI r1, 0
+    ADDI r1, -31
+    ST r1, r0, Q3_LO
+    LI r1, 32
+    ST r1, r0, Q3_EN
+    JMP q3_lg
+q3_lp:
+    LI r1, 0
+    ADDI r1, -63
+    ST r1, r0, Q3_LO
+    LI r1, 64
+    ST r1, r0, Q3_EN
+q3_lg:
+    LD r1, r0, Q3_LO
+    ST r1, r0, Q3_M0
+q3_m0:
+    LD r1, r0, Q3_P
+    JZ r1, q3_m1t
+    LI r1, 0
+    ST r1, r0, Q3_M1
+    JMP q3_m1
+q3_m1t:
+    LD r1, r0, Q3_LO
+    ST r1, r0, Q3_M1
+q3_m1:
+    LD r1, r0, Q3_DY            ; m2 = (dY - m0*dA - m1*dB) / dC
+    LD r2, r0, Q3_M0
+    LD r3, r0, Q3_DA
+    MUL r2, r3
+    SUB r1, r2
+    LD r2, r0, Q3_M1
+    LD r3, r0, Q3_DB
+    MUL r2, r3
+    SUB r1, r2
+    LD r2, r0, Q3_DC
+    CALL pd_sdiv
+    JNZ r4, q3_nx1
+    MOV r2, r1
+    ADDI r2, 4096
+    SHRI r2, 13
+    JNZ r2, q3_nx1              ; m2 fuera de -4096..4095
+    ST r1, r0, Q3_M2
+    LD r2, r0, Q3_M0
+    LD r3, r0, Q3_M1
+    OR r2, r3
+    OR r2, r1
+    JZ r2, q3_nx1               ; todo cero: seria una constante
+    LD r1, r0, Q3_M0            ; c = y0 - m0*A0 - m1*B0 - m2*C0
+    LD r2, r0, DQA
+    MUL r1, r2
+    LD r3, r0, Q3_M1
+    LD r2, r0, DQB
+    MUL r3, r2
+    ADD r1, r3
+    LD r3, r0, Q3_M2
+    LD r2, r0, DQC
+    MUL r3, r2
+    ADD r1, r3
+    LD r5, r0, DYY
+    SUB r5, r1
+    LI r6, 32768
+    ADD r6, r5
+    SHRI r6, 16
+    JNZ r6, q3_nx1
+    ST r5, r0, Q3_C
+    LI r1, 1
+    ST r1, r0, Q3_K
+q3_k:
+    LD r1, r0, Q3_K
+    LD r2, r0, TD_NT
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, q3_hit
+    LD r2, r1, DQA
+    LD r3, r0, Q3_M0
+    MUL r2, r3
+    LD r4, r1, DQB
+    LD r3, r0, Q3_M1
+    MUL r4, r3
+    ADD r2, r4
+    LD r4, r1, DQC
+    LD r3, r0, Q3_M2
+    MUL r4, r3
+    ADD r2, r4
+    LD r3, r0, Q3_C
+    ADD r2, r3
+    LD r4, r1, DYY
+    SEQ r2, r4
+    JZ r2, q3_nx1
+    ADDI r1, 1
+    ST r1, r0, Q3_K
+    JMP q3_k
+q3_hit:
+    CALL td_inst_q3
+    JZ r1, q3_ok
+q3_nx1:
+    LD r1, r0, Q3_P
+    JNZ r1, q3_nx0
+    LD r1, r0, Q3_M1
+    ADDI r1, 1
+    ST r1, r0, Q3_M1
+    LD r2, r0, Q3_EN
+    SEQ r1, r2
+    JZ r1, q3_m1
+q3_nx0:
+    LD r1, r0, Q3_M0
+    ADDI r1, 1
+    ST r1, r0, Q3_M0
+    LD r2, r0, Q3_EN
+    SEQ r1, r2
+    JZ r1, q3_m0
+q3_nxs:
+    LD r1, r0, Q3_S
+    ADDI r1, 1
+    ST r1, r0, Q3_S
+    LD r2, r0, Q3_NS
+    SLT r1, r2
+    JNZ r1, q3_set
+q3_no:
+    LI r1, 1
+    POP lr
+    RET
+q3_ok:
+    LI r1, 0
+    POP lr
+    RET
+
+td_inst_q3:                     ; instala y comprueba la regla de td_q3 -> r1 = 0 si vale
+    PUSH lr                     ; orden: primero los terminos positivos, luego los negativos (asi una terna densa cabe en 16 palabras);
+    LI r1, 4                    ; si todos son negativos se parte de la constante: LI r1, c
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    LI r1, 0
+    ST r1, r0, PRO_N
+    ST r1, r0, DQ_NP
+    LI r1, 1
+    ST r1, r0, Q3_CD            ; 1 = la constante se suma al final con ADDI
+    LI r5, 0                    ; ¿hay algun multiplicador positivo?
+    LI r6, 0
+i3_h:
+    LD r2, r5, Q3_M0
+    JZ r2, i3_h1
+    SHRI r2, 31
+    JNZ r2, i3_h1
+    LI r6, 1
+i3_h1:
+    ADDI r5, 1
+    MOV r2, r5
+    SLTI r2, 3
+    JNZ r2, i3_h
+    JNZ r6, i3_go
+    LD r4, r0, Q3_C             ; todos negativos: acumulador = constante (si es negativa se parte de 0 y se suma al final)
+    MOV r5, r4
+    SHRI r5, 31
+    JNZ r5, i3_k0
+    LI r5, 0
+    ST r5, r0, Q3_CD
+    JMP i3_k1
+i3_k0:
+    LI r4, 0
+i3_k1:
+    LI r1, OP_LI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    LI r1, 1
+    ST r1, r0, DQ_NP
+i3_go:
+    LI r1, 0
+    ST r1, r0, Q3_I
+i3_l:
+    LD r1, r0, Q3_I
+    SEQI r1, 6
+    JNZ r1, i3_c
+    LD r1, r0, Q3_I
+    MOV r6, r1
+    SLTI r6, 3                  ; r6 = 1 en la pasada de positivos
+    JNZ r6, i3_ix
+    ADDI r1, -3
+i3_ix:
+    LD r2, r1, Q3_M0
+    JZ r2, i3_nx
+    MOV r4, r2
+    SHRI r4, 31                 ; r4 = 1 si es negativo
+    XOR r6, r4
+    JZ r6, i3_nx                ; (positivos en la pasada 0, negativos en la 1)
+    LD r3, r1, Q3_T0
+    ST r3, r0, DQ_T
+    JNZ r4, i3_neg
+    ST r2, r0, DQ_MU
+    LD r6, r0, DQ_NP
+    JNZ r6, i3_p2
+    LI r1, 1
+    ST r1, r0, DQ_R
+    CALL dq_emt
+    LI r1, 1
+    ST r1, r0, DQ_NP
+    JMP i3_nx
+i3_p2:
+    LI r1, 2
+    ST r1, r0, DQ_R
+    CALL dq_emt
+    LI r1, OP_ADD
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    JMP i3_nx
+i3_neg:
+    LI r5, 0                    ; multiplicador negativo: |m| y se resta
+    SUB r5, r2
+    ST r5, r0, DQ_MU
+    LI r1, 2
+    ST r1, r0, DQ_R
+    CALL dq_emt
+    LI r1, OP_SUB
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+i3_nx:
+    LD r1, r0, Q3_I
+    ADDI r1, 1
+    ST r1, r0, Q3_I
+    JMP i3_l
+i3_c:
+    LD r1, r0, Q3_CD
+    JZ r1, di_f
+    LD r4, r0, Q3_C
+    JZ r4, di_f
+    LI r1, OP_ADDI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    JMP di_f
+
+dr_q3:                          ; muestra  y = m0*A + m1*B + m2*C + c  (con signos)
+    PUSH lr
+    LI r1, str_dr0
+    CALL puts
+    LI r1, 0
+    ST r1, r0, DQ_NP
+    ST r1, r0, Q3_I
+p3_l:
+    LD r1, r0, Q3_I
+    SEQI r1, 3
+    JNZ r1, p3_c
+    LD r1, r0, Q3_I
+    LD r2, r1, Q3_M0
+    JZ r2, p3_nx
+    MOV r3, r2
+    SHRI r3, 31
+    JNZ r3, p3_neg
+    ST r2, r0, Q3_A
+    LD r4, r0, DQ_NP
+    JZ r4, p3_g
+    LI r1, str_drp
+    CALL puts
+    JMP p3_g
+p3_neg:
+    LI r5, 0
+    SUB r5, r2
+    ST r5, r0, Q3_A
+    LD r4, r0, DQ_NP
+    JNZ r4, p3_n1
+    LI r1, str_qm
+    CALL puts
+    JMP p3_g
+p3_n1:
+    LI r1, str_drn
+    CALL puts
+p3_g:
+    LD r1, r0, Q3_I
+    LD r1, r1, Q3_T0
+    LD r2, r0, Q3_A
+    CALL dq_pm
+    LI r1, 1
+    ST r1, r0, DQ_NP
+p3_nx:
+    LD r1, r0, Q3_I
+    ADDI r1, 1
+    ST r1, r0, Q3_I
+    JMP p3_l
+p3_c:
+    LD r1, r0, Q3_C
+    CALL dpp_s
+    CALL putnl
+    POP lr
+    RET
+str_qm:     .str "-"
 
 td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
     PUSH lr
