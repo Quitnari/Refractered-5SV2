@@ -1,5 +1,5 @@
---- /tmp/w/p/k_v6_2.asm	2026-12-15 02:01:58.655663049 -0300
-+++ /tmp/w/p/kernel_tk29.asm	2026-12-17 00:08:20.422730633 -0300
+--- k_v6_2.asm
++++ kernel.asm
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -129,10 +129,10 @@
 +    SLTI r1, 36               ; tercera pasada: pieza (0..RL_N-1) x orientación
 +    JMP bp_lc
 +bp_l12:
-+    SLTI r1, 12
+     SLTI r1, 12
 +bp_lc:
 +.else
-     SLTI r1, 12
++    SLTI r1, 12
 +.endif
      JNZ r1, bp_p
 +.if TECLADO
@@ -200,7 +200,61 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -5237,11 +5354,261 @@
+@@ -4964,21 +5081,41 @@
+     CALL emit_piece
+     LD r1, r0, PRO_N
+     ST r1, r0, RV_J2
++.if TECLADO
+     LD r1, r0, RV_PP
++    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
+     JNZ r1, cb_pz
++.else
++    LD r1, r0, RV_PP
++    JNZ r1, cb_pz
++.endif
+     LI r1, OP_JNZ
+     JMP cb_pw
+ cb_pz:
+     LI r1, OP_JZ
+ cb_pw:
+     LI r2, 4
++.if TECLADO
++    LD r3, r0, RV_PP
++    SEQI r3, 2
++    JZ r3, cb_pn
++    LI r2, 0                    ; mapeo: JNZ r0 nunca salta
++cb_pn:
++.endif
+     LI r3, 0
+     LI r4, 0
+     CALL emit_i
+     LI r1, 1
+     ST r1, r0, RV_ACC
++.if TECLADO
++    LD r2, r0, RV_PP
++    SEQI r2, 2
++    ADDI r2, 3                  ; elemento nuevo: r3 (el contador) o r4 (p(i)) en el mapeo
++    ST r2, r0, RV_NEW
++.else
+     LI r1, 3
+     ST r1, r0, RV_NEW
++.endif
+     LI r1, 5
+     ST r1, r0, RV_TMP
+     LD r1, r0, RV_O
+@@ -5214,7 +5351,11 @@
+     LD r1, r0, RV_PP
+     ADDI r1, 1
+     ST r1, r0, RV_PP
++.if TECLADO
++    SLTI r1, 3                  ; tk37: tambien el modo mapeo (PP = 2)
++.else
+     SLTI r1, 2
++.endif
+     JNZ r1, eb_p
+     LD r1, r0, RV_M
+     ADDI r1, 1
+@@ -5237,11 +5378,261 @@
      POP lr
      RET
  
@@ -462,7 +516,7 @@
      POP lr
      RET
  
-@@ -5947,8 +6314,21 @@
+@@ -5947,8 +6338,21 @@
      JNZ r1, me_p
      LD r1, r0, V_EO
      ADDI r1, 1
@@ -484,7 +538,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -8581,6 +8961,2392 @@
+@@ -8581,6 +8985,4787 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -639,6 +693,41 @@
 +    JNZ r3, tkq_l
 +    RET
 +
++tk_recadena:                    ; tk37: la regla confirmada la dedujo td_dir (no se podia guardar): se busca la cadena equivalente
++    PUSH lr                     ; (constantes 0..15) solo para que rlib_guardar pueda recordarla. Si no hay, no se guarda nada.
++    LI r1, 1
++    ST r1, r0, TK_KM
++    LI r2, 0
++    LI r3, NSLOT
++trc_c:
++    ADDI r3, -1
++    ST r2, r3, P_EST
++    ST r2, r3, P_NC
++    JNZ r3, trc_c
++    LI r3, 160
++trc_g:
++    ADDI r3, -1
++    ST r2, r3, BESTG
++    JNZ r3, trc_g
++    CALL voraz_multi
++    CALL evaluar
++    JNZ r1, trc_no
++    CALL validar_prueba
++    JNZ r1, trc_no
++    CALL podar                  ; igual que tk_buscar: sin modulos inutiles (si no, una cadena de 3 slots no se guardaria)
++    POP lr
++    RET
++trc_no:
++    LI r2, 0                    ; sin cadena equivalente: que no quede nada a medias
++    LI r3, NSLOT
++trc_z:
++    ADDI r3, -1
++    ST r2, r3, P_EST
++    ST r2, r3, P_NC
++    JNZ r3, trc_z
++    POP lr
++    RET
++
 +tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
 +    PUSH lr
 +    LD r1, r0, TK_CONF
@@ -649,6 +738,11 @@
 +    CALL puts
 +    JMP tks_x
 +tks_ok:
++    LD r1, r0, DR_SHOW
++    SEQI r1, 1
++    JZ r1, tks_o2
++    CALL tk_recadena            ; tk37: regla de td_dir -> cadena equivalente para poder guardarla
++tks_o2:
 +    CALL tk_contar
 +    ST r1, r0, TK_MEM           ; cuántas había antes
 +    CALL rlib_guardar
@@ -1001,6 +1095,8 @@
 +    SLTI r3, TK_MAXEJ
 +    JNZ r3, tk_pe
 +tk_res:                         ; ---- hay ejemplos: se busca la regla
++    LI r1, 0
++    ST r1, r0, SG_NH
 +    CALL tk_reservar
 +    CALL tk_buscar
 +    JNZ r1, tk_no
@@ -1072,12 +1168,21 @@
 +tk_conf:                        ; la persona vio que la regla acierta: cuenta como confirmada
 +    LI r1, 1
 +    ST r1, r0, TK_CONF
-+    JMP tk_pr
++    LD r1, r0, TK_HINT          ; tk31: si probo justo la entrada sugerida, su resultado pasa a ser un ejemplo mas
++    JZ r1, tk_pr                ; (asi la busqueda puede achicar el hueco aunque la regla actual acierte)
++    ADDI r1, -1
++    LD r2, r0, TKS
++    SUB r1, r2
++    JNZ r1, tk_pr
++    LD r1, r0, CH+7
++    ST r1, r0, TKN
++    JMP tk_cx2
 +tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nuevo
 +    LD r1, r0, TKN              ; si coincide con lo que dio el sistema, no hay nada que corregir
 +    LD r2, r0, CH+7
 +    SUB r1, r2
 +    JZ r1, tk_conf
++tk_cx2:
 +    LD r2, r0, TK_K
 +    MOV r3, r2
 +    SLTI r3, TK_MAXEJ
@@ -1126,6 +1231,46 @@
 +    LD r2, r0, TK_K
 +    ADDI r2, 1
 +    ST r2, r0, TK_K
++    LD r1, r0, TK_HINT
++    ST r1, r0, SG_H1
++    LD r1, r0, DR_SHOW
++    ST r1, r0, SG_H2
++    LD r1, r0, DR_M1
++    ST r1, r0, SG_D
++    LD r1, r0, DR_M2
++    ST r1, r0, SG_D+1
++    LD r1, r0, DR_C
++    ST r1, r0, SG_D+2
++    LD r1, r0, DR_P
++    ST r1, r0, SG_D+3
++    LD r1, r0, DR_MD
++    ST r1, r0, SG_D+4
++    LD r1, r0, PC0
++    ST r1, r0, PSV
++    LD r1, r0, PC1
++    ST r1, r0, PSV+1
++    LD r1, r0, PC2
++    ST r1, r0, PSV+2
++    LD r1, r0, PC3
++    ST r1, r0, PSV+3
++    LD r1, r0, PDG
++    ST r1, r0, PSV+4
++    LD r1, r0, DQ_I
++    ST r1, r0, DQ_SV
++    LD r1, r0, DQ_J
++    ST r1, r0, DQ_SV+1
++    LD r1, r0, DQ_M1
++    ST r1, r0, DQ_SV+2
++    LD r1, r0, DQ_M2
++    ST r1, r0, DQ_SV+3
++    LD r1, r0, DQ_C
++    ST r1, r0, DQ_SV+4
++    LI r2, 7
++q3_sv:
++    ADDI r2, -1
++    LD r1, r2, Q3_M0
++    ST r1, r2, Q3_SV
++    JNZ r2, q3_sv
 +    CALL tk_buscar
 +    JZ r1, tk_cok
 +    LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -1139,6 +1284,46 @@
 +    LI r2, P_EST
 +    LI r3, 160
 +    CALL copiar
++    LD r1, r0, SG_H1            ; la regla vieja vuelve con su sugerencia y su forma de mostrarse
++    ST r1, r0, TK_HINT
++    LD r1, r0, SG_H2
++    ST r1, r0, DR_SHOW
++    LD r1, r0, SG_D
++    ST r1, r0, DR_M1
++    LD r1, r0, SG_D+1
++    ST r1, r0, DR_M2
++    LD r1, r0, SG_D+2
++    ST r1, r0, DR_C
++    LD r1, r0, SG_D+3
++    ST r1, r0, DR_P
++    LD r1, r0, SG_D+4
++    ST r1, r0, DR_MD
++    LD r1, r0, PSV
++    ST r1, r0, PC0
++    LD r1, r0, PSV+1
++    ST r1, r0, PC1
++    LD r1, r0, PSV+2
++    ST r1, r0, PC2
++    LD r1, r0, PSV+3
++    ST r1, r0, PC3
++    LD r1, r0, DQ_SV
++    ST r1, r0, DQ_I
++    LD r1, r0, DQ_SV+1
++    ST r1, r0, DQ_J
++    LD r1, r0, DQ_SV+2
++    ST r1, r0, DQ_M1
++    LD r1, r0, DQ_SV+3
++    ST r1, r0, DQ_M2
++    LD r1, r0, DQ_SV+4
++    ST r1, r0, DQ_C
++    LI r2, 7
++q3_rs:
++    ADDI r2, -1
++    LD r1, r2, Q3_SV
++    ST r1, r2, Q3_M0
++    JNZ r2, q3_rs
++    LD r1, r0, PSV+4
++    ST r1, r0, PDG
 +    LI r1, str_tkh
 +    CALL puts
 +    LI r1, str_tk7
@@ -1258,6 +1443,8 @@
 +    ST r1, r0, P_MIS            ; (>= NMIS: la misión vive en MGEN)
 +    LI r1, 0
 +    ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
++    ST r1, r0, TK_HINT
++    ST r1, r0, DR_SHOW
 +    LI r1, str_tk6
 +    CALL puts
 +tkb_t:
@@ -1279,9 +1466,36 @@
 +    CALL validar_prueba         ; ¿también acierta los ejemplos reservados? (con n_test = 0 devuelve 0)
 +    JNZ r1, tkb_r
 +    CALL podar                  ; sin módulos inútiles
++    LD r2, r0, TK_KM
++    JNZ r2, tkb_ok
++    LD r2, r0, TK_NIN
++    SEQI r2, 1
++    JZ r2, tkb_ok
++    CALL tk_segunda             ; tk32: ¿hay otra regla distinta (constantes 0..15) que tambien acierte? -> sugerencia
++tkb_ok:
 +    LI r1, 0
 +    JMP tkb_f
 +tkb_r:
++    CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
++    JNZ r1, tkb_r0
++    LI r1, 0
++    JMP tkb_f
++tkb_r0:
++    CALL td_poly                ; tk34: polinomio de 1 entrada por diferencias divididas
++    JNZ r1, tkb_rq
++    LI r1, 0
++    JMP tkb_f
++tkb_rq:
++    CALL td_q2                  ; tk35: 2 entradas, hasta 2 terminos entre a, b, a*a, b*b, a*b con constantes deducidas
++    JNZ r1, tkb_rq3
++    LI r1, 0
++    JMP tkb_f
++tkb_rq3:
++    CALL td_q3                  ; tk36: multiplicadores con signo y hasta 3 terminos (el ultimo se despeja por division exacta)
++    JNZ r1, tkb_r1
++    LI r1, 0
++    JMP tkb_f
++tkb_r1:
 +    CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
 +    JNZ r1, tkb_r2
 +    LI r1, 0
@@ -1545,6 +1759,11 @@
 +    ST r2, r0, TD_N
 +    LD r2, r1, 2
 +    ST r2, r0, TD_NT
++    CALL td_build               ; tk33: tabla de candidatos (TD_NO, TD_NC, TDD, TDT)
++    LD r1, r0, TD_B             ; salida esperada del primer ejemplo (descarte rápido)
++    JMP tdd_y0
++td_build:                       ; construye la tabla de pasos simples sobre los ejemplos (depende de TK_KM)
++    PUSH lr
 +    LD r2, r0, TD_N
 +    LD r3, r0, TK_KM
 +    JZ r3, tdd_k4
@@ -1582,7 +1801,9 @@
 +    LD r2, r0, TD_N
 +    SLT r1, r2
 +    JNZ r1, tdd_s
-+    LD r1, r0, TD_B             ; salida esperada del primer ejemplo (descarte rápido)
++    POP lr
++    RET
++tdd_y0:
 +    LD r2, r0, TD_N
 +    ADD r1, r2
 +    ADDI r1, 4
@@ -1818,6 +2039,7 @@
 +    JNZ r1, tic_no
 +    CALL validar_prueba
 +    JNZ r1, tic_no
++    CALL td_gap                 ; tk31: ¿el umbral queda ambiguo entre dos ejemplos? -> sugerencia
 +    LI r1, 0
 +    POP lr
 +    RET
@@ -2670,6 +2892,7 @@
 +    JNZ r1, tc2_no
 +    CALL validar_prueba
 +    JNZ r1, tc2_no
++    CALL td_gap
 +    LI r1, 0
 +    POP lr
 +    RET
@@ -2693,6 +2916,2222 @@
 +tck_s:
 +    LI r1, 1
 +tck_f:
++    POP lr
++    RET
++
++
++
++; =====================================================================
++;  tk30: ANALISIS DIRECTO DE CONSTANTES (sin techo de 15)
++;  Una o dos entradas.  En vez de probar constantes una por una, se DEDUCE de los ejemplos:
++;     y = m1*a + m2*b + c        (c = y0 - m1*a0 - m2*b0, leido del primer ejemplo)
++;     y = (m1*a + m2*b + c) mod P   con P leido de max(y): P = max(y)+1 .. max(y)+8
++;     y = a xor k                (k = y0 xor a0)
++;  Solo se recorren los multiplicadores chicos; la constante y el modulo salen de los datos.
++;  Es un ultimo recurso antes de tk_dos: lo que ya se resolvia sigue igual.
++; =====================================================================
++.equ DR_M1,      0x8222
++.equ DR_M2,      0x8223
++.equ DR_P,       0x8224
++.equ DR_C,       0x8225
++.equ DR_YM,      0x8226
++.equ DR_K,       0x8227
++.equ DR_PI,      0x8228
++.equ DR_ML1,     0x8229
++.equ DR_ML2,     0x822A
++.equ DR_MD,      0x822B
++.equ TK_HINT,    0x822C           ; 0 = nada ; X+1 = sugerencia: probar con a = X
++.equ DR_SHOW,    0x822D           ; 1 = la regla instalada viene de td_dir (se muestra con su propia linea)
++.equ DX0,       0xEA00
++.equ DX1,       0xEA20
++.equ DYY,       0xEA40
++
++td_dir:                         ; -> r1 = 0 si instalo una regla deducida de los datos
++    PUSH lr
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    LD r2, r0, TD_N
++    SLTI r2, 3
++    JZ r2, dr_no
++    LD r2, r0, TD_NT
++    SLTI r2, 5
++    JNZ r2, dr_no
++    LI r1, 0
++    ST r1, r0, DR_K
++    ST r1, r0, DR_YM
++dr_cp:
++    LD r1, r0, DR_K
++    CALL td_ex
++    LD r2, r1, 0
++    LD r3, r0, DR_K
++    ST r2, r3, DX0
++    LI r5, 0
++    LD r4, r0, TD_N
++    SEQI r4, 2
++    JZ r4, dr_c1
++    LD r5, r1, 1
++dr_c1:
++    ST r5, r3, DX1
++    LD r4, r0, TD_N
++    ADD r4, r1
++    LD r4, r4, 0
++    ST r4, r3, DYY
++    LD r6, r0, DR_YM
++    SLT r6, r4
++    JZ r6, dr_nm
++    ST r4, r0, DR_YM
++dr_nm:
++    ADDI r3, 1
++    ST r3, r0, DR_K
++    LD r2, r0, TD_NT
++    SLT r3, r2
++    JNZ r3, dr_cp
++    LI r1, 64                   ; multiplicadores: 1 entrada 1..1023 ; 2 entradas 0..63 cada uno
++    LI r2, 64
++    LD r3, r0, TD_N
++    SEQI r3, 1
++    JZ r3, dr_l
++    LI r1, 1024
++    LI r2, 1
++dr_l:
++    ST r1, r0, DR_ML1
++    ST r2, r0, DR_ML2
++    LI r1, 0
++    ST r1, r0, DR_MD
++    LD r1, r0, TD_N
++    SEQI r1, 1
++    JZ r1, dr_pi0
++    LD r1, r0, DX0              ; a xor k
++    LD r2, r0, DYY
++    XOR r1, r2
++    ST r1, r0, DR_C
++    LI r1, 1
++    ST r1, r0, DR_MD
++    LI r1, 1
++    ST r1, r0, DR_K
++dr_xk:
++    LD r1, r0, DR_K
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, dr_xh
++    LD r2, r1, DX0
++    LD r3, r0, DR_C
++    XOR r2, r3
++    LD r4, r1, DYY
++    SEQ r2, r4
++    JZ r2, dr_xn
++    ADDI r1, 1
++    ST r1, r0, DR_K
++    JMP dr_xk
++dr_xh:
++    CALL td_inst_dir
++    JZ r1, dr_ok
++dr_xn:
++    LI r1, 0
++    ST r1, r0, DR_MD
++dr_pi0:
++    LI r1, 0
++    ST r1, r0, DR_PI
++dr_p:
++    LD r1, r0, DR_PI
++    JZ r1, dr_p0
++    LD r2, r0, DR_YM
++    ADD r1, r2
++dr_p0:
++    ST r1, r0, DR_P
++    LD r1, r0, DR_PI
++    LD r3, r0, DR_YM
++    OR r1, r3                   ; si P = 1 (todo 0) no hay nada que deducir
++    JZ r1, dr_pn
++    LI r1, 0
++    ST r1, r0, DR_M1
++dr_m1:
++    LI r1, 0
++    ST r1, r0, DR_M2
++dr_m2:
++    LD r1, r0, DR_M1
++    LD r2, r0, DR_M2
++    OR r1, r2
++    JZ r1, dr_nx               ; m1 = m2 = 0: constante, no
++    LD r1, r0, DR_M1
++    LD r2, r0, DX0
++    MUL r1, r2
++    LD r3, r0, DR_M2
++    LD r4, r0, DX1
++    MUL r3, r4
++    ADD r1, r3                  ; r1 = m1*a0 + m2*b0
++    LD r2, r0, DR_P
++    LD r5, r0, DYY
++    JZ r2, dr_cz
++    MOD r1, r2                  ; con modulo: c = (y0 + P - t mod P) mod P
++    ADD r5, r2
++    SUB r5, r1
++    MOD r5, r2
++    JMP dr_cs
++dr_cz:
++    SUB r5, r1                  ; sin modulo: c = y0 - t (debe caber en 16 bits con signo)
++    LI r6, 32768
++    ADD r6, r5
++    SHRI r6, 16
++    JNZ r6, dr_nx
++dr_cs:
++    ST r5, r0, DR_C
++    LI r1, 1
++    ST r1, r0, DR_K
++dr_k:
++    LD r1, r0, DR_K
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, dr_hit
++    LD r2, r1, DX0
++    LD r3, r0, DR_M1
++    MUL r2, r3
++    LD r4, r1, DX1
++    LD r3, r0, DR_M2
++    MUL r4, r3
++    ADD r2, r4
++    LD r3, r0, DR_C
++    ADD r2, r3
++    LD r3, r0, DR_P
++    JZ r3, dr_k2
++    MOD r2, r3
++dr_k2:
++    LD r4, r1, DYY
++    SEQ r2, r4
++    JZ r2, dr_nx
++    ADDI r1, 1
++    ST r1, r0, DR_K
++    JMP dr_k
++dr_hit:
++    CALL td_inst_dir
++    JZ r1, dr_ok
++dr_nx:
++    LD r1, r0, DR_M2
++    ADDI r1, 1
++    ST r1, r0, DR_M2
++    LD r2, r0, DR_ML2
++    SLT r1, r2
++    JNZ r1, dr_m2
++    LD r1, r0, DR_M1
++    ADDI r1, 1
++    ST r1, r0, DR_M1
++    LD r2, r0, DR_ML1
++    SLT r1, r2
++    JNZ r1, dr_m1
++dr_pn:
++    LD r1, r0, DR_PI
++    ADDI r1, 1
++    ST r1, r0, DR_PI
++    SLTI r1, 9
++    JNZ r1, dr_p
++dr_no:
++    LI r1, 1
++    POP lr
++    RET
++dr_ok:
++    LI r1, 0
++    POP lr
++    RET
++
++
++.equ SG_MAX,    0xEA60
++.equ SG_X,      0xEA61
++.equ SG_YA,     0xEA62
++.equ SG_K,      0xEA63
++.equ SG_NE,     0xEA64
++.equ SG_B,      0xEA65
++.equ SG_T,      0xEA68
++.equ SG_NH,     0xEA6E           ; sugerencias de segunda opinion ya hechas en esta sesion (maximo 2)
++.equ SG_D,      0xEA69           ; 5 palabras: DR_M1, DR_M2, DR_C, DR_P, DR_MD de la regla vieja
++.equ SG_H1,     0xEA66           ; copia de TK_HINT / DR_SHOW durante una busqueda que puede fallar (tk_ca)
++.equ SG_H2,     0xEA67
++.equ SGA,       0xEB00           ; copia de la regla hallada (160 palabras)
++.equ SGB,       0xEBA0           ; copia de la regla competidora
++
++tk_segunda:                     ; con 1 entrada y regla hallada con constantes 0..3: busca otra con 0..15 y, si difieren, sugiere donde
++    LD r1, r0, SG_NH
++    SLTI r1, 2
++    JNZ r1, sg_go               ; ya se hicieron 2 sugerencias en esta sesion: no se insiste
++    RET
++sg_go:
++    LI r1, 0                    ; con una regla de un solo modulo (c0 ADD c0, c0 MUL 3...) no se pone en duda: es lo mas simple que hay
++    LI r2, NSLOT
++sg_n:
++    ADDI r2, -1
++    LD r3, r2, P_EST
++    JZ r3, sg_n1
++    ADDI r1, 1
++sg_n1:
++    JNZ r2, sg_n
++    SLTI r1, 2
++    JZ r1, sg_go2
++    RET
++sg_go2:
++    PUSH lr
++    CALL base_mision
++    ST r1, r0, SG_B
++    LD r2, r1, 2
++    LD r3, r1, 3
++    ADD r2, r3
++    ST r2, r0, SG_NE
++    LI r2, 0
++    ST r2, r0, SG_MAX
++    ST r2, r0, SG_K
++sg_m:
++    LD r1, r0, SG_K
++    LD r2, r0, SG_NE
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, sg_m2
++    MULI r1, 2
++    LD r2, r0, SG_B
++    ADD r1, r2
++    LD r1, r1, 4
++    LD r2, r0, SG_MAX
++    MOV r3, r2
++    SLT r3, r1
++    JZ r3, sg_mn
++    ST r1, r0, SG_MAX
++sg_mn:
++    LD r1, r0, SG_K
++    ADDI r1, 1
++    ST r1, r0, SG_K
++    JMP sg_m
++sg_m2:
++    LI r1, P_EST
++    LI r2, SGA
++    LI r3, 160
++    CALL copiar
++    LI r1, 0
++    ST r1, r0, SG_T
++sg_s:                           ; intento SG_T: 0 = busqueda voraz con constantes 0..15 ; 1 = condicional si a<k: E1 sino E2
++    LI r1, 1
++    ST r1, r0, TK_KM
++    LI r2, 0
++    LI r3, NSLOT
++sg_c:
++    ADDI r3, -1
++    ST r2, r3, P_EST
++    ST r2, r3, P_NC
++    JNZ r3, sg_c
++    LI r3, 160
++sg_g:
++    ADDI r3, -1
++    ST r2, r3, BESTG
++    JNZ r3, sg_g
++    LD r1, r0, SG_T
++    JNZ r1, sg_cd
++    CALL voraz_multi
++    CALL evaluar
++    JNZ r1, sg_nx
++    CALL validar_prueba
++    JNZ r1, sg_nx
++    CALL podar
++    JMP sg_f
++sg_cd:
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    CALL td_build               ; la tabla de candidatos se arma aqui (no depende de que tk_dos haya corrido)
++    CALL td_cond2
++    JNZ r1, sg_nx
++    LI r1, 0
++    ST r1, r0, TK_HINT          ; la sugerencia es sobre la regla A, no sobre la competidora
++sg_f:
++    LI r1, P_EST
++    LI r2, SGB
++    LI r3, 160
++    CALL copiar
++    LD r1, r0, SG_MAX
++    ADDI r1, 4
++    MOV r2, r1
++    SLTI r2, 60000
++    JNZ r2, sg_xo
++    LI r1, 59999                ; el teclado no acepta mas de 59999
++sg_xo:
++    ST r1, r0, SG_X
++sg_x:
++    LI r1, SGA
++    LI r2, P_EST
++    LI r3, 160
++    CALL copiar
++    CALL sg_run
++    ST r1, r0, SG_YA
++    LI r1, SGB
++    LI r2, P_EST
++    LI r3, 160
++    CALL copiar
++    CALL sg_run
++    LD r2, r0, SG_YA
++    SUB r1, r2
++    JNZ r1, sg_d
++    LD r1, r0, SG_X
++    JZ r1, sg_nx
++    ADDI r1, -1
++    ST r1, r0, SG_X
++    JMP sg_x
++sg_nx:                          ; esta competidora no existe o es equivalente: se prueba la siguiente
++    LD r1, r0, SG_T
++    ADDI r1, 1
++    ST r1, r0, SG_T
++    SLTI r1, 2
++    JNZ r1, sg_s
++    JMP sg_r
++sg_d:
++    LD r1, r0, SG_X
++    ADDI r1, 1
++    ST r1, r0, TK_HINT
++    LD r1, r0, SG_NH
++    ADDI r1, 1
++    ST r1, r0, SG_NH
++sg_r:
++    LI r1, SGA
++    LI r2, P_EST
++    LI r3, 160
++    CALL copiar
++    LI r1, 0
++    ST r1, r0, TK_KM
++    POP lr
++    RET
++sg_run:                         ; corre la regla instalada con a = SG_X -> r1 = resultado
++    PUSH lr
++    LI r2, 0
++    LI r4, 8
++sg_z:
++    ST r2, r4, CH-1
++    ADDI r4, -1
++    JNZ r4, sg_z
++    LD r4, r0, SG_X
++    ST r4, r0, CH
++    CALL correr_cadena
++    LD r1, r0, CH+7
++    POP lr
++    RET
++
++td_gap:                         ; condicion a<k (TD_C = 1..16) con 1 entrada: si entre el mayor a que cumple y el menor que no
++                                ; hay hueco, el umbral podria estar en varios sitios -> TK_HINT = (lo+hi)/2 + 1
++    PUSH lr
++    LD r1, r0, TD_N
++    SEQI r1, 1
++    JZ r1, tg_f
++    LD r1, r0, TD_C
++    JZ r1, tg_f
++    SLTI r1, 17
++    JZ r1, tg_f
++    LI r1, 0
++    ST r1, r0, DR_K             ; j
++    ST r1, r0, DR_M1            ; hay lo
++    ST r1, r0, DR_M2            ; hay hi
++    ST r1, r0, DR_C             ; lo
++    ST r1, r0, DR_P             ; hi
++tg_l:
++    LD r1, r0, DR_K
++    CALL td_ex
++    LD r2, r1, 0                ; a del ejemplo j
++    LD r3, r0, TD_C
++    MOV r4, r2
++    SLT r4, r3                  ; a < k ?
++    JZ r4, tg_h
++    LD r5, r0, DR_M1
++    JZ r5, tg_sl
++    LD r5, r0, DR_C
++    SLT r5, r2                  ; lo < a ?
++    JZ r5, tg_n
++tg_sl:
++    ST r2, r0, DR_C
++    LI r5, 1
++    ST r5, r0, DR_M1
++    JMP tg_n
++tg_h:
++    LD r5, r0, DR_M2
++    JZ r5, tg_sh
++    LD r5, r0, DR_P
++    MOV r6, r2
++    SLT r6, r5                  ; a < hi ?
++    JZ r6, tg_n
++tg_sh:
++    ST r2, r0, DR_P
++    LI r5, 1
++    ST r5, r0, DR_M2
++tg_n:
++    LD r1, r0, DR_K
++    ADDI r1, 1
++    ST r1, r0, DR_K
++    LD r2, r0, TD_NT
++    SLT r1, r2
++    JNZ r1, tg_l
++    LD r1, r0, DR_M1
++    LD r2, r0, DR_M2
++    AND r1, r2
++    JZ r1, tg_f
++    LD r1, r0, DR_P
++    LD r2, r0, DR_C
++    SUB r1, r2                  ; hi - lo
++    SLTI r1, 2
++    JNZ r1, tg_f                ; vecinos: no hay hueco
++    LD r1, r0, DR_P
++    ADD r1, r2
++    SHRI r1, 1
++    ADDI r1, 1
++    ST r1, r0, TK_HINT
++tg_f:
++    POP lr
++    RET
++
++dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
++    LD r1, r0, DR_SHOW
++    SEQI r1, 2
++    JNZ r1, dr_poly
++    LD r1, r0, DR_SHOW
++    SEQI r1, 3
++    JNZ r1, dr_q2
++    LD r1, r0, DR_SHOW
++    SEQI r1, 4
++    JNZ r1, dr_q3
++dp_nopoly:
++    PUSH lr
++    LI r1, str_dr0
++    CALL puts
++    LD r1, r0, DR_MD
++    JZ r1, dp_a
++    LI r1, str_drx
++    CALL puts
++    LD r1, r0, DR_C
++    CALL putn
++    JMP dp_z
++dp_a:
++    LD r1, r0, DR_P
++    JZ r1, dp_b
++    LI r1, str_drl
++    CALL puts
++dp_b:
++    LD r1, r0, DR_M1
++    JZ r1, dp_c
++    SEQI r1, 1
++    JNZ r1, dp_b1
++    LD r1, r0, DR_M1
++    CALL putn
++    LI r1, str_drt
++    CALL puts
++dp_b1:
++    LI r1, str_dra
++    CALL puts
++dp_c:
++    LD r1, r0, DR_M2
++    JZ r1, dp_d
++    LD r2, r0, DR_M1
++    JZ r2, dp_c1
++    LI r1, str_drp
++    CALL puts
++dp_c1:
++    LD r1, r0, DR_M2
++    SEQI r1, 1
++    JNZ r1, dp_c2
++    LD r1, r0, DR_M2
++    CALL putn
++    LI r1, str_drt
++    CALL puts
++dp_c2:
++    LI r1, str_drb
++    CALL puts
++dp_d:
++    LD r1, r0, DR_C
++    JZ r1, dp_e
++    LD r2, r0, DR_M1
++    LD r3, r0, DR_M2
++    OR r2, r3
++    SHRI r1, 31
++    JNZ r1, dp_neg
++    JZ r2, dp_pos
++    LI r1, str_drp
++    CALL puts
++dp_pos:
++    LD r1, r0, DR_C
++    CALL putn
++    JMP dp_e
++dp_neg:
++    LI r1, str_drn
++    CALL puts
++    LI r1, 0
++    LD r2, r0, DR_C
++    SUB r1, r2
++    CALL putn
++dp_e:
++    LD r1, r0, DR_P
++    JZ r1, dp_z
++    LI r1, str_drr
++    CALL puts
++    LI r1, str_drm
++    CALL puts
++    LD r1, r0, DR_P
++    CALL putn
++dp_z:
++    CALL putnl
++    POP lr
++    RET
++
++str_dr0:    .str "   slot 0: deducida de los datos: y = "
++str_drx:    .str "a xor "
++str_dra:    .str "a"
++str_drb:    .str "b"
++str_drl:    .str "("
++str_drr:    .str ")"
++str_drt:    .str "*"
++str_drm:    .str " mod "
++str_drp:    .str " + "
++str_drn:    .str " - "
++str_drh1:   .str "(ojo: con estos ejemplos tengo mas de una regla posible. Probame con "
++str_drh2:   .str " para ver cual es la correcta.)\n"
++
++
++
++; =====================================================================
++;  tk34: POLINOMIOS DE UNA ENTRADA (grado 2 o 3) por DIFERENCIAS DIVIDIDAS de Newton.
++;  Con los 4 x distintos mas chicos de los ejemplos se calculan d1, d2, d3 en enteros (division EXACTA con signo:
++;  si el resto no es 0 no es un polinomio entero). Se pasa a coeficientes y se emite Horner:
++;     LD r2,a ; LI r1,c3 ; MUL r1,r2 ; ADDI r1,c2 ; MUL r1,r2 ; ADDI r1,c1 ; MUL r1,r2 ; ADDI r1,c0
++;  Se exigen >= 5 ejemplos de entrenamiento; el resto de los ejemplos y los reservados lo comprueban.
++; =====================================================================
++.equ PX,    0xEA70
++.equ PX1,   0xEA71
++.equ PX2,   0xEA72
++.equ PX3,   0xEA73
++.equ PY,    0xEA74
++.equ PD1,   0xEA78
++.equ PD11,  0xEA79
++.equ PD12,  0xEA7A
++.equ PD2,   0xEA7B
++.equ PD21,  0xEA7C
++.equ PD3,   0xEA7D
++.equ PS,    0xEA7E
++.equ PLAST, 0xEA7F
++.equ PBEST, 0xEA80
++.equ PBY,   0xEA81
++.equ PFND,  0xEA82
++.equ PK,    0xEA83
++.equ PT0,   0xEA84
++.equ PT1,   0xEA85
++.equ PT2,   0xEA86
++.equ PT3,   0xEA87
++.equ PT4,   0xEA88
++.equ PC0,   0xEAA0
++.equ PC1,   0xEAA1
++.equ PC2,   0xEAA2
++.equ PC3,   0xEAA3
++.equ PDG,   0xEAA4
++.equ PSV,   0xEAB0
++.equ DR_NEXT, 0xEA6F
++
++pd_sdiv:                        ; r1 = numerador (con signo), r2 = divisor > 0  ->  r1 = cociente (con signo), r4 = resto (0 si exacto)
++    MOV r5, r1
++    SHRI r5, 31
++    JZ r5, ps_p
++    LI r6, 0
++    SUB r6, r1
++    MOV r1, r6
++ps_p:
++    MOV r6, r1
++    DIV r6, r2
++    MOV r7, r6
++    MUL r7, r2
++    MOV r4, r1
++    SUB r4, r7
++    MOV r1, r6
++    JZ r5, ps_e
++    LI r6, 0
++    SUB r6, r1
++    MOV r1, r6
++ps_e:
++    RET
++
++td_poly:                        ; -> r1 = 0 si instalo un polinomio de grado 2 o 3
++    PUSH lr
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    LD r2, r0, TD_N
++    SEQI r2, 1
++    JZ r2, pp_no
++    LD r2, r0, TD_NT
++    SLTI r2, 5
++    JNZ r2, pp_no
++    LI r1, 0
++    ST r1, r0, PS
++    ST r1, r0, PLAST
++pp_s:                           ; el s-esimo x distinto mas chico entre los ejemplos de entrenamiento
++    LI r1, 0
++    ST r1, r0, PFND
++    ST r1, r0, PK
++pp_k:
++    LD r1, r0, PK
++    CALL td_ex
++    LD r2, r1, 0
++    LD r3, r1, 1
++    LD r4, r0, PS
++    JZ r4, pp_ok
++    LD r5, r0, PLAST
++    MOV r6, r5
++    SLT r6, r2
++    JZ r6, pp_nk
++pp_ok:
++    LD r5, r0, PFND
++    JZ r5, pp_take
++    LD r5, r0, PBEST
++    MOV r6, r2
++    SLT r6, r5
++    JZ r6, pp_nk
++pp_take:
++    ST r2, r0, PBEST
++    ST r3, r0, PBY
++    LI r5, 1
++    ST r5, r0, PFND
++pp_nk:
++    LD r1, r0, PK
++    ADDI r1, 1
++    ST r1, r0, PK
++    LD r2, r0, TD_NT
++    SLT r1, r2
++    JNZ r1, pp_k
++    LD r1, r0, PFND
++    JZ r1, pp_no
++    LD r2, r0, PS
++    LD r1, r0, PBEST
++    ST r1, r2, PX
++    ST r1, r0, PLAST
++    LD r1, r0, PBY
++    ST r1, r2, PY
++    ADDI r2, 1
++    ST r2, r0, PS
++    SLTI r2, 4
++    JNZ r2, pp_s
++    LI r1, 0                    ; d1_i = (y_{i+1}-y_i)/(x_{i+1}-x_i)
++    ST r1, r0, PS
++pp_d1:
++    LD r3, r0, PS
++    LD r1, r3, PY+1
++    LD r2, r3, PY
++    SUB r1, r2
++    LD r4, r3, PX1
++    LD r5, r3, PX
++    SUB r4, r5
++    MOV r2, r4
++    CALL pd_sdiv
++    JNZ r4, pp_no
++    LD r3, r0, PS
++    ST r1, r3, PD1
++    ADDI r3, 1
++    ST r3, r0, PS
++    SLTI r3, 3
++    JNZ r3, pp_d1
++    LI r1, 0                    ; d2_i = (d1_{i+1}-d1_i)/(x_{i+2}-x_i)
++    ST r1, r0, PS
++pp_d2:
++    LD r3, r0, PS
++    LD r1, r3, PD11
++    LD r2, r3, PD1
++    SUB r1, r2
++    LD r4, r3, PX2
++    LD r5, r3, PX
++    SUB r4, r5
++    MOV r2, r4
++    CALL pd_sdiv
++    JNZ r4, pp_no
++    LD r3, r0, PS
++    ST r1, r3, PD2
++    ADDI r3, 1
++    ST r3, r0, PS
++    SLTI r3, 2
++    JNZ r3, pp_d2
++    LD r1, r0, PD21             ; d3 = (d2_1-d2_0)/(x_3-x_0)
++    LD r2, r0, PD2
++    SUB r1, r2
++    LD r2, r0, PX3
++    LD r3, r0, PX
++    SUB r2, r3
++    CALL pd_sdiv
++    JNZ r4, pp_no
++    ST r1, r0, PD3
++    LD r1, r0, PX               ; sumas simetricas de los x
++    LD r2, r0, PX1
++    LD r3, r0, PX2
++    MOV r4, r1
++    ADD r4, r2
++    ST r4, r0, PT0              ; x0+x1
++    ADD r4, r3
++    ST r4, r0, PT1              ; x0+x1+x2
++    MOV r4, r1
++    MUL r4, r2
++    ST r4, r0, PT4              ; x0*x1
++    MOV r5, r1
++    MUL r5, r3
++    ADD r4, r5
++    MOV r5, r2
++    MUL r5, r3
++    ADD r4, r5
++    ST r4, r0, PT2              ; x0x1 + x0x2 + x1x2
++    LD r4, r0, PT4
++    MUL r4, r3
++    ST r4, r0, PT3              ; x0*x1*x2
++    LD r6, r0, PD3              ; c3 = d3
++    ST r6, r0, PC3
++    LD r6, r0, PD2              ; c2 = d2 - d3*s1
++    LD r7, r0, PD3
++    LD r4, r0, PT1
++    MUL r7, r4
++    SUB r6, r7
++    ST r6, r0, PC2
++    LD r6, r0, PD1              ; c1 = d1 - d2*(x0+x1) + d3*s2
++    LD r7, r0, PD2
++    LD r4, r0, PT0
++    MUL r7, r4
++    SUB r6, r7
++    LD r7, r0, PD3
++    LD r4, r0, PT2
++    MUL r7, r4
++    ADD r6, r7
++    ST r6, r0, PC1
++    LD r6, r0, PY               ; c0 = y0 - d1*x0 + d2*x0*x1 - d3*x0*x1*x2
++    LD r7, r0, PD1
++    LD r4, r0, PX
++    MUL r7, r4
++    SUB r6, r7
++    LD r7, r0, PD2
++    LD r4, r0, PT4
++    MUL r7, r4
++    ADD r6, r7
++    LD r7, r0, PD3
++    LD r4, r0, PT3
++    MUL r7, r4
++    SUB r6, r7
++    ST r6, r0, PC0
++    LI r1, 3                    ; grado
++    LD r2, r0, PC3
++    JNZ r2, pp_g
++    LI r1, 2
++    LD r2, r0, PC2
++    JZ r2, pp_no                ; grado <= 1: lo resuelven otras etapas
++pp_g:
++    ST r1, r0, PDG
++    LD r2, r1, PC0              ; coeficiente principal: 1..65535 (LI)
++    ADDI r2, -1
++    SHRI r2, 16
++    JNZ r2, pp_no
++    LD r3, r0, PDG              ; los demas deben caber en ADDI con signo
++    ADDI r3, -1
++pp_r:
++    LD r2, r3, PC0
++    LI r4, 32768
++    ADD r4, r2
++    SHRI r4, 16
++    JNZ r4, pp_no
++    ADDI r3, -1
++    MOV r4, r3
++    ADDI r4, 1
++    JNZ r4, pp_r
++    LI r1, 2
++    ST r1, r0, DR_NEXT
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    LI r1, OP_LD
++    LI r2, 2
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LD r3, r0, PDG
++    LD r4, r3, PC0
++    LI r1, OP_LI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    LD r3, r0, PDG
++    ADDI r3, -1
++    ST r3, r0, PK
++pp_e:
++    LI r1, OP_MUL
++    LI r2, 1
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    LD r3, r0, PK
++    LD r4, r3, PC0
++    JZ r4, pp_e0
++    LI r1, OP_ADDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++pp_e0:
++    LD r3, r0, PK
++    ADDI r3, -1
++    ST r3, r0, PK
++    ADDI r3, 1
++    JNZ r3, pp_e
++    JMP di_f
++pp_no:
++    LI r1, 1
++    POP lr
++    RET
++
++dpp_s:                          ; imprime " + c" o " - c" (nada si c = 0); r1 = c
++    PUSH lr
++    JZ r1, dpp_z
++    MOV r2, r1
++    SHRI r2, 31
++    JNZ r2, dpp_n
++    ST r1, r0, PT0
++    LI r1, str_drp
++    CALL puts
++    LD r1, r0, PT0
++    CALL putn
++    JMP dpp_z
++dpp_n:
++    LI r2, 0
++    SUB r2, r1
++    ST r2, r0, PT0
++    LI r1, str_drn
++    CALL puts
++    LD r1, r0, PT0
++    CALL putn
++dpp_z:
++    POP lr
++    RET
++
++dr_poly:                        ; muestra  y = ((c3*a + c2)*a + c1)*a + c0
++    PUSH lr
++    LI r1, str_dr0
++    CALL puts
++    LD r1, r0, PDG
++    SEQI r1, 3
++    JZ r1, dq_2
++    LI r1, str_drl
++    CALL puts
++    LI r1, str_drl
++    CALL puts
++    LD r1, r0, PC3
++    CALL putn
++    LI r1, str_dra2
++    CALL puts
++    LD r1, r0, PC2
++    CALL dpp_s
++    LI r1, str_drc3
++    CALL puts
++    LD r1, r0, PC1
++    CALL dpp_s
++    LI r1, str_drc3
++    CALL puts
++    LD r1, r0, PC0
++    CALL dpp_s
++    JMP dq_f
++dq_2:
++    LI r1, str_drl
++    CALL puts
++    LD r1, r0, PC2
++    CALL putn
++    LI r1, str_dra2
++    CALL puts
++    LD r1, r0, PC1
++    CALL dpp_s
++    LI r1, str_drc3
++    CALL puts
++    LD r1, r0, PC0
++    CALL dpp_s
++dq_f:
++    CALL putnl
++    POP lr
++    RET
++str_dra2:   .str "*a"
++str_drc3:   .str ")*a"
++
++
++; =====================================================================
++;  tk35: POLINOMIOS DE DOS ENTRADAS con hasta 2 terminos.  Terminos: 0=a 1=b 2=a*a 3=b*b 4=a*b
++;     y = m1*T_i + m2*T_j + c      (m1, m2 en 0..63 ; c = y0 - m1*T_i(0) - m2*T_j(0), en 16 bits con signo)
++;  Se recorren las 9 parejas (i,j) salvo (a,b), que ya cubre td_dir. Se exigen >= 5 ejemplos de entrenamiento.
++; =====================================================================
++.equ DQA,   0xEC60
++.equ DQB,   0xEC80
++.equ DQ_P,  0xEC40
++.equ DQ_I,  0xEC41
++.equ DQ_J,  0xEC42
++.equ DQ_M1, 0xEC43
++.equ DQ_M2, 0xEC44
++.equ DQ_C,  0xEC45
++.equ DQ_K,  0xEC46
++.equ DQ_T,  0xEC47
++.equ DQ_SV, 0xEC48               ; 5 palabras: copia de I, J, M1, M2, C durante una busqueda que puede fallar
++.equ DQ_R,  0xEC4D
++.equ DQ_MU, 0xEC4E
++.equ DQ_NP, 0xEC4F
++
++dq_tab:
++    .word 2,0, 3,0, 4,0, 2,1, 3,1, 4,1, 2,3, 2,4, 3,4
++
++dq_tv3:                         ; tk38: r1 = 6 (maximo), 7 (minimo) u 8 (suma) de las entradas, r2 = k -> r1 = valor
++    PUSH lr                     ;       (con 2 entradas c := b: no cambia ni el maximo ni el minimo; la suma solo se usa con 3)
++    ST r1, r0, Q3_X
++    ST r2, r0, Q3_Y
++    LI r6, 0
++    LD r5, r0, TD_N
++    SEQI r5, 3
++    ST r5, r0, Q3_Z
++    JZ r5, t3_n
++    MOV r1, r2
++    CALL td_ex
++    LD r6, r1, 2
++t3_n:
++    LD r2, r0, Q3_Y
++    LD r3, r2, DX0
++    LD r4, r2, DX1
++    LD r5, r0, Q3_Z
++    JNZ r5, t3_s
++    MOV r6, r4
++t3_s:
++    LD r1, r0, Q3_X
++    SEQI r1, 8
++    JZ r1, t3_o
++    MOV r1, r3
++    ADD r1, r4
++    ADD r1, r6
++    POP lr
++    RET
++t3_o:
++    LD r5, r0, Q3_X
++    SEQI r5, 6                  ; r5 = 1 si es el maximo
++    MOV r1, r3
++    MOV r7, r1                  ; con b
++    SLT r7, r4
++    MOV r8, r4
++    SLT r8, r1
++    JZ r5, t3_a
++    MOV r8, r7
++t3_a:
++    JZ r8, t3_b
++    MOV r1, r4
++t3_b:
++    MOV r7, r1                  ; con c
++    SLT r7, r6
++    MOV r8, r6
++    SLT r8, r1
++    JZ r5, t3_c
++    MOV r8, r7
++t3_c:
++    JZ r8, t3_d
++    MOV r1, r6
++t3_d:
++    POP lr
++    RET
++
++dq_tv:                          ; r1 = termino, r2 = k -> r1 = valor del termino en el ejemplo k
++    MOV r5, r1
++    SLTI r5, 6
++    JZ r5, dq_tv3               ; terminos 6, 7, 8 (max, min, suma)
++    LD r3, r2, DX0
++    LD r4, r2, DX1
++    JZ r1, dv_a
++    MOV r5, r1
++    SEQI r5, 5
++    JNZ r5, dv_z
++    MOV r5, r1
++    SEQI r5, 1
++    JNZ r5, dv_b
++    MOV r5, r1
++    SEQI r5, 2
++    JNZ r5, dv_aa
++    MOV r5, r1
++    SEQI r5, 3
++    JNZ r5, dv_bb
++    MOV r1, r3
++    MUL r1, r4
++    RET
++dv_z:
++    LI r1, 0
++    RET
++dv_a:
++    MOV r1, r3
++    RET
++dv_b:
++    MOV r1, r4
++    RET
++dv_aa:
++    MOV r1, r3
++    MUL r1, r3
++    RET
++dv_bb:
++    MOV r1, r4
++    MUL r1, r4
++    RET
++
++td_q2:                          ; -> r1 = 0 si instalo una regla  y = m1*T_i + m2*T_j + c
++    PUSH lr
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    LD r2, r0, TD_N
++    SEQI r2, 2
++    JZ r2, q2_no
++    LD r2, r0, TD_NT
++    SLTI r2, 5
++    JNZ r2, q2_no
++    LI r1, 0
++    ST r1, r0, DQ_K
++q2_f:
++    LD r1, r0, DQ_K
++    CALL td_ex
++    LD r3, r0, DQ_K
++    LD r2, r1, 0
++    ST r2, r3, DX0
++    LD r2, r1, 1
++    ST r2, r3, DX1
++    LD r4, r0, TD_N
++    ADD r4, r1
++    LD r4, r4, 0
++    ST r4, r3, DYY
++    ADDI r3, 1
++    ST r3, r0, DQ_K
++    LD r2, r0, TD_NT
++    SLT r3, r2
++    JNZ r3, q2_f
++    LI r1, 0
++    ST r1, r0, DQ_P
++q2_p:
++    LD r1, r0, DQ_P
++    SHLI r1, 1
++    LI r2, dq_tab
++    ADD r1, r2
++    LD r2, r1, 0
++    ST r2, r0, DQ_I
++    LD r2, r1, 1
++    ST r2, r0, DQ_J
++    LI r1, 0
++    ST r1, r0, DQ_K
++q2_t:
++    LD r1, r0, DQ_I
++    LD r2, r0, DQ_K
++    CALL dq_tv
++    LD r2, r0, DQ_K
++    ST r1, r2, DQA
++    LD r1, r0, DQ_J
++    LD r2, r0, DQ_K
++    CALL dq_tv
++    LD r2, r0, DQ_K
++    ST r1, r2, DQB
++    ADDI r2, 1
++    ST r2, r0, DQ_K
++    LD r3, r0, TD_NT
++    SLT r2, r3
++    JNZ r2, q2_t
++    LI r1, 0
++    ST r1, r0, DQ_M1
++q2_m1:
++    LI r1, 0
++    ST r1, r0, DQ_M2
++q2_m2:
++    LD r1, r0, DQ_M1
++    LD r2, r0, DQ_M2
++    OR r1, r2
++    JZ r1, q2_nx
++    LD r1, r0, DQ_M1
++    LD r2, r0, DQA
++    MUL r1, r2
++    LD r3, r0, DQ_M2
++    LD r4, r0, DQB
++    MUL r3, r4
++    ADD r1, r3
++    LD r5, r0, DYY
++    SUB r5, r1
++    LI r6, 32768
++    ADD r6, r5
++    SHRI r6, 16
++    JNZ r6, q2_nx
++    ST r5, r0, DQ_C
++    LI r1, 1
++    ST r1, r0, DQ_K
++q2_k:
++    LD r1, r0, DQ_K
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, q2_hit
++    LD r2, r1, DQA
++    LD r3, r0, DQ_M1
++    MUL r2, r3
++    LD r4, r1, DQB
++    LD r3, r0, DQ_M2
++    MUL r4, r3
++    ADD r2, r4
++    LD r3, r0, DQ_C
++    ADD r2, r3
++    LD r4, r1, DYY
++    SEQ r2, r4
++    JZ r2, q2_nx
++    ADDI r1, 1
++    ST r1, r0, DQ_K
++    JMP q2_k
++q2_hit:
++    CALL td_inst_q2
++    JZ r1, q2_ok
++q2_nx:
++    LD r1, r0, DQ_M2
++    ADDI r1, 1
++    ST r1, r0, DQ_M2
++    SLTI r1, 64
++    JNZ r1, q2_m2
++    LD r1, r0, DQ_M1
++    ADDI r1, 1
++    ST r1, r0, DQ_M1
++    SLTI r1, 64
++    JNZ r1, q2_m1
++    LD r1, r0, DQ_P
++    ADDI r1, 1
++    ST r1, r0, DQ_P
++    SLTI r1, 9
++    JNZ r1, q2_p
++q2_no:
++    LI r1, 1
++    POP lr
++    RET
++q2_ok:
++    LI r1, 0
++    POP lr
++    RET
++
++dq_emt:                         ; emite el termino DQ_T en el registro DQ_R, multiplicado por DQ_MU
++    PUSH lr
++    LD r1, r0, DQ_R
++    ST r1, r0, DQ_RS
++    LD r1, r0, DQ_T
++    SLTI r1, 6
++    JNZ r1, de_old
++    LD r1, r0, TD_N
++    SEQI r1, 3
++    JNZ r1, de_t3
++    LD r3, r0, DQ_T             ; tk38 (2 entradas): max (6) = r5, min (7) = r6
++    ADDI r3, -1
++    LD r1, r0, DQ_R
++    SEQI r1, 1
++    JNZ r1, de_m2
++    ST r3, r0, DQ_RS            ; destino r2: se usa r5/r6 directamente (cada uno aparece una sola vez), sin MOV
++    MOV r2, r3
++    LD r4, r0, DQ_MU
++    SEQI r4, 1
++    JNZ r4, de_f
++    LI r1, OP_MULI
++    LI r3, 0
++    LD r4, r0, DQ_MU
++    CALL emit_i
++    JMP de_f
++de_m2:
++    LI r1, OP_MOV
++    LD r2, r0, DQ_R
++    LI r4, 0
++    CALL emit_i
++    JMP de_m
++de_t3:                          ; 3 entradas: max (6) = c5, min (7) = c6, suma (8) = c0 + c1 + c2
++    LD r1, r0, DQ_T
++    SEQI r1, 8
++    JNZ r1, de_sm
++    LD r4, r0, DQ_T
++    ADDI r4, CH-1
++    LI r1, OP_LD
++    LD r2, r0, DQ_R
++    LI r3, 0
++    CALL emit_i
++    JMP de_m
++de_sm:
++    LI r1, OP_LD
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LI r1, OP_LD
++    LI r2, 3
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LI r1, OP_ADD
++    LD r2, r0, DQ_R
++    LI r3, 3
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_LD
++    LI r2, 3
++    LI r3, 0
++    LI r4, CH+2
++    CALL emit_i
++    LI r1, OP_ADD
++    LD r2, r0, DQ_R
++    LI r3, 3
++    LI r4, 0
++    CALL emit_i
++    JMP de_m
++de_old:
++    LD r1, r0, DQ_T
++    SEQI r1, 1
++    JNZ r1, de_b
++    LD r1, r0, DQ_T
++    JZ r1, de_a
++    LD r1, r0, DQ_T
++    SEQI r1, 3
++    JNZ r1, de_bb
++    LI r1, OP_LD                ; a*a, a*b : primero a
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LD r1, r0, DQ_T
++    SEQI r1, 4
++    JNZ r1, de_ab
++    LI r1, OP_MUL               ; a*a
++    LD r2, r0, DQ_R
++    LD r3, r0, DQ_R
++    LI r4, 0
++    CALL emit_i
++    JMP de_m
++de_ab:
++    LI r1, OP_LD
++    LI r2, 3
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LI r1, OP_MUL
++    LD r2, r0, DQ_R
++    LI r3, 3
++    LI r4, 0
++    CALL emit_i
++    JMP de_m
++de_a:
++    LI r1, OP_LD
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    JMP de_m
++de_b:
++    LI r1, OP_LD
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    JMP de_m
++de_bb:
++    LI r1, OP_LD
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LI r1, OP_MUL
++    LD r2, r0, DQ_R
++    LD r3, r0, DQ_R
++    LI r4, 0
++    CALL emit_i
++de_m:
++    LD r4, r0, DQ_MU
++    SEQI r4, 1
++    JNZ r4, de_f
++    LI r1, OP_MULI
++    LD r2, r0, DQ_R
++    LI r3, 0
++    LD r4, r0, DQ_MU
++    CALL emit_i
++de_f:
++    POP lr
++    RET
++
++td_inst_q2:                     ; instala y comprueba la regla de td_q2 -> r1 = 0 si vale
++    PUSH lr
++    LI r1, 3
++    ST r1, r0, DR_NEXT
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    ST r1, r0, DQ_NP
++    LD r1, r0, DQ_M1
++    JZ r1, iq_b
++    LD r1, r0, DQ_I
++    ST r1, r0, DQ_T
++    LI r1, 1
++    ST r1, r0, DQ_R
++    LD r1, r0, DQ_M1
++    ST r1, r0, DQ_MU
++    CALL dq_emt
++    LI r1, 1
++    ST r1, r0, DQ_NP
++iq_b:
++    LD r1, r0, DQ_M2
++    JZ r1, iq_c
++    LD r1, r0, DQ_J
++    ST r1, r0, DQ_T
++    LD r2, r0, DQ_NP
++    LI r1, 1
++    ADD r1, r2
++    ST r1, r0, DQ_R
++    LD r1, r0, DQ_M2
++    ST r1, r0, DQ_MU
++    CALL dq_emt
++    LD r2, r0, DQ_NP
++    JZ r2, iq_c
++    LI r1, OP_ADD
++    LI r2, 1
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++iq_c:
++    LD r4, r0, DQ_C
++    JZ r4, di_f
++    LI r1, OP_ADDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    JMP di_f
++
++dr_q2:                          ; muestra  y = m1*T_i + m2*T_j + c
++    PUSH lr
++    LI r1, str_dr0
++    CALL puts
++    LI r1, 0
++    ST r1, r0, DQ_NP
++    LD r1, r0, DQ_M1
++    JZ r1, pq_b
++    LD r1, r0, DQ_I
++    LD r2, r0, DQ_M1
++    CALL dq_pm
++    LI r1, 1
++    ST r1, r0, DQ_NP
++pq_b:
++    LD r1, r0, DQ_M2
++    JZ r1, pq_c
++    LD r2, r0, DQ_NP
++    JZ r2, pq_b1
++    LI r1, str_drp
++    CALL puts
++pq_b1:
++    LD r1, r0, DQ_J
++    LD r2, r0, DQ_M2
++    CALL dq_pm
++pq_c:
++    LD r1, r0, DQ_C
++    CALL dpp_s
++    CALL putnl
++    POP lr
++    RET
++
++dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
++    PUSH lr
++    ST r1, r0, DQ_T
++    MOV r3, r2
++    SEQI r3, 1
++    JNZ r3, pm_t
++    MOV r1, r2
++    CALL putn
++    LI r1, str_drt
++    CALL puts
++pm_t:
++    LD r1, r0, DQ_T
++    JZ r1, pm_a
++    SEQI r1, 1
++    JNZ r1, pm_b
++    LD r1, r0, DQ_T
++    SEQI r1, 2
++    JNZ r1, pm_aa
++    LD r1, r0, DQ_T
++    SEQI r1, 3
++    JNZ r1, pm_bb
++    LD r1, r0, DQ_T
++    SEQI r1, 6
++    JNZ r1, pm_mx
++    LD r1, r0, DQ_T
++    SEQI r1, 7
++    JNZ r1, pm_mn
++    LD r1, r0, DQ_T
++    SEQI r1, 8
++    JNZ r1, pm_sm
++    LI r1, str_qab
++    JMP pm_p
++pm_sm:
++    LI r1, str_qsm
++    JMP pm_p
++pm_mx:
++    LD r1, r0, TD_N
++    SEQI r1, 3
++    JNZ r1, pm_mx3
++    LI r1, str_qmx
++    JMP pm_p
++pm_mx3:
++    LI r1, str_qmx3
++    JMP pm_p
++pm_mn:
++    LD r1, r0, TD_N
++    SEQI r1, 3
++    JNZ r1, pm_mn3
++    LI r1, str_qmn
++    JMP pm_p
++pm_mn3:
++    LI r1, str_qmn3
++    JMP pm_p
++pm_a:
++    LI r1, str_dra
++    JMP pm_p
++pm_b:
++    LI r1, str_drb
++    JMP pm_p
++pm_aa:
++    LI r1, str_qaa
++    JMP pm_p
++pm_bb:
++    LI r1, str_qbb
++pm_p:
++    CALL puts
++    POP lr
++    RET
++str_qaa:    .str "a*a"
++str_qbb:    .str "b*b"
++str_qab:    .str "a*b"
++str_qmx:    .str "max(a,b)"
++str_qmn:    .str "min(a,b)"
++str_qmx3:   .str "max(a,b,c)"
++str_qmn3:   .str "min(a,b,c)"
++str_qsm:    .str "(a+b+c)"
++
++
++; =====================================================================
++;  tk36: MULTIPLICADORES CON SIGNO y hasta 3 terminos entre  0=a 1=b 2=a*a 3=b*b 4=a*b   (5 = termino nulo)
++;     y = m0*A + m1*B + m2*C + c        A, B, C = terminos de la fila S de q3_tab
++;  Se recorren m0 y m1 con signo (pares: m0 en -63..63, m1 = 0 ; ternas: ambos en -31..31) y el ultimo, m2, se DESPEJA:
++;     m2 = (dY - m0*dA - m1*dB) / dC     (division exacta con signo, dY = y[e]-y[0], etc.)  en -4096..4095
++;  c sale del primer ejemplo (16 bits con signo) y se comprueban todos los ejemplos. Las ternas piden >= 6 de entrenamiento.
++;  1 entrada: solo la pareja (a*a, a), por ejemplo  500 - a*a.
++; =====================================================================
++.equ DQC,    0xECC0
++.equ Q3_S,   0xECA0
++.equ Q3_NS,  0xECA1
++.equ Q3_E,   0xECA2
++.equ Q3_DA,  0xECA3
++.equ Q3_DB,  0xECA4
++.equ Q3_DC,  0xECA5
++.equ Q3_DY,  0xECA6
++.equ Q3_M0,  0xECA7
++.equ Q3_M1,  0xECA8
++.equ Q3_M2,  0xECA9
++.equ Q3_C,   0xECAA
++.equ Q3_T0,  0xECAB
++.equ Q3_T1,  0xECAC
++.equ Q3_T2,  0xECAD
++.equ Q3_LO,  0xECAE
++.equ Q3_EN,  0xECAF
++.equ Q3_K,   0xECB0
++.equ Q3_P,   0xECB1
++.equ Q3_I,   0xECB2
++.equ Q3_A,   0xECB3
++.equ Q3_CD,  0xECB4
++.equ Q3_X,   0xECB5               ; tk38
++.equ Q3_Y,   0xECB6
++.equ Q3_Z,   0xECB7
++.equ DQ_RS,  0xECBF               ; tk38: registro donde quedo el termino emitido (lo usa el ADD/SUB siguiente)
++.equ Q3_SV,  0xECB8               ; 7 palabras: copia de M0, M1, M2, C, T0, T1, T2 (7 contiguas desde Q3_M0) durante una busqueda que puede fallar
++
++q3_tab:                         ; 10 parejas (B = 5, termino nulo) y 10 ternas
++    .word 1,5,0, 2,5,0, 3,5,0, 4,5,0, 2,5,1, 3,5,1, 4,5,1, 3,5,2, 4,5,2, 4,5,3
++    .word 2,1,0, 3,1,0, 4,1,0, 3,2,0, 4,2,0, 4,3,0, 3,2,1, 4,2,1, 4,3,1, 4,3,2
++    .word 7,5,6, 6,5,0, 6,5,1, 7,5,0, 7,5,1                     ; tk38 (2 entradas): m*min + n*max + c, y max/min con a o b
++    .word 7,5,8, 6,5,8, 7,6,8                                   ; tk38 (3 entradas): max, min y suma de a, b, c
++
++td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*B + m2*C + c  (con signo)
++    PUSH lr
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    LD r2, r0, TD_N
++    SLTI r2, 4
++    JZ r2, q3_no
++    LD r2, r0, TD_NT
++    SLTI r2, 5
++    JNZ r2, q3_no
++    LI r1, 28
++    ST r1, r0, Q3_NS
++q3_ns:
++    LI r1, 0
++    ST r1, r0, Q3_K
++q3_f:
++    LD r1, r0, Q3_K
++    CALL td_ex
++    LD r3, r0, Q3_K
++    LD r2, r1, 0
++    ST r2, r3, DX0
++    LI r2, 0
++    LD r4, r0, TD_N
++    SLTI r4, 2
++    JNZ r4, q3_f1
++    LD r2, r1, 1
++q3_f1:
++    ST r2, r3, DX1
++    LD r4, r0, TD_N
++    ADD r4, r1
++    LD r4, r4, 0
++    ST r4, r3, DYY
++    ADDI r3, 1
++    ST r3, r0, Q3_K
++    LD r2, r0, TD_NT
++    SLT r3, r2
++    JNZ r3, q3_f
++    LI r1, 0
++    ST r1, r0, Q3_S
++q3_set:
++    LD r1, r0, Q3_S
++    MULI r1, 3
++    LI r2, q3_tab
++    ADD r1, r2
++    LD r2, r1, 0
++    ST r2, r0, Q3_T0
++    LD r2, r1, 1
++    ST r2, r0, Q3_T1
++    LD r2, r1, 2
++    ST r2, r0, Q3_T2
++    LD r2, r0, Q3_T1            ; las ternas piden >= 6 ejemplos de entrenamiento
++    SEQI r2, 5
++    JNZ r2, q3_np
++    LD r2, r0, TD_NT
++    SLTI r2, 6
++    JNZ r2, q3_nxs
++q3_np:
++    LD r2, r0, TD_N             ; terminos que no sirven: 1 entrada -> los que usan b (1, 3, 4, 6, 7, 8);
++    LI r7, 474                  ;                          2 entradas -> la suma (8); 3 entradas -> a, b, a*a, b*b, a*b
++    SEQI r2, 1
++    JNZ r2, q3_mk
++    LD r2, r0, TD_N
++    LI r7, 256
++    SEQI r2, 2
++    JNZ r2, q3_mk
++    LI r7, 31
++q3_mk:
++    LI r5, 0
++q3_b:
++    LD r3, r5, Q3_T0
++    MOV r4, r7
++    SHR r4, r3
++    ANDI r4, 1
++    JNZ r4, q3_nxs
++    ADDI r5, 1
++    MOV r6, r5
++    SLTI r6, 3
++    JNZ r6, q3_b
++q3_s1:
++    LI r1, 0
++    ST r1, r0, Q3_K
++q3_t:
++    LD r1, r0, Q3_T0
++    LD r2, r0, Q3_K
++    CALL dq_tv
++    LD r2, r0, Q3_K
++    ST r1, r2, DQA
++    LD r1, r0, Q3_T1
++    LD r2, r0, Q3_K
++    CALL dq_tv
++    LD r2, r0, Q3_K
++    ST r1, r2, DQB
++    LD r1, r0, Q3_T2
++    LD r2, r0, Q3_K
++    CALL dq_tv
++    LD r2, r0, Q3_K
++    ST r1, r2, DQC
++    ADDI r2, 1
++    ST r2, r0, Q3_K
++    LD r3, r0, TD_NT
++    SLT r2, r3
++    JNZ r2, q3_t
++    LI r1, 1                    ; e = primer ejemplo donde C cambia respecto del ejemplo 0
++    ST r1, r0, Q3_E
++q3_e:
++    LD r1, r0, Q3_E
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, q3_nxs
++    LD r2, r1, DQC
++    LD r3, r0, DQC
++    SUB r2, r3
++    JNZ r2, q3_e1
++    ADDI r1, 1
++    ST r1, r0, Q3_E
++    JMP q3_e
++q3_e1:
++    ST r2, r0, Q3_DC
++    LD r1, r0, Q3_E
++    LD r2, r1, DQA
++    LD r3, r0, DQA
++    SUB r2, r3
++    ST r2, r0, Q3_DA
++    LD r2, r1, DQB
++    LD r3, r0, DQB
++    SUB r2, r3
++    ST r2, r0, Q3_DB
++    LD r2, r1, DYY
++    LD r3, r0, DYY
++    SUB r2, r3
++    ST r2, r0, Q3_DY
++    LD r2, r0, Q3_DC            ; dC > 0: si es negativa se cambia el signo de toda la ecuacion
++    SHRI r2, 31
++    JZ r2, q3_pos
++    LI r5, 0
++    LD r2, r0, Q3_DC
++    SUB r5, r2
++    ST r5, r0, Q3_DC
++    LI r5, 0
++    LD r2, r0, Q3_DA
++    SUB r5, r2
++    ST r5, r0, Q3_DA
++    LI r5, 0
++    LD r2, r0, Q3_DB
++    SUB r5, r2
++    ST r5, r0, Q3_DB
++    LI r5, 0
++    LD r2, r0, Q3_DY
++    SUB r5, r2
++    ST r5, r0, Q3_DY
++q3_pos:
++    LD r1, r0, Q3_T1
++    SEQI r1, 5
++    ST r1, r0, Q3_P             ; 1 = pareja
++    JNZ r1, q3_lp
++    LI r1, 0
++    ADDI r1, -31
++    ST r1, r0, Q3_LO
++    LI r1, 32
++    ST r1, r0, Q3_EN
++    JMP q3_lg
++q3_lp:
++    LI r1, 0
++    ADDI r1, -63
++    ST r1, r0, Q3_LO
++    LI r1, 64
++    ST r1, r0, Q3_EN
++q3_lg:
++    LD r1, r0, Q3_LO
++    ST r1, r0, Q3_M0
++q3_m0:
++    LD r1, r0, Q3_P
++    JZ r1, q3_m1t
++    LI r1, 0
++    ST r1, r0, Q3_M1
++    JMP q3_m1
++q3_m1t:
++    LD r1, r0, Q3_LO
++    ST r1, r0, Q3_M1
++q3_m1:
++    LD r1, r0, Q3_DY            ; m2 = (dY - m0*dA - m1*dB) / dC
++    LD r2, r0, Q3_M0
++    LD r3, r0, Q3_DA
++    MUL r2, r3
++    SUB r1, r2
++    LD r2, r0, Q3_M1
++    LD r3, r0, Q3_DB
++    MUL r2, r3
++    SUB r1, r2
++    LD r2, r0, Q3_DC
++    CALL pd_sdiv
++    JNZ r4, q3_nx1
++    MOV r2, r1
++    ADDI r2, 4096
++    SHRI r2, 13
++    JNZ r2, q3_nx1              ; m2 fuera de -4096..4095
++    ST r1, r0, Q3_M2
++    LD r2, r0, Q3_M0
++    LD r3, r0, Q3_M1
++    OR r2, r3
++    OR r2, r1
++    JZ r2, q3_nx1               ; todo cero: seria una constante
++    LD r1, r0, Q3_M0            ; c = y0 - m0*A0 - m1*B0 - m2*C0
++    LD r2, r0, DQA
++    MUL r1, r2
++    LD r3, r0, Q3_M1
++    LD r2, r0, DQB
++    MUL r3, r2
++    ADD r1, r3
++    LD r3, r0, Q3_M2
++    LD r2, r0, DQC
++    MUL r3, r2
++    ADD r1, r3
++    LD r5, r0, DYY
++    SUB r5, r1
++    LI r6, 32768
++    ADD r6, r5
++    SHRI r6, 16
++    JNZ r6, q3_nx1
++    ST r5, r0, Q3_C
++    LI r1, 1
++    ST r1, r0, Q3_K
++q3_k:
++    LD r1, r0, Q3_K
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, q3_hit
++    LD r2, r1, DQA
++    LD r3, r0, Q3_M0
++    MUL r2, r3
++    LD r4, r1, DQB
++    LD r3, r0, Q3_M1
++    MUL r4, r3
++    ADD r2, r4
++    LD r4, r1, DQC
++    LD r3, r0, Q3_M2
++    MUL r4, r3
++    ADD r2, r4
++    LD r3, r0, Q3_C
++    ADD r2, r3
++    LD r4, r1, DYY
++    SEQ r2, r4
++    JZ r2, q3_nx1
++    ADDI r1, 1
++    ST r1, r0, Q3_K
++    JMP q3_k
++q3_hit:
++    CALL td_inst_q3
++    JZ r1, q3_ok
++q3_nx1:
++    LD r1, r0, Q3_P
++    JNZ r1, q3_nx0
++    LD r1, r0, Q3_M1
++    ADDI r1, 1
++    ST r1, r0, Q3_M1
++    LD r2, r0, Q3_EN
++    SEQ r1, r2
++    JZ r1, q3_m1
++q3_nx0:
++    LD r1, r0, Q3_M0
++    ADDI r1, 1
++    ST r1, r0, Q3_M0
++    LD r2, r0, Q3_EN
++    SEQ r1, r2
++    JZ r1, q3_m0
++q3_nxs:
++    LD r1, r0, Q3_S
++    ADDI r1, 1
++    ST r1, r0, Q3_S
++    LD r2, r0, Q3_NS
++    SLT r1, r2
++    JNZ r1, q3_set
++q3_no:
++    LI r1, 1
++    POP lr
++    RET
++q3_ok:
++    LI r1, 0
++    POP lr
++    RET
++
++td_inst_q3:                     ; instala y comprueba la regla de td_q3 -> r1 = 0 si vale
++    PUSH lr                     ; orden: primero los terminos positivos, luego los negativos (asi una terna densa cabe en 16 palabras);
++    LI r1, 4                    ; si todos son negativos se parte de la constante: LI r1, c
++    ST r1, r0, DR_NEXT
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    ST r1, r0, DQ_NP
++    LI r1, 1
++    ST r1, r0, Q3_CD            ; 1 = la constante se suma al final con ADDI
++    LD r1, r0, TD_N
++    SEQI r1, 3
++    JZ r1, i3_s0
++    CALL td_pro3                ; tk38, 3 entradas: slot 0 = maximo -> c5, slot 1 = minimo -> c6; la combinacion va al slot 2
++    JNZ r1, di_no
++    JMP i3_nop
++i3_s0:
++    LI r5, 0                    ; tk38, 2 entradas: si algun termino usado es max/min, primero se ordena el par: r5 = max, r6 = min
++    LI r6, 0
++i3_s:
++    LD r2, r5, Q3_M0
++    JZ r2, i3_s1
++    LD r3, r5, Q3_T0
++    SLTI r3, 6
++    JNZ r3, i3_s1
++    LI r6, 1
++i3_s1:
++    ADDI r5, 1
++    MOV r2, r5
++    SLTI r2, 3
++    JNZ r2, i3_s
++    JZ r6, i3_nop
++    CALL td_pro_ord
++i3_nop:
++    LI r5, 0                    ; ¿hay algun multiplicador positivo?
++    LI r6, 0
++i3_h:
++    LD r2, r5, Q3_M0
++    JZ r2, i3_h1
++    SHRI r2, 31
++    JNZ r2, i3_h1
++    LI r6, 1
++i3_h1:
++    ADDI r5, 1
++    MOV r2, r5
++    SLTI r2, 3
++    JNZ r2, i3_h
++    JNZ r6, i3_go
++    LD r4, r0, Q3_C             ; todos negativos: acumulador = constante (si es negativa se parte de 0 y se suma al final)
++    MOV r5, r4
++    SHRI r5, 31
++    JNZ r5, i3_k0
++    LI r5, 0
++    ST r5, r0, Q3_CD
++    JMP i3_k1
++i3_k0:
++    LI r4, 0
++i3_k1:
++    LI r1, OP_LI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    LI r1, 1
++    ST r1, r0, DQ_NP
++i3_go:
++    LI r1, 0
++    ST r1, r0, Q3_I
++i3_l:
++    LD r1, r0, Q3_I
++    SEQI r1, 6
++    JNZ r1, i3_c
++    LD r1, r0, Q3_I
++    MOV r6, r1
++    SLTI r6, 3                  ; r6 = 1 en la pasada de positivos
++    JNZ r6, i3_ix
++    ADDI r1, -3
++i3_ix:
++    LD r2, r1, Q3_M0
++    JZ r2, i3_nx
++    MOV r4, r2
++    SHRI r4, 31                 ; r4 = 1 si es negativo
++    XOR r6, r4
++    JZ r6, i3_nx                ; (positivos en la pasada 0, negativos en la 1)
++    LD r3, r1, Q3_T0
++    ST r3, r0, DQ_T
++    JNZ r4, i3_neg
++    ST r2, r0, DQ_MU
++    LD r6, r0, DQ_NP
++    JNZ r6, i3_p2
++    LI r1, 1
++    ST r1, r0, DQ_R
++    CALL dq_emt
++    LI r1, 1
++    ST r1, r0, DQ_NP
++    JMP i3_nx
++i3_p2:
++    LI r1, 2
++    ST r1, r0, DQ_R
++    CALL dq_emt
++    LI r1, OP_ADD
++    LI r2, 1
++    LD r3, r0, DQ_RS
++    LI r4, 0
++    CALL emit_i
++    JMP i3_nx
++i3_neg:
++    LI r5, 0                    ; multiplicador negativo: |m| y se resta
++    SUB r5, r2
++    ST r5, r0, DQ_MU
++    LI r1, 2
++    ST r1, r0, DQ_R
++    CALL dq_emt
++    LI r1, OP_SUB
++    LI r2, 1
++    LD r3, r0, DQ_RS
++    LI r4, 0
++    CALL emit_i
++i3_nx:
++    LD r1, r0, Q3_I
++    ADDI r1, 1
++    ST r1, r0, Q3_I
++    JMP i3_l
++i3_c:
++    LD r1, r0, Q3_CD
++    JZ r1, i3_f
++    LD r4, r0, Q3_C
++    JZ r4, i3_f
++    LI r1, OP_ADDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++i3_f:
++    LD r1, r0, TD_N
++    SEQI r1, 3
++    JZ r1, di_f
++    CALL emit_fin               ; 3 entradas: la combinacion es el slot 2
++    LI r1, PRO_W
++    LD r2, r0, PRO_N
++    CALL verificar
++    JNZ r1, di_no
++    LI r2, 2
++    CALL td_put5
++    LI r1, 0
++    ST r1, r0, V_DOS
++    CALL evaluar
++    JNZ r1, di_no
++    CALL validar_prueba
++    JNZ r1, di_no
++    LD r1, r0, DR_NEXT
++    ST r1, r0, DR_SHOW
++    LI r1, 0
++    POP lr
++    RET
++
++td_pro3:                        ; instala los slots 0 (maximo de a, b, c -> c5) y 1 (minimo -> c6) y deja PRO_N = 0
++    PUSH lr
++    LI r1, t3_max
++    LI r2, PRO_W
++    LI r3, 13
++    CALL copiar
++    LI r1, 13
++    ST r1, r0, PRO_N
++    LI r1, PRO_W
++    LI r2, 13
++    CALL verificar              ; los modulos fijos tambien pasan por el verificador
++    JNZ r1, tp3_f
++    LI r2, 0
++    CALL td_put5
++    LI r1, t3_min
++    LI r2, PRO_W
++    LI r3, 13
++    CALL copiar
++    LI r1, PRO_W
++    LI r2, 13
++    CALL verificar
++    JNZ r1, tp3_f
++    LI r2, 1
++    CALL td_put5
++    LI r1, 0
++tp3_f:
++    LI r2, 0
++    ST r2, r0, PRO_N
++    POP lr
++    RET
++t3_max:                         ; LD r1,c0 ; LD r2,c1 ; LD r3,c2 ; r1 = max (2 comparaciones con salto) ; ST r1,c5 ; RET
++    .word 0x1b104100, 0x1b204101, 0x1b304102, 0x3410000, 0xd420000, 0x1e400001, 0x3120000, 0x3410000, 0xd430000, 0x1e400001, 0x3130000, 0x1c104105, 0x22000000
++t3_min:                         ; igual con el minimo ; ST r1,c6
++    .word 0x1b104100, 0x1b204101, 0x1b304102, 0x3420000, 0xd410000, 0x1e400001, 0x3120000, 0x3430000, 0xd410000, 0x1e400001, 0x3130000, 0x1c104106, 0x22000000
++
++td_pro_ord:                     ; emite 8 palabras:  r5 = max(a,b), r6 = min(a,b)
++    PUSH lr
++    LI r1, OP_LD
++    LI r2, 5
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LI r1, OP_LD
++    LI r2, 6
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LI r1, OP_MOV
++    LI r2, 3
++    LI r3, 5
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_SLT
++    LI r2, 3
++    LI r3, 6
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_JZ
++    LI r2, 3
++    LI r3, 0
++    LI r4, 3
++    CALL emit_i
++    LI r1, OP_MOV
++    LI r2, 3
++    LI r3, 5
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_MOV
++    LI r2, 5
++    LI r3, 6
++    LI r4, 0
++    CALL emit_i
++    LI r1, OP_MOV
++    LI r2, 6
++    LI r3, 3
++    LI r4, 0
++    CALL emit_i
++    POP lr
++    RET
++
++dr_q3:                          ; muestra  y = m0*A + m1*B + m2*C + c  (con signos)
++    PUSH lr
++    LI r1, str_dr0
++    CALL puts
++    LI r1, 0
++    ST r1, r0, DQ_NP
++    ST r1, r0, Q3_I
++p3_l:
++    LD r1, r0, Q3_I
++    SEQI r1, 3
++    JNZ r1, p3_c
++    LD r1, r0, Q3_I
++    LD r2, r1, Q3_M0
++    JZ r2, p3_nx
++    MOV r3, r2
++    SHRI r3, 31
++    JNZ r3, p3_neg
++    ST r2, r0, Q3_A
++    LD r4, r0, DQ_NP
++    JZ r4, p3_g
++    LI r1, str_drp
++    CALL puts
++    JMP p3_g
++p3_neg:
++    LI r5, 0
++    SUB r5, r2
++    ST r5, r0, Q3_A
++    LD r4, r0, DQ_NP
++    JNZ r4, p3_n1
++    LI r1, str_qm
++    CALL puts
++    JMP p3_g
++p3_n1:
++    LI r1, str_drn
++    CALL puts
++p3_g:
++    LD r1, r0, Q3_I
++    LD r1, r1, Q3_T0
++    LD r2, r0, Q3_A
++    CALL dq_pm
++    LI r1, 1
++    ST r1, r0, DQ_NP
++p3_nx:
++    LD r1, r0, Q3_I
++    ADDI r1, 1
++    ST r1, r0, Q3_I
++    JMP p3_l
++p3_c:
++    LD r1, r0, Q3_C
++    CALL dpp_s
++    CALL putnl
++    POP lr
++    RET
++str_qm:     .str "-"
++
++td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
++    PUSH lr
++    LI r1, 1
++    ST r1, r0, DR_NEXT
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    LI r1, OP_LD
++    LI r2, 1
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LD r1, r0, DR_MD
++    JZ r1, di_a
++    LI r1, OP_XORI
++    LI r2, 1
++    LI r3, 0
++    LD r4, r0, DR_C
++    CALL emit_i
++    JMP di_f
++di_a:
++    LD r1, r0, DR_M1
++    JNZ r1, di_m
++    LI r1, OP_LD                ; m1 = 0: la regla solo usa b
++    LI r2, 1
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LD r4, r0, DR_M2
++    JMP di_q
++di_m:
++    LD r4, r0, DR_M1
++di_q:
++    SEQI r4, 1
++    JNZ r4, di_2
++    LD r1, r0, DR_M1
++    JNZ r1, di_q1
++    LD r4, r0, DR_M2
++    JMP di_q2
++di_q1:
++    LD r4, r0, DR_M1
++di_q2:
++    LI r1, OP_MULI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++di_2:
++    LD r1, r0, DR_M1
++    JZ r1, di_c                ; solo b: ya esta en r1
++    LD r1, r0, DR_M2
++    JZ r1, di_c
++    LI r1, OP_LD
++    LI r2, 2
++    LI r3, 0
++    LI r4, CH+1
++    CALL emit_i
++    LD r4, r0, DR_M2
++    SEQI r4, 1
++    JNZ r4, di_3
++    LI r1, OP_MULI
++    LI r2, 2
++    LI r3, 0
++    LD r4, r0, DR_M2
++    CALL emit_i
++di_3:
++    LI r1, OP_ADD
++    LI r2, 1
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++di_c:
++    LD r4, r0, DR_C
++    JZ r4, di_p
++    LI r1, OP_ADDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++di_p:
++    LD r4, r0, DR_P
++    JZ r4, di_f
++    LI r1, OP_MODI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++di_f:
++    CALL emit_fin
++    LI r1, PRO_W
++    LD r2, r0, PRO_N
++    CALL verificar
++    JNZ r1, di_no
++    LI r2, 0
++    CALL td_put5
++    LI r1, 0
++    ST r1, r0, V_DOS
++    CALL evaluar
++    JNZ r1, di_no
++    CALL validar_prueba
++    JNZ r1, di_no
++    LD r1, r0, DR_NEXT
++    ST r1, r0, DR_SHOW
++    LI r1, 0
++    POP lr
++    RET
++di_no:
++    CALL td_limpiar
++    LI r1, 1
 +    POP lr
 +    RET
 +
@@ -2839,6 +5278,16 @@
 +    LI r1, str_tkr
 +    CALL puts
 +tkm_f:
++    LD r1, r0, TK_HINT
++    JZ r1, tkm_g
++    LI r1, str_drh1
++    CALL puts
++    LD r1, r0, TK_HINT
++    ADDI r1, -1
++    CALL putn
++    LI r1, str_drh2
++    CALL puts
++tkm_g:
 +    POP lr
 +    RET
 +
@@ -2877,7 +5326,24 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -9367,6 +12133,7 @@
+@@ -8738,6 +13923,16 @@
+ 
+ imprimir_modulo:                ; r1 = slot
+     PUSH lr
++.if TECLADO
++    LD r2, r0, DR_SHOW
++    JZ r2, im_nd
++    JNZ r1, im_sk               ; la regla deducida se imprime entera en el slot 0 (la de 3 entradas usa 3 slots)
++    CALL dr_imprimir
++im_sk:
++    POP lr
++    RET
++im_nd:
++.endif
+     ST r1, r0, V_TMP
+     LD r2, r1, P_NC
+     SEQI r2, 6
+@@ -9367,6 +14562,7 @@
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -2885,7 +5351,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +12493,9 @@
+@@ -9726,6 +14922,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -2895,7 +5361,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +12584,7 @@
+@@ -9814,6 +15013,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -2903,7 +5369,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +12607,7 @@
+@@ -9836,6 +15036,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
