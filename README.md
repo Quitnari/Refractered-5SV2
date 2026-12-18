@@ -118,3 +118,6 @@ Una regla que el usuario enseña (por ejemplo `a xor 5` o `a mod 7`) queda guard
 
 ### tk38 (2026-12-18): selector + aritmética
 La regla puede ser una combinación lineal de `max`, `min` (y, con 3 entradas, de la suma): `max*2+min`, `2*max-min`, `min*2+5`, `mediana de 3` (= suma - max - min), `max-min de 3`. Con 3 entradas usa tres slots (máximo -> c5, mínimo -> c6, combinación). Banco nuevo de 18 tareas: 4/18 -> 17/18; los 17 bancos anteriores sin regresión (7 mejoras). Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk39 (2026-12-18): selectores mezclados y max/min de lo aprendido
+Con 3 entradas la regla puede mezclar un selector (de las tres o de un par) con entradas sueltas: `max(a,b) + 2*c`, `max(a,b,c) - c`, `max(a,c) - min(b,c)`. Y `max`/`min` combinan piezas aprendidas en sesiones anteriores: tras enseñar `a mod 7`, sale `max(a mod 7, b mod 7)`. Banco nuevo U: 3/14 -> 12/14 y 0/10 -> 10/10; los 17 bancos anteriores sin cambios. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
