@@ -106,3 +106,6 @@ El sistema encuentra la regla a partir de ejemplos (1 a 3 entradas) y, desde tk3
 - Medición con tareas nuevas (usuario simulado, 192 tareas): 156 -> 183 generalizan; polinomios 1D 10/16 -> 16/16; constantes grandes 2/16 -> 16/16.
 - Probado en PC real (BIOS x86, pendrive) hasta tk33; tk34 pendiente de prueba física. Detalle en `teclado/sistema_teclado/README.md`.
 - Un prototipo aparte en Python (`prototipo_directo`) documenta el método "analizar primero, construir después".
+
+### tk35 (2026-12-18): polinomios de 2 entradas
+El modo teclado deduce ahora reglas de 2 entradas con hasta 2 términos entre `a`, `b`, `a*a`, `b*b`, `a*b` (por ejemplo `5*a*a + 3*b + 40` o `a*b + 200`), con la constante sacada de los ejemplos. En un banco nuevo de 12 polinomios 2D pasó de 5/12 (tk34) a 11/12 (tk35), sin regresión en los bancos anteriores. Límites: sin multiplicadores negativos ni 3 términos. tk34 ya está probado en PC real (`3a²+7a+11`). Detalle en `teclado/sistema_teclado/README.md`.
