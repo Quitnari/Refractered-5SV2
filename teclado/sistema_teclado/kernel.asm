@@ -9624,6 +9624,16 @@ tk_cg:
     ST r1, r0, SG_D+3
     LD r1, r0, DR_MD
     ST r1, r0, SG_D+4
+    LD r1, r0, PC0
+    ST r1, r0, PSV
+    LD r1, r0, PC1
+    ST r1, r0, PSV+1
+    LD r1, r0, PC2
+    ST r1, r0, PSV+2
+    LD r1, r0, PC3
+    ST r1, r0, PSV+3
+    LD r1, r0, PDG
+    ST r1, r0, PSV+4
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -9651,6 +9661,16 @@ tk_cg:
     ST r1, r0, DR_P
     LD r1, r0, SG_D+4
     ST r1, r0, DR_MD
+    LD r1, r0, PSV
+    ST r1, r0, PC0
+    LD r1, r0, PSV+1
+    ST r1, r0, PC1
+    LD r1, r0, PSV+2
+    ST r1, r0, PC2
+    LD r1, r0, PSV+3
+    ST r1, r0, PC3
+    LD r1, r0, PSV+4
+    ST r1, r0, PDG
     LI r1, str_tkh
     CALL puts
     LI r1, str_tk7
@@ -9808,6 +9828,11 @@ tkb_r:
     LI r1, 0
     JMP tkb_f
 tkb_r0:
+    CALL td_poly                ; tk34: polinomio de 1 entrada por diferencias divididas
+    JNZ r1, tkb_r1
+    LI r1, 0
+    JMP tkb_f
+tkb_r1:
     CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
     JNZ r1, tkb_r2
     LI r1, 0
@@ -11700,6 +11725,11 @@ tg_f:
     RET
 
 dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
+    LD r1, r0, DR_SHOW
+    SEQI r1, 2
+    JZ r1, dp_nopoly
+    JMP dr_poly
+dp_nopoly:
     PUSH lr
     LI r1, str_dr0
     CALL puts
@@ -11794,8 +11824,372 @@ str_drn:    .str " - "
 str_drh1:   .str "(ojo: con estos ejemplos tengo mas de una regla posible. Probame con "
 str_drh2:   .str " para ver cual es la correcta.)\n"
 
+
+
+; =====================================================================
+;  tk34: POLINOMIOS DE UNA ENTRADA (grado 2 o 3) por DIFERENCIAS DIVIDIDAS de Newton.
+;  Con los 4 x distintos mas chicos de los ejemplos se calculan d1, d2, d3 en enteros (division EXACTA con signo:
+;  si el resto no es 0 no es un polinomio entero). Se pasa a coeficientes y se emite Horner:
+;     LD r2,a ; LI r1,c3 ; MUL r1,r2 ; ADDI r1,c2 ; MUL r1,r2 ; ADDI r1,c1 ; MUL r1,r2 ; ADDI r1,c0
+;  Se exigen >= 5 ejemplos de entrenamiento; el resto de los ejemplos y los reservados lo comprueban.
+; =====================================================================
+.equ PX,    0xEA70
+.equ PX1,   0xEA71
+.equ PX2,   0xEA72
+.equ PX3,   0xEA73
+.equ PY,    0xEA74
+.equ PD1,   0xEA78
+.equ PD11,  0xEA79
+.equ PD12,  0xEA7A
+.equ PD2,   0xEA7B
+.equ PD21,  0xEA7C
+.equ PD3,   0xEA7D
+.equ PS,    0xEA7E
+.equ PLAST, 0xEA7F
+.equ PBEST, 0xEA80
+.equ PBY,   0xEA81
+.equ PFND,  0xEA82
+.equ PK,    0xEA83
+.equ PT0,   0xEA84
+.equ PT1,   0xEA85
+.equ PT2,   0xEA86
+.equ PT3,   0xEA87
+.equ PT4,   0xEA88
+.equ PC0,   0xEAA0
+.equ PC1,   0xEAA1
+.equ PC2,   0xEAA2
+.equ PC3,   0xEAA3
+.equ PDG,   0xEAA4
+.equ PSV,   0xEAB0
+.equ DR_NEXT, 0xEA6F
+
+pd_sdiv:                        ; r1 = numerador (con signo), r2 = divisor > 0  ->  r1 = cociente (con signo), r4 = resto (0 si exacto)
+    MOV r5, r1
+    SHRI r5, 31
+    JZ r5, ps_p
+    LI r6, 0
+    SUB r6, r1
+    MOV r1, r6
+ps_p:
+    MOV r6, r1
+    DIV r6, r2
+    MOV r7, r6
+    MUL r7, r2
+    MOV r4, r1
+    SUB r4, r7
+    MOV r1, r6
+    JZ r5, ps_e
+    LI r6, 0
+    SUB r6, r1
+    MOV r1, r6
+ps_e:
+    RET
+
+td_poly:                        ; -> r1 = 0 si instalo un polinomio de grado 2 o 3
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r2, r0, TD_N
+    SEQI r2, 1
+    JZ r2, pp_no
+    LD r2, r0, TD_NT
+    SLTI r2, 5
+    JNZ r2, pp_no
+    LI r1, 0
+    ST r1, r0, PS
+    ST r1, r0, PLAST
+pp_s:                           ; el s-esimo x distinto mas chico entre los ejemplos de entrenamiento
+    LI r1, 0
+    ST r1, r0, PFND
+    ST r1, r0, PK
+pp_k:
+    LD r1, r0, PK
+    CALL td_ex
+    LD r2, r1, 0
+    LD r3, r1, 1
+    LD r4, r0, PS
+    JZ r4, pp_ok
+    LD r5, r0, PLAST
+    MOV r6, r5
+    SLT r6, r2
+    JZ r6, pp_nk
+pp_ok:
+    LD r5, r0, PFND
+    JZ r5, pp_take
+    LD r5, r0, PBEST
+    MOV r6, r2
+    SLT r6, r5
+    JZ r6, pp_nk
+pp_take:
+    ST r2, r0, PBEST
+    ST r3, r0, PBY
+    LI r5, 1
+    ST r5, r0, PFND
+pp_nk:
+    LD r1, r0, PK
+    ADDI r1, 1
+    ST r1, r0, PK
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, pp_k
+    LD r1, r0, PFND
+    JZ r1, pp_no
+    LD r2, r0, PS
+    LD r1, r0, PBEST
+    ST r1, r2, PX
+    ST r1, r0, PLAST
+    LD r1, r0, PBY
+    ST r1, r2, PY
+    ADDI r2, 1
+    ST r2, r0, PS
+    SLTI r2, 4
+    JNZ r2, pp_s
+    LI r1, 0                    ; d1_i = (y_{i+1}-y_i)/(x_{i+1}-x_i)
+    ST r1, r0, PS
+pp_d1:
+    LD r3, r0, PS
+    LD r1, r3, PY+1
+    LD r2, r3, PY
+    SUB r1, r2
+    LD r4, r3, PX1
+    LD r5, r3, PX
+    SUB r4, r5
+    MOV r2, r4
+    CALL pd_sdiv
+    JNZ r4, pp_no
+    LD r3, r0, PS
+    ST r1, r3, PD1
+    ADDI r3, 1
+    ST r3, r0, PS
+    SLTI r3, 3
+    JNZ r3, pp_d1
+    LI r1, 0                    ; d2_i = (d1_{i+1}-d1_i)/(x_{i+2}-x_i)
+    ST r1, r0, PS
+pp_d2:
+    LD r3, r0, PS
+    LD r1, r3, PD11
+    LD r2, r3, PD1
+    SUB r1, r2
+    LD r4, r3, PX2
+    LD r5, r3, PX
+    SUB r4, r5
+    MOV r2, r4
+    CALL pd_sdiv
+    JNZ r4, pp_no
+    LD r3, r0, PS
+    ST r1, r3, PD2
+    ADDI r3, 1
+    ST r3, r0, PS
+    SLTI r3, 2
+    JNZ r3, pp_d2
+    LD r1, r0, PD21             ; d3 = (d2_1-d2_0)/(x_3-x_0)
+    LD r2, r0, PD2
+    SUB r1, r2
+    LD r2, r0, PX3
+    LD r3, r0, PX
+    SUB r2, r3
+    CALL pd_sdiv
+    JNZ r4, pp_no
+    ST r1, r0, PD3
+    LD r1, r0, PX               ; sumas simetricas de los x
+    LD r2, r0, PX1
+    LD r3, r0, PX2
+    MOV r4, r1
+    ADD r4, r2
+    ST r4, r0, PT0              ; x0+x1
+    ADD r4, r3
+    ST r4, r0, PT1              ; x0+x1+x2
+    MOV r4, r1
+    MUL r4, r2
+    ST r4, r0, PT4              ; x0*x1
+    MOV r5, r1
+    MUL r5, r3
+    ADD r4, r5
+    MOV r5, r2
+    MUL r5, r3
+    ADD r4, r5
+    ST r4, r0, PT2              ; x0x1 + x0x2 + x1x2
+    LD r4, r0, PT4
+    MUL r4, r3
+    ST r4, r0, PT3              ; x0*x1*x2
+    LD r6, r0, PD3              ; c3 = d3
+    ST r6, r0, PC3
+    LD r6, r0, PD2              ; c2 = d2 - d3*s1
+    LD r7, r0, PD3
+    LD r4, r0, PT1
+    MUL r7, r4
+    SUB r6, r7
+    ST r6, r0, PC2
+    LD r6, r0, PD1              ; c1 = d1 - d2*(x0+x1) + d3*s2
+    LD r7, r0, PD2
+    LD r4, r0, PT0
+    MUL r7, r4
+    SUB r6, r7
+    LD r7, r0, PD3
+    LD r4, r0, PT2
+    MUL r7, r4
+    ADD r6, r7
+    ST r6, r0, PC1
+    LD r6, r0, PY               ; c0 = y0 - d1*x0 + d2*x0*x1 - d3*x0*x1*x2
+    LD r7, r0, PD1
+    LD r4, r0, PX
+    MUL r7, r4
+    SUB r6, r7
+    LD r7, r0, PD2
+    LD r4, r0, PT4
+    MUL r7, r4
+    ADD r6, r7
+    LD r7, r0, PD3
+    LD r4, r0, PT3
+    MUL r7, r4
+    SUB r6, r7
+    ST r6, r0, PC0
+    LI r1, 3                    ; grado
+    LD r2, r0, PC3
+    JNZ r2, pp_g
+    LI r1, 2
+    LD r2, r0, PC2
+    JZ r2, pp_no                ; grado <= 1: lo resuelven otras etapas
+pp_g:
+    ST r1, r0, PDG
+    LD r2, r1, PC0              ; coeficiente principal: 1..65535 (LI)
+    ADDI r2, -1
+    SHRI r2, 16
+    JNZ r2, pp_no
+    LD r3, r0, PDG              ; los demas deben caber en ADDI con signo
+    ADDI r3, -1
+pp_r:
+    LD r2, r3, PC0
+    LI r4, 32768
+    ADD r4, r2
+    SHRI r4, 16
+    JNZ r4, pp_no
+    ADDI r3, -1
+    MOV r4, r3
+    ADDI r4, 1
+    JNZ r4, pp_r
+    LI r1, 2
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    LI r1, 0
+    ST r1, r0, PRO_N
+    LI r1, OP_LD
+    LI r2, 2
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    LD r3, r0, PDG
+    LD r4, r3, PC0
+    LI r1, OP_LI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    LD r3, r0, PDG
+    ADDI r3, -1
+    ST r3, r0, PK
+pp_e:
+    LI r1, OP_MUL
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LD r3, r0, PK
+    LD r4, r3, PC0
+    JZ r4, pp_e0
+    LI r1, OP_ADDI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+pp_e0:
+    LD r3, r0, PK
+    ADDI r3, -1
+    ST r3, r0, PK
+    ADDI r3, 1
+    JNZ r3, pp_e
+    JMP di_f
+pp_no:
+    LI r1, 1
+    POP lr
+    RET
+
+dpp_s:                          ; imprime " + c" o " - c" (nada si c = 0); r1 = c
+    PUSH lr
+    JZ r1, dpp_z
+    MOV r2, r1
+    SHRI r2, 31
+    JNZ r2, dpp_n
+    ST r1, r0, PT0
+    LI r1, str_drp
+    CALL puts
+    LD r1, r0, PT0
+    CALL putn
+    JMP dpp_z
+dpp_n:
+    LI r2, 0
+    SUB r2, r1
+    ST r2, r0, PT0
+    LI r1, str_drn
+    CALL puts
+    LD r1, r0, PT0
+    CALL putn
+dpp_z:
+    POP lr
+    RET
+
+dr_poly:                        ; muestra  y = ((c3*a + c2)*a + c1)*a + c0
+    PUSH lr
+    LI r1, str_dr0
+    CALL puts
+    LD r1, r0, PDG
+    SEQI r1, 3
+    JZ r1, dq_2
+    LI r1, str_drl
+    CALL puts
+    LI r1, str_drl
+    CALL puts
+    LD r1, r0, PC3
+    CALL putn
+    LI r1, str_dra2
+    CALL puts
+    LD r1, r0, PC2
+    CALL dpp_s
+    LI r1, str_drc3
+    CALL puts
+    LD r1, r0, PC1
+    CALL dpp_s
+    LI r1, str_drc3
+    CALL puts
+    LD r1, r0, PC0
+    CALL dpp_s
+    JMP dq_f
+dq_2:
+    LI r1, str_drl
+    CALL puts
+    LD r1, r0, PC2
+    CALL putn
+    LI r1, str_dra2
+    CALL puts
+    LD r1, r0, PC1
+    CALL dpp_s
+    LI r1, str_drc3
+    CALL puts
+    LD r1, r0, PC0
+    CALL dpp_s
+dq_f:
+    CALL putnl
+    POP lr
+    RET
+str_dra2:   .str "*a"
+str_drc3:   .str ")*a"
+
 td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
     PUSH lr
+    LI r1, 1
+    ST r1, r0, DR_NEXT
     CALL td_limpiar
     LI r1, 0
     ST r1, r0, PRO_N
@@ -11890,7 +12284,7 @@ di_f:
     JNZ r1, di_no
     CALL validar_prueba
     JNZ r1, di_no
-    LI r1, 1
+    LD r1, r0, DR_NEXT
     ST r1, r0, DR_SHOW
     LI r1, 0
     POP lr

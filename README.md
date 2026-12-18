@@ -96,3 +96,13 @@ python3 ensam.py v7/kernel7t.asm disco_nuevo.img
 - Operadores, estencilas y semillas puestos a mano: el sistema aún no inventa operadores por sí solo.
 - La biblioteca `P_RLIB` tiene 18 lugares y descarta piezas nuevas cuando se llena.
 - Hardware: solo probado en QEMU; falta PC física, teclado y UEFI.
+
+## Modo teclado: capacidades nuevas (tk26 a tk34, 2026-12-17)
+El sistema encuentra la regla a partir de ejemplos (1 a 3 entradas) y, desde tk30, **la construye leyendo los datos** en vez de probar programas a ciegas cuando puede:
+- tk26-tk29: reglas de dos y tres pasos con resultados intermedios (`c6`, `c7`) y condicionales (`si a<k: A sino B`, paridad, igualdad).
+- tk30: constantes sin techo de 15 y `mod P` con P leído de los datos (`a*7+340`, `(a*13+5) mod 31`, `a xor 200`).
+- tk31/tk32/tk33: pregunta activa. Si hay mas de una regla posible, el sistema sugiere una entrada para probar ("Probame con X"); lo que responde pasa a ser un ejemplo mas.
+- tk34: polinomios de una entrada de grado 2 y 3 por diferencias divididas, con ejemplos no consecutivos y coeficientes negativos.
+- Medición con tareas nuevas (usuario simulado, 192 tareas): 156 -> 183 generalizan; polinomios 1D 10/16 -> 16/16; constantes grandes 2/16 -> 16/16.
+- Probado en PC real (BIOS x86, pendrive) hasta tk33; tk34 pendiente de prueba física. Detalle en `teclado/sistema_teclado/README.md`.
+- Un prototipo aparte en Python (`prototipo_directo`) documenta el método "analizar primero, construir después".

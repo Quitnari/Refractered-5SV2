@@ -132,3 +132,13 @@ Una revisión encontró un bug real en tk32 y se corrigió en esta versión:
 - Medición (usuario simulado, A–H, 192 tareas): **183 generalizan** (igual que tk32); 26 preguntas en 16 tareas (la mayoría umbrales). Sin regresión: A–I iguales, `probar.sh` 9/9 idéntico a tk30, TECLADO=0 == v6.2, MODO=1, QEMU OK; peor caso sin solución sin cambio (1,2 / 1,7 / 3,5 s).
 - Límite: las 4 tareas periódicas siguen recibiendo 1 pregunta innecesaria (la respuesta confirma la regla, no la cambia).
 - NO probado todavía en PC real.
+
+## tk34: polinomios de una entrada por diferencias divididas (2026-12-17)
+Nueva etapa `td_poly` (1 entrada), después de `td_dir` y antes de `tk_dos`. Con los 4 `x` distintos más chicos de los ejemplos de entrenamiento calcula las diferencias divididas de Newton **en enteros**, con división exacta con signo (si el resto no es 0, no es un polinomio entero). Pasa a coeficientes y emite Horner con `LD; LI; (MUL; ADDI)×grado; ST; RET` (≤ 10 palabras). Grado 2 o 3 (grado ≤1 lo resuelven otras etapas).
+- Funciona con ejemplos NO consecutivos (0, 2, 5, 11...), coeficientes negativos (`2a²−5a+20`) y constantes grandes (`a³+a+999`, `1000a²`).
+- Se exigen ≥ 5 ejemplos de entrenamiento (con la reserva de 2: ≥ 7 ejemplos en total); el resto de los ejemplos y los reservados comprueban el polinomio (evaluar + validar_prueba). Coeficiente principal 1..65535; los demás en [−32768, 32767].
+- La regla se muestra como `y = ((2*a - 3)*a)*a + 4` (forma de Horner). El rollback de `tk_ca` también restaura sus coeficientes.
+- Medición: banco J (16 polinomios 1D, escrito antes de implementar): tk33 10/16 -> **tk34 16/16**. Banco K (12 polinomios nuevos con coeficientes negativos y constantes grandes): tk33 5/12 -> **tk34 12/12**.
+- Sin regresión: bancos A–I idénticos a tk33; `probar.sh` 9/9 igual; TECLADO=0 == v6.2; MODO=1 == v6.2 con MODO=1; 12 salidas al azar con 1/2/3 entradas: no inventa reglas (1,1 / 1,7 / 3,7 s); QEMU BIOS OK (`2a³−3a²+4`, 8 -> 836).
+- Límites: solo 1 entrada; coeficientes racionales (`a(a+1)/2`) no entran (los cubren otras etapas); no maneja salidas negativas. Imagen: 13548 palabras.
+- NO probado todavía en PC real.
