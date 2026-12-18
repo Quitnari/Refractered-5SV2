@@ -9634,6 +9634,16 @@ tk_cg:
     ST r1, r0, PSV+3
     LD r1, r0, PDG
     ST r1, r0, PSV+4
+    LD r1, r0, DQ_I
+    ST r1, r0, DQ_SV
+    LD r1, r0, DQ_J
+    ST r1, r0, DQ_SV+1
+    LD r1, r0, DQ_M1
+    ST r1, r0, DQ_SV+2
+    LD r1, r0, DQ_M2
+    ST r1, r0, DQ_SV+3
+    LD r1, r0, DQ_C
+    ST r1, r0, DQ_SV+4
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -9669,6 +9679,16 @@ tk_cg:
     ST r1, r0, PC2
     LD r1, r0, PSV+3
     ST r1, r0, PC3
+    LD r1, r0, DQ_SV
+    ST r1, r0, DQ_I
+    LD r1, r0, DQ_SV+1
+    ST r1, r0, DQ_J
+    LD r1, r0, DQ_SV+2
+    ST r1, r0, DQ_M1
+    LD r1, r0, DQ_SV+3
+    ST r1, r0, DQ_M2
+    LD r1, r0, DQ_SV+4
+    ST r1, r0, DQ_C
     LD r1, r0, PSV+4
     ST r1, r0, PDG
     LI r1, str_tkh
@@ -9829,6 +9849,11 @@ tkb_r:
     JMP tkb_f
 tkb_r0:
     CALL td_poly                ; tk34: polinomio de 1 entrada por diferencias divididas
+    JNZ r1, tkb_rq
+    LI r1, 0
+    JMP tkb_f
+tkb_rq:
+    CALL td_q2                  ; tk35: 2 entradas, hasta 2 terminos entre a, b, a*a, b*b, a*b con constantes deducidas
     JNZ r1, tkb_r1
     LI r1, 0
     JMP tkb_f
@@ -11727,8 +11752,10 @@ tg_f:
 dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
     LD r1, r0, DR_SHOW
     SEQI r1, 2
-    JZ r1, dp_nopoly
-    JMP dr_poly
+    JNZ r1, dr_poly
+    LD r1, r0, DR_SHOW
+    SEQI r1, 3
+    JNZ r1, dr_q2
 dp_nopoly:
     PUSH lr
     LI r1, str_dr0
@@ -12185,6 +12212,392 @@ dq_f:
     RET
 str_dra2:   .str "*a"
 str_drc3:   .str ")*a"
+
+
+; =====================================================================
+;  tk35: POLINOMIOS DE DOS ENTRADAS con hasta 2 terminos.  Terminos: 0=a 1=b 2=a*a 3=b*b 4=a*b
+;     y = m1*T_i + m2*T_j + c      (m1, m2 en 0..63 ; c = y0 - m1*T_i(0) - m2*T_j(0), en 16 bits con signo)
+;  Se recorren las 9 parejas (i,j) salvo (a,b), que ya cubre td_dir. Se exigen >= 5 ejemplos de entrenamiento.
+; =====================================================================
+.equ DQA,   0xEC60
+.equ DQB,   0xEC80
+.equ DQ_P,  0xEC40
+.equ DQ_I,  0xEC41
+.equ DQ_J,  0xEC42
+.equ DQ_M1, 0xEC43
+.equ DQ_M2, 0xEC44
+.equ DQ_C,  0xEC45
+.equ DQ_K,  0xEC46
+.equ DQ_T,  0xEC47
+.equ DQ_SV, 0xEC48               ; 5 palabras: copia de I, J, M1, M2, C durante una busqueda que puede fallar
+.equ DQ_R,  0xEC4D
+.equ DQ_MU, 0xEC4E
+.equ DQ_NP, 0xEC4F
+
+dq_tab:
+    .word 2,0, 3,0, 4,0, 2,1, 3,1, 4,1, 2,3, 2,4, 3,4
+
+dq_tv:                          ; r1 = termino, r2 = k -> r1 = valor del termino en el ejemplo k
+    LD r3, r2, DX0
+    LD r4, r2, DX1
+    JZ r1, dv_a
+    MOV r5, r1
+    SEQI r5, 1
+    JNZ r5, dv_b
+    MOV r5, r1
+    SEQI r5, 2
+    JNZ r5, dv_aa
+    MOV r5, r1
+    SEQI r5, 3
+    JNZ r5, dv_bb
+    MOV r1, r3
+    MUL r1, r4
+    RET
+dv_a:
+    MOV r1, r3
+    RET
+dv_b:
+    MOV r1, r4
+    RET
+dv_aa:
+    MOV r1, r3
+    MUL r1, r3
+    RET
+dv_bb:
+    MOV r1, r4
+    MUL r1, r4
+    RET
+
+td_q2:                          ; -> r1 = 0 si instalo una regla  y = m1*T_i + m2*T_j + c
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r2, r0, TD_N
+    SEQI r2, 2
+    JZ r2, q2_no
+    LD r2, r0, TD_NT
+    SLTI r2, 5
+    JNZ r2, q2_no
+    LI r1, 0
+    ST r1, r0, DQ_K
+q2_f:
+    LD r1, r0, DQ_K
+    CALL td_ex
+    LD r3, r0, DQ_K
+    LD r2, r1, 0
+    ST r2, r3, DX0
+    LD r2, r1, 1
+    ST r2, r3, DX1
+    LD r4, r0, TD_N
+    ADD r4, r1
+    LD r4, r4, 0
+    ST r4, r3, DYY
+    ADDI r3, 1
+    ST r3, r0, DQ_K
+    LD r2, r0, TD_NT
+    SLT r3, r2
+    JNZ r3, q2_f
+    LI r1, 0
+    ST r1, r0, DQ_P
+q2_p:
+    LD r1, r0, DQ_P
+    SHLI r1, 1
+    LI r2, dq_tab
+    ADD r1, r2
+    LD r2, r1, 0
+    ST r2, r0, DQ_I
+    LD r2, r1, 1
+    ST r2, r0, DQ_J
+    LI r1, 0
+    ST r1, r0, DQ_K
+q2_t:
+    LD r1, r0, DQ_I
+    LD r2, r0, DQ_K
+    CALL dq_tv
+    LD r2, r0, DQ_K
+    ST r1, r2, DQA
+    LD r1, r0, DQ_J
+    LD r2, r0, DQ_K
+    CALL dq_tv
+    LD r2, r0, DQ_K
+    ST r1, r2, DQB
+    ADDI r2, 1
+    ST r2, r0, DQ_K
+    LD r3, r0, TD_NT
+    SLT r2, r3
+    JNZ r2, q2_t
+    LI r1, 0
+    ST r1, r0, DQ_M1
+q2_m1:
+    LI r1, 0
+    ST r1, r0, DQ_M2
+q2_m2:
+    LD r1, r0, DQ_M1
+    LD r2, r0, DQ_M2
+    OR r1, r2
+    JZ r1, q2_nx
+    LD r1, r0, DQ_M1
+    LD r2, r0, DQA
+    MUL r1, r2
+    LD r3, r0, DQ_M2
+    LD r4, r0, DQB
+    MUL r3, r4
+    ADD r1, r3
+    LD r5, r0, DYY
+    SUB r5, r1
+    LI r6, 32768
+    ADD r6, r5
+    SHRI r6, 16
+    JNZ r6, q2_nx
+    ST r5, r0, DQ_C
+    LI r1, 1
+    ST r1, r0, DQ_K
+q2_k:
+    LD r1, r0, DQ_K
+    LD r2, r0, TD_NT
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, q2_hit
+    LD r2, r1, DQA
+    LD r3, r0, DQ_M1
+    MUL r2, r3
+    LD r4, r1, DQB
+    LD r3, r0, DQ_M2
+    MUL r4, r3
+    ADD r2, r4
+    LD r3, r0, DQ_C
+    ADD r2, r3
+    LD r4, r1, DYY
+    SEQ r2, r4
+    JZ r2, q2_nx
+    ADDI r1, 1
+    ST r1, r0, DQ_K
+    JMP q2_k
+q2_hit:
+    CALL td_inst_q2
+    JZ r1, q2_ok
+q2_nx:
+    LD r1, r0, DQ_M2
+    ADDI r1, 1
+    ST r1, r0, DQ_M2
+    SLTI r1, 64
+    JNZ r1, q2_m2
+    LD r1, r0, DQ_M1
+    ADDI r1, 1
+    ST r1, r0, DQ_M1
+    SLTI r1, 64
+    JNZ r1, q2_m1
+    LD r1, r0, DQ_P
+    ADDI r1, 1
+    ST r1, r0, DQ_P
+    SLTI r1, 9
+    JNZ r1, q2_p
+q2_no:
+    LI r1, 1
+    POP lr
+    RET
+q2_ok:
+    LI r1, 0
+    POP lr
+    RET
+
+dq_emt:                         ; emite el termino DQ_T en el registro DQ_R, multiplicado por DQ_MU
+    PUSH lr
+    LD r1, r0, DQ_T
+    SEQI r1, 1
+    JNZ r1, de_b
+    LD r1, r0, DQ_T
+    JZ r1, de_a
+    LD r1, r0, DQ_T
+    SEQI r1, 3
+    JNZ r1, de_bb
+    LI r1, OP_LD                ; a*a, a*b : primero a
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    LD r1, r0, DQ_T
+    SEQI r1, 4
+    JNZ r1, de_ab
+    LI r1, OP_MUL               ; a*a
+    LD r2, r0, DQ_R
+    LD r3, r0, DQ_R
+    LI r4, 0
+    CALL emit_i
+    JMP de_m
+de_ab:
+    LI r1, OP_LD
+    LI r2, 3
+    LI r3, 0
+    LI r4, CH+1
+    CALL emit_i
+    LI r1, OP_MUL
+    LD r2, r0, DQ_R
+    LI r3, 3
+    LI r4, 0
+    CALL emit_i
+    JMP de_m
+de_a:
+    LI r1, OP_LD
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    JMP de_m
+de_b:
+    LI r1, OP_LD
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LI r4, CH+1
+    CALL emit_i
+    JMP de_m
+de_bb:
+    LI r1, OP_LD
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LI r4, CH+1
+    CALL emit_i
+    LI r1, OP_MUL
+    LD r2, r0, DQ_R
+    LD r3, r0, DQ_R
+    LI r4, 0
+    CALL emit_i
+de_m:
+    LD r4, r0, DQ_MU
+    SEQI r4, 1
+    JNZ r4, de_f
+    LI r1, OP_MULI
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LD r4, r0, DQ_MU
+    CALL emit_i
+de_f:
+    POP lr
+    RET
+
+td_inst_q2:                     ; instala y comprueba la regla de td_q2 -> r1 = 0 si vale
+    PUSH lr
+    LI r1, 3
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    LI r1, 0
+    ST r1, r0, PRO_N
+    ST r1, r0, DQ_NP
+    LD r1, r0, DQ_M1
+    JZ r1, iq_b
+    LD r1, r0, DQ_I
+    ST r1, r0, DQ_T
+    LI r1, 1
+    ST r1, r0, DQ_R
+    LD r1, r0, DQ_M1
+    ST r1, r0, DQ_MU
+    CALL dq_emt
+    LI r1, 1
+    ST r1, r0, DQ_NP
+iq_b:
+    LD r1, r0, DQ_M2
+    JZ r1, iq_c
+    LD r1, r0, DQ_J
+    ST r1, r0, DQ_T
+    LD r2, r0, DQ_NP
+    LI r1, 1
+    ADD r1, r2
+    ST r1, r0, DQ_R
+    LD r1, r0, DQ_M2
+    ST r1, r0, DQ_MU
+    CALL dq_emt
+    LD r2, r0, DQ_NP
+    JZ r2, iq_c
+    LI r1, OP_ADD
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+iq_c:
+    LD r4, r0, DQ_C
+    JZ r4, di_f
+    LI r1, OP_ADDI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    JMP di_f
+
+dr_q2:                          ; muestra  y = m1*T_i + m2*T_j + c
+    PUSH lr
+    LI r1, str_dr0
+    CALL puts
+    LI r1, 0
+    ST r1, r0, DQ_NP
+    LD r1, r0, DQ_M1
+    JZ r1, pq_b
+    LD r1, r0, DQ_I
+    LD r2, r0, DQ_M1
+    CALL dq_pm
+    LI r1, 1
+    ST r1, r0, DQ_NP
+pq_b:
+    LD r1, r0, DQ_M2
+    JZ r1, pq_c
+    LD r2, r0, DQ_NP
+    JZ r2, pq_b1
+    LI r1, str_drp
+    CALL puts
+pq_b1:
+    LD r1, r0, DQ_J
+    LD r2, r0, DQ_M2
+    CALL dq_pm
+pq_c:
+    LD r1, r0, DQ_C
+    CALL dpp_s
+    CALL putnl
+    POP lr
+    RET
+
+dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
+    PUSH lr
+    ST r1, r0, DQ_T
+    MOV r3, r2
+    SEQI r3, 1
+    JNZ r3, pm_t
+    MOV r1, r2
+    CALL putn
+    LI r1, str_drt
+    CALL puts
+pm_t:
+    LD r1, r0, DQ_T
+    JZ r1, pm_a
+    SEQI r1, 1
+    JNZ r1, pm_b
+    LD r1, r0, DQ_T
+    SEQI r1, 2
+    JNZ r1, pm_aa
+    LD r1, r0, DQ_T
+    SEQI r1, 3
+    JNZ r1, pm_bb
+    LI r1, str_qab
+    JMP pm_p
+pm_a:
+    LI r1, str_dra
+    JMP pm_p
+pm_b:
+    LI r1, str_drb
+    JMP pm_p
+pm_aa:
+    LI r1, str_qaa
+    JMP pm_p
+pm_bb:
+    LI r1, str_qbb
+pm_p:
+    CALL puts
+    POP lr
+    RET
+str_qaa:    .str "a*a"
+str_qbb:    .str "b*b"
+str_qab:    .str "a*b"
 
 td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
     PUSH lr
