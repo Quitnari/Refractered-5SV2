@@ -112,3 +112,6 @@ El modo teclado deduce ahora reglas de 2 entradas con hasta 2 términos entre `a
 
 ### tk36 (2026-12-18): multiplicadores negativos y hasta 3 términos
 El modo teclado deduce ahora reglas con signo y hasta 3 términos entre `a`, `b`, `a*a`, `b*b`, `a*b` (por ejemplo `500 - a*a`, `300 - a*a - b`, `2*a*a + 3*b*b + 4*a*b`), con la constante sacada de los ejemplos y el último multiplicador despejado por división exacta. En un banco nuevo de 12 tareas pasó de 3/12 (tk35) a 12/12 (tk36), sin regresión en los bancos anteriores. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk37 (2026-12-18): lo aprendido en una sesión ayuda en la siguiente
+Una regla que el usuario enseña (por ejemplo `a xor 5` o `a mod 7`) queda guardada y, en una sesión posterior, el sistema la usa como pieza dentro de un bucle de suma (`suma de (i xor 5)` para `i = 1..a`), algo que en frío no puede resolver. Medido sobre 6 piezas: tk36 no resolvía ninguna tras aprenderla, tk37 resuelve 5 de 6 (la sexta ya se resolvía en frío). Probado con dos arranques BIOS seguidos en el mismo disco. Sin regresión en los 17 bancos anteriores. Detalle en `teclado/sistema_teclado/README.md`.

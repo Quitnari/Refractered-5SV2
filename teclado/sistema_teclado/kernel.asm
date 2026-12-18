@@ -5081,21 +5081,41 @@ cand_bucle:                     ; acc = init ; repetir x veces (contador i): si 
     CALL emit_piece
     LD r1, r0, PRO_N
     ST r1, r0, RV_J2
+.if TECLADO
+    LD r1, r0, RV_PP
+    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
+    JNZ r1, cb_pz
+.else
     LD r1, r0, RV_PP
     JNZ r1, cb_pz
+.endif
     LI r1, OP_JNZ
     JMP cb_pw
 cb_pz:
     LI r1, OP_JZ
 cb_pw:
     LI r2, 4
+.if TECLADO
+    LD r3, r0, RV_PP
+    SEQI r3, 2
+    JZ r3, cb_pn
+    LI r2, 0                    ; mapeo: JNZ r0 nunca salta
+cb_pn:
+.endif
     LI r3, 0
     LI r4, 0
     CALL emit_i
     LI r1, 1
     ST r1, r0, RV_ACC
+.if TECLADO
+    LD r2, r0, RV_PP
+    SEQI r2, 2
+    ADDI r2, 3                  ; elemento nuevo: r3 (el contador) o r4 (p(i)) en el mapeo
+    ST r2, r0, RV_NEW
+.else
     LI r1, 3
     ST r1, r0, RV_NEW
+.endif
     LI r1, 5
     ST r1, r0, RV_TMP
     LD r1, r0, RV_O
@@ -5331,7 +5351,11 @@ eb_y:
     LD r1, r0, RV_PP
     ADDI r1, 1
     ST r1, r0, RV_PP
+.if TECLADO
+    SLTI r1, 3                  ; tk37: tambien el modo mapeo (PP = 2)
+.else
     SLTI r1, 2
+.endif
     JNZ r1, eb_p
     LD r1, r0, RV_M
     ADDI r1, 1
@@ -9112,6 +9136,41 @@ tkq_n:
     JNZ r3, tkq_l
     RET
 
+tk_recadena:                    ; tk37: la regla confirmada la dedujo td_dir (no se podia guardar): se busca la cadena equivalente
+    PUSH lr                     ; (constantes 0..15) solo para que rlib_guardar pueda recordarla. Si no hay, no se guarda nada.
+    LI r1, 1
+    ST r1, r0, TK_KM
+    LI r2, 0
+    LI r3, NSLOT
+trc_c:
+    ADDI r3, -1
+    ST r2, r3, P_EST
+    ST r2, r3, P_NC
+    JNZ r3, trc_c
+    LI r3, 160
+trc_g:
+    ADDI r3, -1
+    ST r2, r3, BESTG
+    JNZ r3, trc_g
+    CALL voraz_multi
+    CALL evaluar
+    JNZ r1, trc_no
+    CALL validar_prueba
+    JNZ r1, trc_no
+    CALL podar                  ; igual que tk_buscar: sin modulos inutiles (si no, una cadena de 3 slots no se guardaria)
+    POP lr
+    RET
+trc_no:
+    LI r2, 0                    ; sin cadena equivalente: que no quede nada a medias
+    LI r3, NSLOT
+trc_z:
+    ADDI r3, -1
+    ST r2, r3, P_EST
+    ST r2, r3, P_NC
+    JNZ r3, trc_z
+    POP lr
+    RET
+
 tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
     PUSH lr
     LD r1, r0, TK_CONF
@@ -9122,6 +9181,11 @@ tk_salir:                       ; al terminar: si la persona confirmó la regla,
     CALL puts
     JMP tks_x
 tks_ok:
+    LD r1, r0, DR_SHOW
+    SEQI r1, 1
+    JZ r1, tks_o2
+    CALL tk_recadena            ; tk37: regla de td_dir -> cadena equivalente para poder guardarla
+tks_o2:
     CALL tk_contar
     ST r1, r0, TK_MEM           ; cuántas había antes
     CALL rlib_guardar
