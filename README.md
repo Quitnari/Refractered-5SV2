@@ -109,3 +109,6 @@ El sistema encuentra la regla a partir de ejemplos (1 a 3 entradas) y, desde tk3
 
 ### tk35 (2026-12-18): polinomios de 2 entradas
 El modo teclado deduce ahora reglas de 2 entradas con hasta 2 términos entre `a`, `b`, `a*a`, `b*b`, `a*b` (por ejemplo `5*a*a + 3*b + 40` o `a*b + 200`), con la constante sacada de los ejemplos. En un banco nuevo de 12 polinomios 2D pasó de 5/12 (tk34) a 11/12 (tk35), sin regresión en los bancos anteriores. Límites: sin multiplicadores negativos ni 3 términos. tk34 ya está probado en PC real (`3a²+7a+11`). Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk36 (2026-12-18): multiplicadores negativos y hasta 3 términos
+El modo teclado deduce ahora reglas con signo y hasta 3 términos entre `a`, `b`, `a*a`, `b*b`, `a*b` (por ejemplo `500 - a*a`, `300 - a*a - b`, `2*a*a + 3*b*b + 4*a*b`), con la constante sacada de los ejemplos y el último multiplicador despejado por división exacta. En un banco nuevo de 12 tareas pasó de 3/12 (tk35) a 12/12 (tk36), sin regresión en los bancos anteriores. Detalle en `teclado/sistema_teclado/README.md`.
