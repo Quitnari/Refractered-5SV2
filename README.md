@@ -124,3 +124,6 @@ Con 3 entradas la regla puede mezclar un selector (de las tres o de un par) con 
 
 ### tk40 (2026-12-18): limpieza
 Se elimina `td_q2` (tk35), que quedó cubierto por `td_q3` (tk36): mismos resultados en los 20 bancos y en un barrido de 243 casos, 225 palabras de código liberadas (quedan 1417). Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk41 (2026-12-19): el primer método descubierto por el prototipo, en el kernel
+El sistema reconoce tablas que se repiten (por ejemplo 6, 2, 9, 6, 2, 9, ...) con el método "buscar el período y repetir la tabla" que encontró el prototipo de generación de métodos. La tabla viaja empaquetada en una constante dentro de un módulo de <= 12 palabras. Banco nuevo: 7 periódicas pasan de "No encontré" a correctas; los 20 bancos anteriores sin cambios. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

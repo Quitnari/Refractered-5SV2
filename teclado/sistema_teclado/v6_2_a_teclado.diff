@@ -264,12 +264,12 @@
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
 +.if TECLADO
-+    LD r1, r0, RV_PP
-+    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
-+    JNZ r1, cb_pz
-+.else
      LD r1, r0, RV_PP
++    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
      JNZ r1, cb_pz
++.else
++    LD r1, r0, RV_PP
++    JNZ r1, cb_pz
 +.endif
      LI r1, OP_JNZ
      JMP cb_pw
@@ -627,7 +627,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -8581,6 +9045,4742 @@
+@@ -8581,6 +9045,5016 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -828,7 +828,10 @@
 +    JMP tks_x
 +tks_ok:
 +    LD r1, r0, DR_SHOW
++    MOV r2, r1
++    SEQI r2, 5                  ; tk41: la tabla de td_per tambien intenta convertirse en cadena (a mod 5 sigue guardandose)
 +    SEQI r1, 1
++    OR r1, r2
 +    JZ r1, tks_o2
 +    CALL tk_recadena            ; tk37: regla de td_dir -> cadena equivalente para poder guardarla
 +tks_o2:
@@ -1565,6 +1568,11 @@
 +    LI r1, 0
 +    JMP tkb_f
 +tkb_r:
++    CALL td_per                 ; tk41: tabla que se repite cada k (metodo M1 del prototipo de generacion de metodos)
++    JNZ r1, tkb_rd
++    LI r1, 0
++    JMP tkb_f
++tkb_rd:
 +    CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
 +    JNZ r1, tkb_r0
 +    LI r1, 0
@@ -3472,7 +3480,259 @@
 +    POP lr
 +    RET
 +
++td_per:                         ; tk41: 1 entrada; busca el k mas chico (2..8, 2k <= ejemplos) tal que todas las clases a mod k
++    PUSH lr                     ; aparecen, cada una con >= 2 ejemplos y la misma salida; instala la tabla empaquetada -> r1 = 0
++    CALL base_mision
++    ST r1, r0, TD_B
++    LD r2, r1, 1
++    ST r2, r0, TD_N
++    LD r2, r1, 2
++    ST r2, r0, TD_NT
++    LD r2, r0, TD_N
++    SEQI r2, 1
++    JZ r2, tp_no
++    LI r1, 1
++    ST r1, r0, PER_K
++tp_k:
++    LD r1, r0, PER_K
++    ADDI r1, 1
++    ST r1, r0, PER_K
++    MOV r2, r1
++    SLTI r2, 9
++    JZ r2, tp_no
++    SHLI r1, 1                  ; 2k <= ejemplos de entrenamiento
++    LD r2, r0, TD_NT
++    ADDI r2, 1
++    SLT r1, r2
++    JZ r1, tp_no
++    LI r1, 8                    ; contadores a 0
++tp_z:
++    ADDI r1, -1
++    ST r0, r1, PER_N
++    JNZ r1, tp_z
++    LI r1, 0
++    ST r1, r0, PER_I
++tp_e:                           ; recorrer los ejemplos de entrenamiento
++    LD r1, r0, PER_I
++    LD r2, r0, TD_NT
++    MOV r3, r1
++    SLT r3, r2
++    JZ r3, tp_c
++    CALL td_ex
++    LD r3, r1, 0                ; a
++    LD r4, r1, 1                ; y
++    LD r5, r0, PER_K
++    MOD r3, r5                  ; r3 = clase
++    LD r6, r3, PER_N
++    JNZ r6, tp_e2
++    ST r4, r3, PER_T            ; primera vez: se anota la salida de la clase
++    JMP tp_e3
++tp_e2:
++    LD r7, r3, PER_T
++    SUB r7, r4
++    JNZ r7, tp_k                ; misma clase con otra salida: este k no sirve
++tp_e3:
++    ADDI r6, 1
++    ST r6, r3, PER_N
++    LD r1, r0, PER_I
++    ADDI r1, 1
++    ST r1, r0, PER_I
++    JMP tp_e
++tp_c:                           ; todas las clases con >= 2 ejemplos; minimo y maximo de la tabla
++    LD r1, r0, PER_K
++    LD r5, r0, PER_T            ; r5 = minimo, r6 = maximo
++    MOV r6, r5
++tp_c1:
++    ADDI r1, -1
++    LD r2, r1, PER_N
++    SLTI r2, 2
++    JNZ r2, tp_k
++    LD r2, r1, PER_T
++    MOV r3, r2
++    SLT r3, r5
++    JZ r3, tp_c2
++    MOV r5, r2
++tp_c2:
++    MOV r3, r6
++    SLT r3, r2
++    JZ r3, tp_c3
++    MOV r6, r2
++tp_c3:
++    JNZ r1, tp_c1
++    SUB r6, r5                  ; r6 = rango
++    JZ r6, tp_no                ; constante: no es una tabla (otras etapas)
++    ST r5, r0, PER_M
++    LI r2, 0                    ; b = bits del rango
++tp_b:
++    ADDI r2, 1
++    MOV r3, r6
++    SHR r3, r2
++    JNZ r3, tp_b
++    ST r2, r0, PER_B
++    LD r3, r0, PER_K            ; k*b <= 32
++    MUL r3, r2
++    SLTI r3, 33
++    JZ r3, tp_k
++    LD r1, r0, PER_K            ; C = suma de (T[r] - m) << (r*b)
++    LI r7, 0
++tp_p:
++    ADDI r1, -1
++    LD r3, r1, PER_T
++    SUB r3, r5
++    MOV r4, r1
++    MUL r4, r2
++    SHL r3, r4
++    OR r7, r3
++    JNZ r1, tp_p
++    MOV r1, r7
++    SHRI r1, 16
++    ST r1, r0, PER_CH
++    ANDI r7, 65535
++    ST r7, r0, PER_CL
++    CALL tp_inst
++    JNZ r1, tp_k                ; no paso la comprobacion: probar otro k
++    LI r1, 0
++    POP lr
++    RET
++tp_no:
++    LI r1, 1
++    POP lr
++    RET
++
++tp_inst:                        ; emite LD r2,c0; MODI r2,k; MULI r2,b; LI r1,C (+SHLI/ORI); SHR r1,r2; ANDI r1,2^b-1; +m; ST; RET
++    PUSH lr
++    LI r1, 5
++    ST r1, r0, DR_NEXT
++    CALL td_limpiar
++    LI r1, 0
++    ST r1, r0, PRO_N
++    LI r1, OP_LD
++    LI r2, 2
++    LI r3, 0
++    LI r4, CH
++    CALL emit_i
++    LI r1, OP_MODI
++    LI r2, 2
++    LI r3, 0
++    LD r4, r0, PER_K
++    CALL emit_i
++    LI r1, OP_MULI
++    LI r2, 2
++    LI r3, 0
++    LD r4, r0, PER_B
++    CALL emit_i
++    LD r4, r0, PER_CH
++    JZ r4, tpi_l
++    LI r1, OP_LI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    LI r1, OP_SHLI
++    LI r2, 1
++    LI r3, 0
++    LI r4, 16
++    CALL emit_i
++    LI r1, OP_ORI
++    LI r2, 1
++    LI r3, 0
++    LD r4, r0, PER_CL
++    CALL emit_i
++    JMP tpi_s
++tpi_l:
++    LI r1, OP_LI
++    LI r2, 1
++    LI r3, 0
++    LD r4, r0, PER_CL
++    CALL emit_i
++tpi_s:
++    LI r1, OP_SHR
++    LI r2, 1
++    LI r3, 2
++    LI r4, 0
++    CALL emit_i
++    LI r4, 1                    ; mascara 2^b - 1
++    LD r2, r0, PER_B
++    SHL r4, r2
++    ADDI r4, -1
++    LI r1, OP_ANDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    LD r4, r0, PER_M
++    JZ r4, di_f
++    MOV r1, r4
++    SLTI r1, 32768
++    JZ r1, tpi_g
++    LI r1, OP_ADDI
++    LI r2, 1
++    LI r3, 0
++    CALL emit_i
++    JMP di_f
++tpi_g:                          ; base > 32767: LI r3, m ; ADD r1, r3
++    LI r1, OP_LI
++    LI r2, 3
++    LI r3, 0
++    CALL emit_i
++    LI r1, OP_ADD
++    LI r2, 1
++    LI r3, 3
++    LI r4, 0
++    CALL emit_i
++    JMP di_f
++
++dr_per:                         ; muestra: y = tabla que se repite cada k: T0, T1, ... (segun a mod k)
++    PUSH lr
++    LI r1, str_dr0
++    CALL puts
++    LI r1, str_pr1
++    CALL puts
++    LD r1, r0, PER_K
++    CALL putn
++    LI r1, str_pr2
++    CALL puts
++    LI r1, 0
++    ST r1, r0, PER_I
++dpr_l:
++    LD r1, r0, PER_I
++    LD r2, r0, PER_B
++    MUL r1, r2                  ; T[i] = ((C >> i*b) AND (2^b - 1)) + m
++    LD r3, r0, PER_CH
++    SHLI r3, 16
++    LD r4, r0, PER_CL
++    OR r3, r4
++    SHR r3, r1
++    LI r4, 1
++    SHL r4, r2
++    ADDI r4, -1
++    AND r3, r4
++    LD r4, r0, PER_M
++    ADD r3, r4
++    MOV r1, r3
++    CALL putn
++    LD r1, r0, PER_I
++    ADDI r1, 1
++    ST r1, r0, PER_I
++    LD r2, r0, PER_K
++    SUB r2, r1
++    JZ r2, dpr_f
++    LI r1, str_pr3
++    CALL puts
++    JMP dpr_l
++dpr_f:
++    LI r1, str_pr4
++    CALL puts
++    LD r1, r0, PER_K
++    CALL putn
++    LI r1, str_pr5
++    CALL puts
++    CALL putnl
++    POP lr
++    RET
++
 +dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
++    LD r1, r0, DR_SHOW
++    SEQI r1, 5
++    JNZ r1, dr_per
 +    LD r1, r0, DR_SHOW
 +    SEQI r1, 2
 +    JNZ r1, dr_poly
@@ -3950,6 +4210,15 @@
 +.equ DQ_M1, 0xEC43
 +.equ DQ_M2, 0xEC44
 +.equ DQ_C,  0xEC45
++.equ PER_K,  DQ_I                ; tk41: periodo k de la tabla instalada (en el respaldo de tk_ca)
++.equ PER_B,  DQ_J                ;       bits por entrada
++.equ PER_M,  DQ_M1               ;       valor minimo (base)
++.equ PER_CH, DQ_M2               ;       constante empaquetada: 16 bits altos
++.equ PER_CL, DQ_C                ;       16 bits bajos
++.equ PER_I,  0xECE3              ;       indices de trabajo
++.equ PER_V,  0xECE4
++.equ PER_T,  0xECF0              ;       T[0..7]
++.equ PER_N,  0xECF8              ;       cuantos ejemplos por clase [0..7]
 +.equ DQ_K,  0xEC46
 +.equ DQ_T,  0xEC47
 +.equ DQ_SV, 0xEC48               ; 5 palabras: copia de I, J, M1, M2, C durante una busqueda que puede fallar
@@ -4324,6 +4593,11 @@
 +str_qaa:    .str "a*a"
 +str_qbb:    .str "b*b"
 +str_qab:    .str "a*b"
++str_pr1:    .str "tabla que se repite cada "
++str_pr2:    .str ": "
++str_pr3:    .str ", "
++str_pr4:    .str " (segun a mod "
++str_pr5:    .str ")"
 +str_qmx:    .str "max(a,b)"
 +str_qmn:    .str "min(a,b)"
 +str_qmx3:   .str "max(a,b,c)"
@@ -5370,7 +5644,7 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -8738,6 +13938,16 @@
+@@ -8738,6 +14212,16 @@
  
  imprimir_modulo:                ; r1 = slot
      PUSH lr
@@ -5387,7 +5661,7 @@
      ST r1, r0, V_TMP
      LD r2, r1, P_NC
      SEQI r2, 6
-@@ -8780,9 +13990,26 @@
+@@ -8780,9 +14264,26 @@
      SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
      SEQI r3, 27
      OR r3, r4
@@ -5414,7 +5688,7 @@
  im_ol:
      LD r2, r1, P_NC
      SEQI r2, 13
-@@ -9367,6 +14594,7 @@
+@@ -9367,6 +14868,7 @@
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -5422,7 +5696,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +14954,9 @@
+@@ -9726,6 +15228,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -5432,7 +5706,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +15045,7 @@
+@@ -9814,6 +15319,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -5440,7 +5714,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +15068,7 @@
+@@ -9836,6 +15342,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
