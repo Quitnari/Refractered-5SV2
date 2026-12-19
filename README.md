@@ -121,3 +121,6 @@ La regla puede ser una combinación lineal de `max`, `min` (y, con 3 entradas, d
 
 ### tk39 (2026-12-18): selectores mezclados y max/min de lo aprendido
 Con 3 entradas la regla puede mezclar un selector (de las tres o de un par) con entradas sueltas: `max(a,b) + 2*c`, `max(a,b,c) - c`, `max(a,c) - min(b,c)`. Y `max`/`min` combinan piezas aprendidas en sesiones anteriores: tras enseñar `a mod 7`, sale `max(a mod 7, b mod 7)`. Banco nuevo U: 3/14 -> 12/14 y 0/10 -> 10/10; los 17 bancos anteriores sin cambios. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk40 (2026-12-18): limpieza
+Se elimina `td_q2` (tk35), que quedó cubierto por `td_q3` (tk36): mismos resultados en los 20 bancos y en un barrido de 243 casos, 225 palabras de código liberadas (quedan 1417). Detalle en `teclado/sistema_teclado/README.md`.
