@@ -77,7 +77,6 @@ Dos búsquedas nuevas, solo como último recurso (si todo lo anterior no encuent
 - Costo (peor caso sin solución, 12 ejemplos, simulador): 2 entradas 1,5 -> 2,2 s; 1 entrada 0,63 -> 0,89 s.
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9 casos idénticos a tk25; bancos sin regresión; held-out A 19 -> 20/24, B 23/24, C 20 -> 21/24, D 21 -> 22/24.
 - **Conjunto E (24 tareas nuevas): tk26 18/24 -> tk27 21/24 generalizan.** Siguen sin solución: `(a+b)*(a+b+1)`, `(a+1)^3`, y `si a<8: a+10 sino a*2` sobreajusta (5/6).
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk28: c6 y c7 como operandos de los pasos 2 y 3 (2026-12-16)
@@ -85,7 +84,6 @@ En la cadena de 3 pasos de tk27 el primer paso ahora se guarda en `c6`, el segun
 - Costo: prácticamente igual a tk27 (2 entradas 2,1 s peor caso sin solución; 1 entrada 0,87 s); solo se agregan 3 operandos (filas `c6` y `c7` en la tabla de operandos).
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión (A 20/24, B 23/24, C 21/24, D 22/24).
 - **Conjunto E (ya usado): tk27 21/24 -> tk28 23/24. Conjunto F (24 tareas nuevas): tk27 22/24 -> tk28 24/24 generalizan.**
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk29: condicionales de una entrada con ramas ricas (2026-12-17)
@@ -95,7 +93,6 @@ En la cadena de 3 pasos de tk27 el primer paso ahora se guarda en `c6`, el segun
 - Costo (peor caso sin solución, 1 entrada): 0,85 -> 1,08 s; 2 y 3 entradas sin cambios.
 - TECLADO=0 idéntico a v6.2, MODO=1 idéntico a v3; `probar.sh` 9/9 igual que tk25; bancos sin regresión.
 - **Conjunto G (24 tareas nuevas, 8 por tramos): tk28 17/24 -> tk29 21/24 generalizan.** Quedan: `si a==3: 9 sino a` (no encontrada) y dos con umbral mal ubicado (5/6).
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk30: constantes y módulo deducidos de los datos (2026-12-17)
@@ -107,7 +104,6 @@ Primera etapa de "analizar primero, construir después" dentro del kernel (viene
 - Costo (peor caso sin solución): sin cambio medible (1 entrada 1,1 s; 2 entradas 1,8 s; 3 entradas 3,6 s).
 - TECLADO=0 idéntico a v6.2; MODO=1 idéntico al MODO=1 de v6.2 (nota: el archivo viejo `m1v3.img` ya no coincide ni con v6.2 ni con tk29, así que se compara contra la construcción de v6.2); `probar.sh` 9/9 igual; bancos A–H idénticos a tk29 (sin regresión); QEMU (BIOS) OK con `a*7+340 -> 10 = 410`.
 - **Banco I (16 tareas con constantes grandes: a+340, a*7+340, a mod 23, (a*13+5) mod 31, a xor 200, (a+b*3) mod 17, ...): tk29 2/16 -> tk30 16/16.** Banco escrito antes de medir; el rango de P (+8) se amplió después de ver 2 fallos con +3.
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk31: pregunta activa para umbrales + texto de las reglas deducidas (2026-12-17)
@@ -116,7 +112,6 @@ Primera etapa de "analizar primero, construir después" dentro del kernel (viene
 - Nota: `td_dir` no corre con exactamente 6 ejemplos iniciales (2 reservados -> 4 de entrenamiento < 5); entra desde 7.
 - Medición (usuario simulado que prueba lo sugerido y corrige): bancos A–H, 192 tareas: **176 -> 182** generalizan (11 tareas con hueco, 21 preguntas en total, 1–3 por tarea). Las otras 10 fallas no son de umbral.
 - Sin regresión: bancos A–I idénticos a tk30 cuando no se atiende la sugerencia; `probar.sh` 9/9 igual; TECLADO=0 == v6.2; MODO=1 == v6.2 con MODO=1; QEMU BIOS OK.
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk32: segunda opinión para empates entre reglas distintas (2026-12-17)
@@ -126,7 +121,6 @@ Con 1 entrada, cuando la regla se encuentra en la primera pasada (constantes 0..
 - Limpieza de tk31: `DR_SHOW` y `TK_HINT` se restauran si la búsqueda de `tk_ca` falla (la regla vieja vuelve con su sugerencia y su texto); se quitó un `JMP` muerto en `tk_conf`.
 - Medición (usuario simulado, bancos A–H, 192 tareas): tk30 176 -> tk31 182 -> **tk32 183** generalizan; 12 tareas con pregunta, 22 preguntas. Sin regresión: A–I igual que tk31, `probar.sh` 9/9, TECLADO=0 == v6.2, MODO=1 == v6.2 con MODO=1, QEMU BIOS OK (`a>5`: sugiere 15).
 - Límite honesto: solo ve competidoras de esas dos familias; empates entre reglas de la misma pasada siguen sin detectarse.
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk33: correcciones de la auditoría de tk32 (2026-12-17)
@@ -137,7 +131,6 @@ Una revisión encontró un bug real en tk32 y se corrigió en esta versión:
 - La sugerencia se acota a 59999 (máximo del teclado).
 - Medición (usuario simulado, A–H, 192 tareas): **183 generalizan** (igual que tk32); 26 preguntas en 16 tareas (la mayoría umbrales). Sin regresión: A–I iguales, `probar.sh` 9/9 idéntico a tk30, TECLADO=0 == v6.2, MODO=1, QEMU OK; peor caso sin solución sin cambio (1,2 / 1,7 / 3,5 s).
 - Límite: las 4 tareas periódicas siguen recibiendo 1 pregunta innecesaria (la respuesta confirma la regla, no la cambia).
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - NO probado todavía en PC real.
 
 ## tk34: polinomios de una entrada por diferencias divididas (2026-12-17)
@@ -157,7 +150,6 @@ Nueva etapa `td_q2` (2 entradas), después de `td_poly` y antes de `tk_dos`. Mod
 - Sin regresión: bancos A–K con resultados idénticos a tk34 tarea por tarea; banco L 14/16 igual; `probar.sh` 9/9 igual; TECLADO=0 == v6.2; MODO=1 == v6.2 con MODO=1; 12 salidas al azar con 1/2/3 entradas: no inventa reglas; peor caso sin solución prácticamente igual (2 entradas 1,92 s -> 1,95 s); rollback de `tk_ca` restaura la regla 2D; QEMU BIOS OK (`5a²+3b+40`, 3 4 -> 97). Imagen: 13930 palabras (límite 16384).
 - Auditoría: aprobado por la otra IA. Observó que los buffers `DQA/DQB` (0xEC00..0xEC3F) se solapaban con el final de `SGB` (hasta 0xEC3F); no fallaba porque `tk_segunda` solo corre con 1 entrada y `td_q2` con 2, pero se movieron a 0xEC60/0xEC80 y se repitieron todas las mediciones (resultados idénticos).
 - Límites: sin multiplicadores negativos (`b² - 3a + 200` no se encuentra), sin 3 términos (`a*b + a + b` sigue por `tk_dos`), sin módulo, solo 2 entradas. Quedan sin resolver `max-min de 3`, `mediana de 3` y `max + 2*min` (necesitan selectores dentro de `tk_dos`; se descartó una pasada a medida).
-- Auditoría: aprobada por la otra IA, que señaló un caso de 17 palabras (terna densa con el primer término negativo). Se comprobó que es real y más común de lo que parecía (`700 − 2ab + 3b² + 4a²` no se instalaba). Arreglo: se emiten primero los términos positivos y, si todos son negativos, se parte de `LI r1, c`. Con eso el peor caso es 15–16 palabras; se repitió toda la regresión (resultados idénticos).
 - Probado en PC real junto con tk36 (2026-12-18 14:34): las reglas de 2 términos `5a²+3b+40` y `a*b+200` salen por esta etapa.
 
 ## tk36: multiplicadores con signo y hasta 3 términos (2026-12-18)
@@ -204,4 +196,5 @@ Origen: banco U medido sobre tk38 antes de tocar código, en dos familias separa
 - QEMU BIOS, dos arranques en el mismo disco: arranque 1 enseña `a mod 7` (guardada); arranque 2 `max(p(a),p(b))` -> `pieza levantada ... 10 palabras`, 13 6 -> 6 (sin la memoria da "No encontré").
 - Tamaño: 15192 palabras (1192 libres antes de VARS = 0x4000).
 - Límites: con 3 entradas a lo sumo 2 selectores por regla; sin selectores sobre expresiones (`min(a+1,20)`); `max/min` de piezas solo con una pieza unaria guardada (en frío solo la identidad, que ya cubrían los selectores).
-- NO probado todavía en PC real.
+- Probado en PC real (2026-12-18 ~21:00, 3 de 3, reservados acertados): arranque 1 `a mod 7` (10 ejemplos) -> `y = (a) mod 7`, 13 -> 6, guardada; arranque 2 `max(a mod 7, b mod 7)` (10 ejemplos) -> `Recuerdo 1 regla(s)`, `pieza levantada de la biblioteca ... 10 palabras`, 13 6 -> 6; arranque 3 `max(a,b)+2c` (10 ejemplos) -> `y = max(a,b) + 2*c`, 4 20 8 -> 36.
+- Corrección de documentación: el párrafo de auditoría de tk36 (caso de 17 palabras) había quedado copiado por error en las secciones tk27–tk35; ahora está solo en tk36.
