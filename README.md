@@ -130,3 +130,6 @@ El sistema reconoce tablas que se repiten (por ejemplo 6, 2, 9, 6, 2, 9, ...) co
 
 ### tk42 (2026-12-20): pedir el dato que falta
 Si los ejemplos de una tabla periódica no traen ninguna entrada de una clase, el sistema ya no adivina: muestra la regla que encontró y sugiere "Probame con X" con una entrada de la clase que falta; con la respuesta de la persona instala la tabla correcta. Bancos V y W: 107 -> 116 respuestas correctas de 120; los 20 bancos anteriores sin cambios y sin sugerencias nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk43 (2026-12-20): dos entradas en cruz
+Con 2 entradas, si la búsqueda normal no encuentra nada y los ejemplos forman una cruz (al menos 5 con la misma b, al menos 5 con la misma a y al menos 3 sueltos), el sistema busca una regla de 1 entrada para cada línea, G(a) y H(b), y prueba `y = G(a) + H(b) - c` o `y = G(a) · H(b) / c`; la acepta solo si acierta todos los ejemplos (los sueltos solo comprueban). Banco X nuevo: `per3(a)+b²`, `(a+1)·(b²+1)`, `per4(a)+3b` y `per3(a)·(b+2)` pasan de "No encontré" a correctas; no separables, casi cruz y azar siguen sin salir; los 20 bancos anteriores sin cambios. La cruz no se guarda en la memoria. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
