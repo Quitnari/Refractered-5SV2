@@ -9241,6 +9241,8 @@ tk_salir:                       ; al terminar: si la persona confirmó la regla,
     CALL puts
     JMP tks_x
 tks_ok:
+    LD r1, r0, CZ_ON            ; tk43: la cruz no se guarda (ni tk_recadena ni rlib_guardar)
+    JNZ r1, tks_n5
     LD r1, r0, DR_SHOW
     MOV r2, r1
     SEQI r2, 5                  ; tk41: la tabla de td_per tambien intenta convertirse en cadena (a mod 5 sigue guardandose)
@@ -9256,6 +9258,7 @@ tks_o2:
     LD r2, r0, TK_MEM
     SUB r1, r2
     JNZ r1, tks_g
+tks_n5:
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
     CALL puts
     JMP tks_x
@@ -9637,6 +9640,8 @@ tk_c:
     ST r4, r3, CH
     ST r4, r3, TKS              ; copia: TKN se pisa al leer la corrección
     JNZ r3, tk_c
+    LD r1, r0, CZ_ON            ; tk43: la regla en cruz se calcula con sus dos partes
+    JNZ r1, tk_czq
     CALL tk_detecta
     JZ r1, tk_ok1               ; si la regla tiene un bucle, avisa de entradas mayores a 7
     LD r3, r0, TK_NIN
@@ -9652,6 +9657,7 @@ tk_w2:
     JNZ r3, tk_w
 tk_ok1:
     CALL correr_cadena
+tk_ok2:
     LI r1, str_tka
     CALL puts
     LD r1, r0, CH+7
@@ -9777,6 +9783,10 @@ q3_sv:
     LD r1, r2, Q3_M0
     ST r1, r2, Q3_SV
     JNZ r2, q3_sv
+    LI r1, CZ_ON                ; tk43: copia de la cruz instalada (si la hay)
+    LI r2, CZ_BK
+    LI r3, CZ_TAM
+    CALL copiar
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -9789,6 +9799,10 @@ q3_sv:
     LI r1, TKBK
     LI r2, P_EST
     LI r3, 160
+    CALL copiar
+    LI r1, CZ_BK                ; tk43: vuelve la cruz (si la habia)
+    LI r2, CZ_ON
+    LI r3, CZ_TAM
     CALL copiar
     LD r1, r0, SG_H1            ; la regla vieja vuelve con su sugerencia y su forma de mostrarse
     ST r1, r0, TK_HINT
@@ -9834,7 +9848,7 @@ q3_rs:
     CALL puts
     LI r1, str_tk7
     CALL puts
-    CALL imprimir_cadena
+    CALL tk_ver                 ; tk43
     JMP tk_pr
 tk_cok:
     LI r1, 0
@@ -9952,6 +9966,7 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r1, r0, TK_HINT
     ST r1, r0, PER_SUG          ; tk42
     ST r1, r0, DR_SHOW
+    ST r1, r0, CZ_ON            ; tk43
     LI r1, str_tk6
     CALL puts
 tkb_t:
@@ -10010,10 +10025,13 @@ tkb_r1:
     JMP tkb_f
 tkb_r2:
     LD r2, r0, TK_KM
-    JNZ r2, tkb_f               ; ya se probó con constantes 0..15: no hay regla
+    JNZ r2, tkb_cz              ; ya se probó con constantes 0..15: queda la cruz (tk43)
     LI r2, 1
     ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
     JMP tkb_t
+tkb_cz:
+    CALL tk_cruz                ; tk43: 2 entradas con los ejemplos en cruz -> G(a) y H(b) de 1 entrada
+    JMP tkb_f
 tkb_f:
     JNZ r1, tkb_fx              ; tk42: si la busqueda tuvo exito, no hay otra sugerencia, la regla no es la tabla
     LD r2, r0, PER_SUG          ; y quedan sugerencias en la sesion: se pide un ejemplo de la clase que falta
@@ -14074,7 +14092,9 @@ tk_mostrar:
     PUSH lr
     LI r1, str_tk7
     CALL puts
-    CALL imprimir_cadena
+    CALL tk_ver                 ; tk43: la cruz se muestra con sus dos partes
+    LD r1, r0, CZ_ON
+    JNZ r1, tkm_f               ; tk43: la cruz no respeta los reservados (dice aparte cuantos sueltos acierta)
     LD r1, r0, TK_NT
     JZ r1, tkm_f
     LI r1, str_tkr
@@ -14123,6 +14143,401 @@ str_tke:    .str "Escribi un solo numero: la salida correcta.\n"
 str_tkf:    .str "Ya tengo 20 ejemplos: no puedo agregar mas.\n"
 str_tkg:    .str "(no uso numeros negativos)\n"
 str_tkh:    .str "Con ese ejemplo no encuentro una regla (revisa que sea consistente). Me quedo con la anterior.\n"
+
+; =====================================================================
+;  tk43: DATOS EN CRUZ (2 entradas).  Si toda la búsqueda falló y los ejemplos
+;  forman una cruz (>= 5 con b = b0, >= 5 con a = a0, >= 3 sueltos), se busca
+;  G(a) con la línea b = b0 y H(b) con la línea a = a0 (dos búsquedas de 1
+;  entrada con el mismo ciclo), y se acepta  y = G(a) + H(b) - c  o
+;  y = G(a) * H(b) / c  (c = G(a0) = H(b0)) solo si acierta TODOS los ejemplos.
+;  En cada consulta se corren G y H por separado y se combinan.
+; =====================================================================
+.equ CZ_ON,   0xED00            ; 1 = regla en cruz instalada
+.equ CZ_TIPO, 0xED01            ; 1 = suma, 2 = producto
+.equ CZ_C,    0xED02            ; c = G(a0) = H(b0)
+.equ CZ_A0,   0xED03
+.equ CZ_B0,   0xED04
+.equ CZ_NS,   0xED05            ; ejemplos sueltos (no se usan para buscar G ni H: solo comprueban)
+.equ CZ_X,    0xED06            ; temporales
+.equ CZ_Y,    0xED07
+.equ CZ_GA,   0xED08
+.equ CZ_R,    0xED09
+.equ CZ_I,    0xED0A
+.equ CZ_PT,   0xED0B
+.equ CZ_P,    0xED0C
+.equ CZ_SNH,  0xED0D
+.equ CZ_G,    0xED10            ; regla G: bloque de P_EST (160) + variables con que se muestra (29) = 189 palabras
+.equ CZ_H,    0xEDD0            ; regla H (189)
+.equ CZ_TAM,  397               ; CZ_ON .. fin de CZ_H (0xED00..0xEE8C)
+.equ CZ_MG,   0xEE90            ; copia de MGEN mientras se buscan G y H (96)
+.equ CZ_BK,   0xEF00            ; copia de toda la zona de la cruz para deshacer una corrección (397)
+
+tk_cruz:                        ; -> r1 = 0 si instaló la regla en cruz (CZ_ON = 1)
+    PUSH lr
+    LI r1, 1
+    LD r2, r0, TK_NIN
+    SEQI r2, 2
+    JZ r2, cz_x                 ; solo 2 entradas (las búsquedas de G y H, de 1 entrada, no vuelven a entrar)
+    LD r1, r0, SG_NH
+    ST r1, r0, CZ_SNH
+    LI r1, MGEN
+    LI r2, CZ_MG
+    LI r3, 96
+    CALL copiar                 ; los ejemplos de la persona (vuelven a MGEN al final)
+    LI r1, 0
+    CALL cz_moda                ; a0 = la a más repetida (línea B: a = a0)
+    ST r1, r0, CZ_A0
+    SLTI r2, 5
+    JNZ r2, cz_no
+    LI r1, 1
+    CALL cz_moda                ; b0 = la b más repetida (línea A: b = b0)
+    ST r1, r0, CZ_B0
+    SLTI r2, 5
+    JNZ r2, cz_no
+    LI r3, CZ_MG+4              ; sueltos: a != a0 y b != b0
+    LD r4, r0, TK_K
+    LI r6, 0
+cz_s:
+    LD r5, r3, 0
+    LD r7, r0, CZ_A0
+    SEQ r5, r7
+    LD r7, r3, 1
+    LD r8, r0, CZ_B0
+    SEQ r7, r8
+    OR r5, r7
+    SEQI r5, 0
+    ADD r6, r5
+    ADDI r3, 3
+    ADDI r4, -1
+    JNZ r4, cz_s
+    ST r6, r0, CZ_NS
+    SLTI r6, 3                  ; >= 3 sueltos: con 2 (y salidas 0/1) pasaban reglas casuales (medido: 10 de 100 -> 2 de 100)
+    JNZ r6, cz_no
+    LI r1, 2
+    ST r1, r0, SG_NH            ; sin sugerencias ni segunda opinión dentro de las búsquedas de G y H
+    LI r1, 1
+    ST r1, r0, TK_NIN
+    LI r1, 1                    ; línea A: b = b0 -> G(a)
+    LD r2, r0, CZ_B0
+    LI r3, CZ_G
+    CALL cz_sub
+    JNZ r1, cz_no
+    LI r1, 0                    ; línea B: a = a0 -> H(b)
+    LD r2, r0, CZ_A0
+    LI r3, CZ_H
+    CALL cz_sub
+    JNZ r1, cz_no
+    LI r1, CZ_G                 ; cruce: c = G(a0) tiene que ser H(b0)
+    LD r2, r0, CZ_A0
+    CALL cz_eval
+    ST r1, r0, CZ_C
+    LI r1, CZ_H
+    LD r2, r0, CZ_B0
+    CALL cz_eval
+    LD r2, r0, CZ_C
+    SUB r1, r2
+    JNZ r1, cz_no
+    LI r1, 1
+    ST r1, r0, CZ_TIPO          ; 1 = suma, 2 = producto
+cz_v:
+    CALL cz_valida
+    JZ r1, cz_si
+    LD r1, r0, CZ_TIPO
+    ADDI r1, 1
+    ST r1, r0, CZ_TIPO
+    SEQI r1, 3
+    JZ r1, cz_v
+cz_no:
+    LI r1, 1
+    JMP cz_fin
+cz_si:
+    LI r1, 1
+    ST r1, r0, CZ_ON
+    LI r1, 0
+cz_fin:                         ; todo vuelve como estaba antes de la cruz (cuidado 1 de la revisión)
+    ST r1, r0, CZ_R
+    LI r1, CZ_MG
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    LI r1, 2
+    ST r1, r0, TK_NIN
+    LI r1, 1
+    ST r1, r0, TK_KM
+    LD r1, r0, CZ_SNH
+    ST r1, r0, SG_NH
+    LI r1, 0
+    ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG
+    ST r1, r0, DR_SHOW
+    LD r1, r0, CZ_R
+cz_x:
+    POP lr
+    RET
+
+cz_moda:                        ; r1 = campo (0 = a, 1 = b) -> r1 = el valor más repetido, r2 = cuántas veces
+    LI r9, CZ_MG+4
+    ADD r9, r1
+    MOV r3, r9
+    LD r7, r0, TK_K
+    LI r5, 0
+    LI r6, 0
+cm_i:
+    LD r4, r3, 0
+    LI r2, 0
+    MOV r10, r9
+    LD r8, r0, TK_K
+cm_j:
+    LD r11, r10, 0
+    SEQ r11, r4
+    ADD r2, r11
+    ADDI r10, 3
+    ADDI r8, -1
+    JNZ r8, cm_j
+    MOV r11, r5
+    SLT r11, r2
+    JZ r11, cm_n
+    MOV r5, r2
+    MOV r6, r4
+cm_n:
+    ADDI r3, 3
+    ADDI r7, -1
+    JNZ r7, cm_i
+    MOV r1, r6
+    MOV r2, r5
+    RET
+
+cz_sub:                         ; r1 = campo fijo (0 = a, 1 = b), r2 = su valor, r3 = destino -> r1 = 0 si halló la regla de 1 entrada
+    PUSH lr
+    ST r3, r0, CZ_P
+    LI r3, CZ_MG+4              ; misión de 1 entrada en MGEN: los ejemplos de esa línea (x = el otro campo), sin reservados
+    LD r4, r0, TK_K
+    LI r5, MGEN+4
+    LI r6, 0
+    LI r7, 1
+    SUB r7, r1
+cl_l:
+    MOV r8, r3
+    ADD r8, r1
+    LD r8, r8, 0
+    SEQ r8, r2
+    JZ r8, cl_n
+    MOV r8, r3
+    ADD r8, r7
+    LD r8, r8, 0
+    ST r8, r5, 0
+    LD r8, r3, 2
+    ST r8, r5, 1
+    ADDI r5, 2
+    ADDI r6, 1
+cl_n:
+    ADDI r3, 3
+    ADDI r4, -1
+    JNZ r4, cl_l
+    LI r1, 1
+    ST r1, r0, MGEN+1
+    ST r6, r0, MGEN+2
+    ST r0, r0, MGEN+3
+    LI r1, 0                    ; como una búsqueda nueva: constantes 0..3 primero, sin sugerencias ni regla mostrada
+    ST r1, r0, TK_KM
+    ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG
+    ST r1, r0, DR_SHOW
+    CALL tkb_sub
+    JNZ r1, csb_f
+    LD r1, r0, CZ_P
+    CALL rs_save
+    LI r1, 0
+csb_f:
+    POP lr
+    RET
+tkb_sub:                        ; el ciclo de búsqueda de tk_buscar, sin armar la cabecera ni imprimir
+    PUSH lr
+    JMP tkb_t
+
+rs_save:                        ; r1 = destino: copia la regla instalada (bloque de P_EST + variables con que se muestra)
+    PUSH lr
+    MOV r2, r1
+    LI r1, P_EST
+    LI r3, 160
+    CALL copiar
+    LI r1, DR_M1                ; DR_M1 .. DR_SHOW (12, con TK_HINT)
+    LI r3, 12
+    CALL copiar
+    ST r0, r2, -2               ; la copia lleva TK_HINT = 0: las partes de la cruz no traen sugerencias
+    LI r1, PC0
+    LI r3, 5
+    CALL copiar
+    LI r1, DQ_I
+    LI r3, 5
+    CALL copiar
+    LI r1, Q3_M0
+    LI r3, 7
+    CALL copiar
+    POP lr
+    RET
+
+rs_load:                        ; r1 = origen: instala una regla copiada con rs_save
+    PUSH lr
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+    LI r2, DR_M1
+    LI r3, 12
+    CALL copiar
+    LI r2, PC0
+    LI r3, 5
+    CALL copiar
+    LI r2, DQ_I
+    LI r3, 5
+    CALL copiar
+    LI r2, Q3_M0
+    LI r3, 7
+    CALL copiar
+    POP lr
+    RET
+
+cz_eval:                        ; r1 = regla (CZ_G o CZ_H), r2 = x -> r1 = lo que da esa regla con c0 = x
+    PUSH lr
+    ST r2, r0, CZ_X
+    CALL rs_load
+    LI r2, 0
+    LI r4, 8
+ce_z:
+    ST r2, r4, CH-1
+    ADDI r4, -1
+    JNZ r4, ce_z
+    LD r2, r0, CZ_X
+    ST r2, r0, CH
+    CALL correr_cadena
+    LD r1, r0, CH+7
+    POP lr
+    RET
+
+cz_pred:                        ; r1 = a, r2 = b -> r1 = y de la cruz, r2 = resto de la división (producto; 0 = exacta)
+    PUSH lr
+    ST r2, r0, CZ_Y
+    MOV r2, r1
+    LI r1, CZ_G
+    CALL cz_eval
+    ST r1, r0, CZ_GA
+    LD r2, r0, CZ_Y
+    LI r1, CZ_H
+    CALL cz_eval
+    LD r2, r0, CZ_GA
+    LD r3, r0, CZ_C
+    LD r4, r0, CZ_TIPO
+    SEQI r4, 1
+    JZ r4, cp_m
+    ADD r1, r2
+    SUB r1, r3
+    LI r2, 0
+    JMP cp_f
+cp_m:
+    MUL r1, r2
+    MOV r2, r1
+    MOD r2, r3
+    DIV r1, r3
+cp_f:
+    POP lr
+    RET
+
+cz_valida:                      ; -> r1 = 0 si la cruz (CZ_TIPO) acierta TODOS los ejemplos (líneas, sueltos y reservados)
+    PUSH lr
+    LI r1, 1
+    LD r2, r0, CZ_TIPO
+    SEQI r2, 2
+    LD r3, r0, CZ_C
+    SEQI r3, 0
+    AND r2, r3
+    JNZ r2, cv_f                ; producto con c = 0: no
+    LD r1, r0, TK_K
+    ST r1, r0, CZ_I
+    LI r1, CZ_MG+4
+    ST r1, r0, CZ_PT
+cv_l:
+    LD r3, r0, CZ_PT
+    LD r1, r3, 0
+    LD r2, r3, 1
+    CALL cz_pred
+    LD r3, r0, CZ_PT
+    LD r3, r3, 2
+    SUB r1, r3
+    OR r1, r2                   ; distinto, o división no exacta
+    JNZ r1, cv_f
+    LD r3, r0, CZ_PT
+    ADDI r3, 3
+    ST r3, r0, CZ_PT
+    LD r1, r0, CZ_I
+    ADDI r1, -1
+    ST r1, r0, CZ_I
+    JNZ r1, cv_l
+cv_f:
+    POP lr
+    RET
+
+tk_czq:                         ; consulta con la cruz instalada: a = TKS, b = TKS+1
+    LD r1, r0, TKS
+    LD r2, r0, TKS+1
+    CALL cz_pred
+    ST r1, r0, CH+7
+    JMP tk_ok2
+
+tk_ver:                         ; muestra la regla instalada (la cruz, con sus dos partes)
+    LD r1, r0, CZ_ON
+    JNZ r1, cz_mostrar
+    JMP imprimir_cadena
+
+cz_mostrar:
+    PUSH lr
+    LI r1, str_cz0
+    CALL puts
+    LI r1, str_czs
+    LD r2, r0, CZ_TIPO
+    SEQI r2, 1
+    JNZ r2, czm_1
+    LI r1, str_czp
+czm_1:
+    CALL puts
+    LD r1, r0, CZ_C
+    CALL putn
+    CALL putnl
+    LI r1, str_czg
+    CALL puts
+    LD r1, r0, CZ_B0
+    CALL putn
+    LI r1, str_czd
+    CALL puts
+    LI r1, CZ_G
+    CALL rs_load
+    CALL imprimir_cadena
+    LI r1, str_czh
+    CALL puts
+    LD r1, r0, CZ_A0
+    CALL putn
+    LI r1, str_czb
+    CALL puts
+    LI r1, CZ_H
+    CALL rs_load
+    CALL imprimir_cadena
+    LI r1, str_cv1
+    CALL puts
+    LD r1, r0, CZ_NS
+    CALL putn
+    LI r1, str_cv2
+    CALL puts
+    POP lr
+    RET
+
+str_cz0:    .str "   y = G(a) "
+str_czs:    .str "+ H(b) - "
+str_czp:    .str "* H(b) / "
+str_czg:    .str "   G(a): y con b = "
+str_czd:    .str ":\n"
+str_czh:    .str "   H(b): y con a = "
+str_czb:    .str " (su entrada es b):\n"
+str_cv1:    .str "(ademas acerto "
+str_cv2:    .str " ejemplos sueltos, que no use para buscarla)\n"
 .endif
 
 estado_inicial:

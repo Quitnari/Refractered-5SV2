@@ -228,3 +228,30 @@ Caso: los ejemplos de una tabla periódica no traen ninguna entrada de una clase
 - Costo declarado: con la instalación relajada, algunas funciones periódicas que antes se mostraban como fórmula (2a mod 5 + 1, a² mod 7, a mod 5 con 13–16 ejemplos) ahora se muestran como tabla; las predicciones son las mismas y en la memoria se guardan como cadena (tk_recadena).
 - Tamaño: 15258 -> 15322 palabras (1062 libres).
 - NO probado todavía en PC real (pruebas físicas agrupadas por hitos, acordado).
+
+## tk43: datos en cruz para 2 entradas (G(a) + H(b) o G(a) · H(b)) (2026-12-20)
+Caso: funciones de 2 entradas que se separan en una parte de a y otra de b, como `per3(a) + b²` o `(a+1)·(b²+1)`. La búsqueda de 2 entradas no las encontraba ("No encontré"), aunque cada parte por separado sí sale con los métodos de 1 entrada. Viene de la fase 2C del prototipo (`metodos/`); se adoptó la forma que propuso la otra IA: correr G y H por separado en cada consulta, sin fundirlas en módulos.
+- **Cuándo**: solo con 2 entradas y solo cuando TODA la búsqueda normal falló (después de la pasada con constantes 0..15). Por construcción, nada de lo que hoy sale cambia.
+- **Qué datos hacen falta (la "cruz")**: a0 = la a más repetida y b0 = la b más repetida; al menos 5 ejemplos con b = b0 (línea A), al menos 5 con a = a0 (línea B) y **al menos 3 sueltos** (a distinta de a0 y b distinta de b0). Los sueltos no se usan para buscar: solo comprueban.
+- **Cómo**: con la línea A se arma una misión de 1 entrada (x = a) y se busca G con el mismo ciclo de siempre; con la línea B, H (x = b). Después c = G(a0), que tiene que coincidir con H(b0). Se prueba `y = G(a) + H(b) - c` y, si no, `y = G(a) · H(b) / c` (c != 0, división exacta). Se acepta solo si acierta TODOS los ejemplos.
+- **Cuidados pedidos por la otra IA**: antes de buscar G y antes de buscar H se reinician TK_KM, TK_HINT, PER_SUG y DR_SHOW, y SG_NH = 2 mientras tanto (sin segunda opinión ni sugerencias adentro); al terminar todo vuelve como estaba (ejemplos, entradas, SG_NH) y TK_HINT = 0. Al salir, si la regla es una cruz no se llama a `tk_recadena` ni a `rlib_guardar` (mensaje "esta regla no se guarda"). Todo vive en 0xED00..0xF08C (memoria libre): CZ_G y CZ_H (189 palabras cada una: bloque de P_EST + variables con que se muestra), copia de MGEN y copia de toda la zona para deshacer una corrección.
+- **Cómo se ve**:
+```
+Encontre una regla:
+   y = G(a) + H(b) - 8
+   G(a): y con b = 2:
+   slot 0: deducida de los datos: y = tabla que se repite cada 3: 8, 4, 11 (segun a mod 3)
+   H(b): y con a = 3 (su entrada es b):
+   slot 0: c0 MUL c0 -> c7
+   slot 1: c7 ADD 3 -> c7
+   slot 2: c7 ADD 1 -> c7
+(ademas acerto 4 ejemplos sueltos, que no use para buscarla)
+```
+  (en H, la entrada que aparece como `a` o `c0` es b). Con la cruz no se muestra la nota de los 2 ejemplos reservados: la cruz usa todos los ejemplos, y en su lugar dice cuántos sueltos acierta.
+- **Cambio respecto del diseño aprobado**: se pedían >= 2 sueltos; con salidas 0/1 al azar en forma de cruz eso dejaba pasar 10 reglas casuales de 100 (8 de ellas con exactamente 2 sueltos). Con >= 3: 4 de 100 en semillas nuevas. Las tareas del banco no cambian (todas traen 4 sueltos).
+- Medición (banco X nuevo, 12 tareas, escrito y con hash antes de implementar): las 4 tareas objetivo pasan de "No encontré" a 4/4: `per3(a)+b²` (suma), `(a+1)·(b²+1)` (producto), `per4(a)+3b` (suma, con el punto de cruce), `per3(a)·(b+2)` (producto). No separable (`per3(a)·b + a²`), casi cruz (líneas de 4) y azar: siguen "No encontré". Las 5 que ya salían, iguales. Banco 5 del prototipo (disposición en cruz): de 4/7 a 6/7 (`3^b + a` sigue sin salir: H necesita 3^b y el método geométrico no está en el kernel).
+- Sin regresión: 20 bancos A–U idénticos (la cruz no se activó nunca, mismas 21 sugerencias); bancos V+W con el arnés de la sugerencia: idénticos (116/120); `probar.sh` 9/9; TECLADO=0 == v6.2; MODO=1 intacto; 100 sesiones de 2 entradas al azar: mismas reglas casuales. Confirmar una cruz y salir deja el disco idéntico byte a byte (la memoria de reglas no cambia; la sesión siguiente recuerda lo mismo). Corrección imposible con la cruz instalada: se deshace y la cruz sigue respondiendo bien. QEMU BIOS con el flujo completo (20, corrección imposible, 144).
+- Tiempo: igual cuando no hay cruz; con datos en cruz se suman las dos búsquedas de 1 entrada: peor caso medido +0,7 s en el simulador (G sale y H no).
+- Límites: la cruz no se guarda en la memoria de reglas; hay que dar los ejemplos en cruz (no hay una pregunta que los pida); con salidas 0/1 puede salir una regla casual (4 de 100 al azar; las reglas casuales con 0/1 ya existían por la búsqueda normal: 24 de esas 100); con la cruz no se muestra el aviso de bucles; con c = 0 se ve `- 0`.
+- Tamaño: 15322 -> 15831 palabras (553 libres).
+- NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
