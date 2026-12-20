@@ -9950,6 +9950,7 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     LI r1, 0
     ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
     ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG          ; tk42
     ST r1, r0, DR_SHOW
     LI r1, str_tk6
     CALL puts
@@ -10014,6 +10015,22 @@ tkb_r2:
     ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
     JMP tkb_t
 tkb_f:
+    JNZ r1, tkb_fx              ; tk42: si la busqueda tuvo exito, no hay otra sugerencia, la regla no es la tabla
+    LD r2, r0, PER_SUG          ; y quedan sugerencias en la sesion: se pide un ejemplo de la clase que falta
+    JZ r2, tkb_fx
+    LD r3, r0, TK_HINT
+    JNZ r3, tkb_fx
+    LD r3, r0, DR_SHOW
+    SEQI r3, 5
+    JNZ r3, tkb_fx
+    LD r3, r0, SG_NH
+    MOV r4, r3
+    SLTI r4, 2
+    JZ r4, tkb_fx
+    ST r2, r0, TK_HINT
+    ADDI r3, 1
+    ST r3, r0, SG_NH
+tkb_fx:
     POP lr
     RET
 
@@ -11919,6 +11936,8 @@ tp_k:
     ADDI r2, 1
     SLT r1, r2
     JZ r1, tp_no
+    LI r1, 65535                ; tk42: menor entrada de los ejemplos
+    ST r1, r0, PER_V
     LI r1, 8                    ; contadores a 0
 tp_z:
     ADDI r1, -1
@@ -11934,6 +11953,12 @@ tp_e:                           ; recorrer los ejemplos de entrenamiento
     JZ r3, tp_c
     CALL td_ex
     LD r3, r1, 0                ; a
+    LD r6, r0, PER_V
+    MOV r7, r3
+    SLT r7, r6
+    JZ r7, tp_mv
+    ST r3, r0, PER_V
+tp_mv:
     LD r4, r1, 1                ; y
     LD r5, r0, PER_K
     MOD r3, r5                  ; r3 = clase
@@ -11952,15 +11977,22 @@ tp_e3:
     ADDI r1, 1
     ST r1, r0, PER_I
     JMP tp_e
-tp_c:                           ; todas las clases con >= 2 ejemplos; minimo y maximo de la tabla
+tp_c:                           ; tk42: r7 = clases faltantes, r8 = clases con un solo ejemplo; r5/r6 = minimo/maximo de las presentes
+    LI r5, 65535
+    LI r6, 0
+    LI r7, 0
+    LI r8, 0
     LD r1, r0, PER_K
-    LD r5, r0, PER_T            ; r5 = minimo, r6 = maximo
-    MOV r6, r5
 tp_c1:
     ADDI r1, -1
     LD r2, r1, PER_N
-    SLTI r2, 2
-    JNZ r2, tp_k
+    JNZ r2, tp_c0
+    ADDI r7, 1                  ; clase faltante (se recuerda para la sugerencia)
+    ST r1, r0, PER_I
+    JMP tp_c3
+tp_c0:
+    SEQI r2, 1
+    ADD r8, r2
     LD r2, r1, PER_T
     MOV r3, r2
     SLT r3, r5
@@ -11973,7 +12005,15 @@ tp_c2:
     MOV r6, r2
 tp_c3:
     JNZ r1, tp_c1
-    SUB r6, r5                  ; r6 = rango
+    SUB r6, r5                  ; r6 = rango de las presentes
+    JNZ r7, tp_par              ; falta alguna clase: no se instala (no se inventa)
+    MOV r2, r8                  ; a lo sumo 1 clase con un solo ejemplo (la que aporta la persona al responder la sugerencia) ...
+    SLTI r2, 2
+    JZ r2, tp_k
+    LD r2, r0, PER_K            ; ... y al menos 2 clases con >= 2 ejemplos
+    SUB r2, r8
+    SLTI r2, 2
+    JNZ r2, tp_k
     JZ r6, tp_no                ; constante: no es una tabla (otras etapas)
     ST r5, r0, PER_M
     LI r2, 0                    ; b = bits del rango
@@ -12008,6 +12048,35 @@ tp_p:
     LI r1, 0
     POP lr
     RET
+tp_par:                         ; tk42: falta exactamente 1 clase, ninguna con un solo ejemplo, k >= 3, no constante ->
+    SEQI r7, 1                  ; sugerencia: la menor entrada >= la menor de los ejemplos que cae en la clase que falta
+    JZ r7, tp_k
+    JNZ r8, tp_k
+    JZ r6, tp_k
+    LD r2, r0, PER_K
+    SLTI r2, 3
+    JNZ r2, tp_k
+    LD r2, r0, PER_SUG
+    JNZ r2, tp_k                ; ya hay una (de un k mas chico)
+    LD r2, r0, PER_K
+    LD r3, r0, PER_V            ; X = minx - (minx mod k) + c ; si X < minx, X = X + k
+    MOV r4, r3
+    MOD r4, r2
+    SUB r3, r4
+    LD r4, r0, PER_I
+    ADD r3, r4
+    LD r4, r0, PER_V
+    MOV r5, r3
+    SLT r5, r4
+    JZ r5, tp_px
+    ADD r3, r2
+tp_px:
+    MOV r5, r3                  ; el teclado no acepta mas de 59999
+    SLTI r5, 60000
+    JZ r5, tp_k
+    ADDI r3, 1
+    ST r3, r0, PER_SUG
+    JMP tp_k
 tp_no:
     LI r1, 1
     POP lr
@@ -12630,7 +12699,8 @@ str_drc3:   .str ")*a"
 .equ PER_CH, DQ_M2               ;       constante empaquetada: 16 bits altos
 .equ PER_CL, DQ_C                ;       16 bits bajos
 .equ PER_I,  0xECE3              ;       indices de trabajo
-.equ PER_V,  0xECE4
+.equ PER_V,  0xECE4               ;       menor entrada de los ejemplos (tk42)
+.equ PER_SUG, 0xECE5              ; tk42: sugerencia X+1 de una entrada de la clase que falta (0 = ninguna)
 .equ PER_T,  0xECF0              ;       T[0..7]
 .equ PER_N,  0xECF8              ;       cuantos ejemplos por clase [0..7]
 .equ DQ_K,  0xEC46
