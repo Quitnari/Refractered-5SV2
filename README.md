@@ -127,3 +127,6 @@ Se elimina `td_q2` (tk35), que quedó cubierto por `td_q3` (tk36): mismos result
 
 ### tk41 (2026-12-19): el primer método descubierto por el prototipo, en el kernel
 El sistema reconoce tablas que se repiten (por ejemplo 6, 2, 9, 6, 2, 9, ...) con el método "buscar el período y repetir la tabla" que encontró el prototipo de generación de métodos. La tabla viaja empaquetada en una constante dentro de un módulo de <= 12 palabras. Banco nuevo: 7 periódicas pasan de "No encontré" a correctas; los 20 bancos anteriores sin cambios. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk42 (2026-12-20): pedir el dato que falta
+Si los ejemplos de una tabla periódica no traen ninguna entrada de una clase, el sistema ya no adivina: muestra la regla que encontró y sugiere "Probame con X" con una entrada de la clase que falta; con la respuesta de la persona instala la tabla correcta. Bancos V y W: 107 -> 116 respuestas correctas de 120; los 20 bancos anteriores sin cambios y sin sugerencias nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
