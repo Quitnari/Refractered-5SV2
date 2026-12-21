@@ -9872,22 +9872,41 @@ tk_eof:
     ST r1, r0, POWER
     HALT
 
-tk_detecta:                     ; r1 = 1 si algún módulo activo es un bucle (contador con ANDI BUCLE_M)
-    LI r2, NSLOT
+tk_detecta:                     ; r1 = 1 si algún módulo activo tiene un bucle: ANDI c, BUCLE_M seguido de JZ c
+    LI r2, NSLOT                ; (tk44: en cualquier lugar del módulo, no solo en la 3ª palabra)
 tkd_l:
     ADDI r2, -1
     LD r3, r2, P_EST
     JZ r3, tkd_n
+    LD r7, r2, P_NC             ; r7 = palabras desde w hasta el final: hacen falta 2 (w y w+1)
     MOV r4, r2
     SHLI r4, 4
-    LD r5, r4, P_MODS+2
+tkd_w:
+    MOV r3, r7
+    SLTI r3, 2
+    JNZ r3, tkd_n
+    LD r5, r4, P_MODS
     MOV r6, r5
     SHRI r6, 24
     SEQI r6, OP_ANDI
-    JZ r6, tkd_n
-    ANDI r5, 65535
-    SEQI r5, BUCLE_M
-    JNZ r5, tkd_si
+    JZ r6, tkd_x
+    MOV r6, r5
+    ANDI r6, 65535
+    SEQI r6, BUCLE_M
+    JZ r6, tkd_x
+    SHRI r5, 20
+    ANDI r5, 15                 ; registro del ANDI
+    LI r3, OP_JZ
+    SHLI r3, 4
+    OR r3, r5
+    LD r6, r4, P_MODS+1
+    SHRI r6, 20                 ; op y registro de la palabra siguiente
+    SEQ r3, r6
+    JNZ r3, tkd_si
+tkd_x:
+    ADDI r4, 1
+    ADDI r7, -1
+    JMP tkd_w
 tkd_n:
     JNZ r2, tkd_l
     LI r1, 0
@@ -12822,6 +12841,9 @@ t3_d:
 
 dq_tv:                          ; r1 = termino, r2 = k -> r1 = valor del termino en el ejemplo k
     MOV r5, r1
+    SLTI r5, 16
+    JZ r5, dv_g                 ; tk44
+    MOV r5, r1
     SLTI r5, 6
     JZ r5, dq_tv3               ; terminos 6, 7, 8 (max, min, suma)
     LD r3, r2, DX0
@@ -12864,6 +12886,9 @@ dq_emt:                         ; emite el termino DQ_T en el registro DQ_R, mul
     PUSH lr
     LD r1, r0, DQ_R
     ST r1, r0, DQ_RS
+    LD r1, r0, DQ_T
+    SLTI r1, 16
+    JZ r1, de_g                 ; tk44: r^a / r^b (bucle)
     LD r1, r0, DQ_T
     SLTI r1, 6
     JNZ r1, de_old
@@ -13014,6 +13039,9 @@ de_f:
 dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
     PUSH lr
     ST r1, r0, DQ_T
+    MOV r3, r1
+    SLTI r3, 16
+    JZ r3, pm_g                 ; tk44
     SLTI r1, 9
     JNZ r1, pm_0
     LD r1, r0, DQ_T             ; tk39: 9..15 (solo con 3 entradas)
@@ -13092,6 +13120,8 @@ pm_p:
     CALL puts
     POP lr
     RET
+str_qga:    .str "^a"
+str_qgb:    .str "^b"
 str_qaa:    .str "a*a"
 str_qbb:    .str "b*b"
 str_qab:    .str "a*b"
@@ -13178,7 +13208,7 @@ td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*
     LD r2, r0, TD_NT
     SLTI r2, 5
     JNZ r2, q3_no
-    LI r1, 67
+    LI r1, 82                   ; tk44: 67 filas de q3_tab + 15 geometricas generadas
     ST r1, r0, Q3_NS
 q3_ns:
     LI r1, 0
@@ -13209,6 +13239,9 @@ q3_f1:
     ST r1, r0, Q3_S
 q3_set:
     LD r1, r0, Q3_S
+    MOV r3, r1
+    SLTI r3, 67
+    JZ r3, q3_geo               ; tk44: las filas 67..81 (geometricas) no estan en la tabla
     MULI r1, 3
     LI r2, q3_tab
     ADD r1, r2
@@ -13218,6 +13251,7 @@ q3_set:
     ST r2, r0, Q3_T1
     LD r2, r1, 2
     ST r2, r0, Q3_T2
+q3_set2:
     LD r2, r0, Q3_T1            ; las ternas piden >= 6 ejemplos de entrenamiento
     SEQI r2, 5
     JNZ r2, q3_np
@@ -13226,14 +13260,15 @@ q3_set:
     JNZ r2, q3_nxs
 q3_np:
     LD r2, r0, TD_N             ; terminos que no sirven: 1 entrada -> los que usan b (1, 3, 4, 6, 7, 8);
-    LI r7, 65498                ; tk39: terminos 0..15. 1 entrada: 1,3,4,6..15 ; 2 entradas: 8..15 ; 3 entradas: a*a, b*b, a*b
+    LIW r7, 0xFF00FFDA          ; tk39: terminos 0..15. 1 entrada: 1,3,4,6..15 ; 2 entradas: 8..15 ; 3 entradas: a*a, b*b, a*b
+                                ; tk44: 16..23 = r^a, 24..31 = r^b: 1 entrada prohibe r^b ; 3 entradas, todos
     SEQI r2, 1
     JNZ r2, q3_mk
     LD r2, r0, TD_N
     LI r7, 65280
     SEQI r2, 2
     JNZ r2, q3_mk
-    LI r7, 28
+    LIW r7, 0xFFFF001C
 q3_mk:
     LI r5, 0
 q3_b:
@@ -13476,6 +13511,9 @@ i3_s:
     LD r3, r5, Q3_T0
     SLTI r3, 6
     JNZ r3, i3_s1
+    LD r3, r5, Q3_T0            ; tk44: r^a / r^b no son max/min
+    SLTI r3, 16
+    JZ r3, i3_s1
     LI r6, 1
 i3_s1:
     ADDI r5, 1
@@ -14538,6 +14576,131 @@ str_czh:    .str "   H(b): y con a = "
 str_czb:    .str " (su entrada es b):\n"
 str_cv1:    .str "(ademas acerto "
 str_cv2:    .str " ejemplos sueltos, que no use para buscarla)\n"
+
+; =====================================================================
+;  tk44: TERMINOS GEOMETRICOS en td_q3.  t = 16 + (r - 2) es r^a ; t = 24 + (r - 2) es r^b ; r = 2..6.
+;  Filas 67..81 (generadas): (r^a, nulo, a), (r^a, nulo, b), (r^b, nulo, a)  ->  y = m*r^x + n*(a o b) + c
+;  El modulo calcula r^(x AND 15) con el bucle que acepta el verificador:
+;     LD r3, c0|c1 ; LI R, |m| ; ANDI r3, 15 ; JZ r3, +3 ; t: MULI R, r ; ADDI r3, -1 ; JNZ r3, t
+;  salvo r = 2, que va sin bucle y vale hasta x = 31 (como las cadenas con SHL):  LD r3, c0|c1 ; LI R, |m| ; SHL R, r3
+; =====================================================================
+q3_geo:                         ; r1 = Q3_S (67..81): s = Q3_S - 67, g = s mod 5 (r = g + 2), tipo = s div 5
+    ADDI r1, -67
+    MOV r2, r1
+    MODI r2, 5
+    DIVI r1, 5
+    ADDI r2, 16                 ; r^a
+    MOV r3, r1
+    SEQI r3, 2
+    SHLI r3, 3
+    ADD r2, r3                  ; tipo 2: r^b
+    ST r2, r0, Q3_T0
+    LI r2, 5
+    ST r2, r0, Q3_T1
+    SEQI r1, 1                  ; el otro termino: b en el tipo 1, a en los otros
+    ST r1, r0, Q3_T2
+    JMP q3_set2
+
+dv_g:                           ; (de dq_tv) r1 = termino geometrico, r2 = k -> r1 = r^(x AND 15) en 32 bits
+    LD r3, r2, DX0
+    MOV r5, r1
+    SLTI r5, 24
+    JNZ r5, dv_g1
+    LD r3, r2, DX1
+dv_g1:
+    ANDI r1, 7                  ; r - 2 (16 y 24 son multiplos de 8)
+    ADDI r1, 2
+    LI r4, 1
+    MOV r5, r1
+    SEQI r5, 2
+    JZ r5, dv_g0
+    SHL r4, r3                  ; r = 2: 1 << (x AND 31), igual que el SHL del modulo
+    JMP dv_g3
+dv_g0:
+    ANDI r3, 15
+dv_g2:
+    JZ r3, dv_g3
+    MUL r4, r1
+    ADDI r3, -1
+    JMP dv_g2
+dv_g3:
+    MOV r1, r4
+    RET
+
+de_g:                           ; (de dq_emt) |m| * r^x en el registro DQ_R, contador r3
+    LI r4, CH
+    LD r1, r0, DQ_T
+    SLTI r1, 24
+    JNZ r1, de_g1
+    LI r4, CH+1
+de_g1:
+    LI r1, OP_LD                ; LD r3, r0, c0|c1
+    LI r2, 3
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_LI                ; LI R, |m|
+    LD r2, r0, DQ_R
+    LI r3, 0
+    LD r4, r0, DQ_MU
+    CALL emit_i
+    LD r1, r0, DQ_T
+    ANDI r1, 7
+    JNZ r1, de_g2
+    LI r1, OP_SHL               ; r = 2: SHL R, r3 (sin bucle)
+    LD r2, r0, DQ_R
+    LI r3, 3
+    LI r4, 0
+    CALL emit_i
+    JMP de_f
+de_g2:
+    LI r1, OP_ANDI              ; ANDI r3, 15
+    LI r2, 3
+    LI r3, 0
+    LI r4, BUCLE_M
+    CALL emit_i
+    LI r1, OP_JZ                ; JZ r3, +3 (con 0 no entra)
+    LI r2, 3
+    LI r3, 0
+    LI r4, 3
+    CALL emit_i
+    LD r4, r0, DQ_T             ; t: MULI R, r
+    ANDI r4, 7
+    ADDI r4, 2
+    LI r1, OP_MULI
+    LD r2, r0, DQ_R
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_ADDI              ; ADDI r3, -1
+    LI r2, 3
+    LI r3, 0
+    LI r4, 65535
+    CALL emit_i
+    LI r1, OP_JNZ               ; JNZ r3, t
+    LI r2, 3
+    LI r3, 0
+    LI r4, 65533
+    CALL emit_i
+    JMP de_f
+
+pm_g:                           ; (de dq_pm) "m*r^a" / "m*r^b" (sin "1*")
+    MOV r3, r2
+    SEQI r3, 1
+    JNZ r3, pm_g1
+    MOV r1, r2
+    CALL putn
+    LI r1, str_drt
+    CALL puts
+pm_g1:
+    LD r1, r0, DQ_T
+    ANDI r1, 7
+    ADDI r1, 2
+    CALL putn
+    LI r1, str_qga
+    LD r2, r0, DQ_T
+    SLTI r2, 24
+    JNZ r2, pm_p
+    LI r1, str_qgb
+    JMP pm_p
 .endif
 
 estado_inicial:
