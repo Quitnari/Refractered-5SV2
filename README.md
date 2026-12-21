@@ -133,3 +133,6 @@ Si los ejemplos de una tabla periódica no traen ninguna entrada de una clase, e
 
 ### tk43 (2026-12-20): dos entradas en cruz
 Con 2 entradas, si la búsqueda normal no encuentra nada y los ejemplos forman una cruz (al menos 5 con la misma b, al menos 5 con la misma a y al menos 3 sueltos), el sistema busca una regla de 1 entrada para cada línea, G(a) y H(b), y prueba `y = G(a) + H(b) - c` o `y = G(a) · H(b) / c`; la acepta solo si acierta todos los ejemplos (los sueltos solo comprueban). Banco X nuevo: `per3(a)+b²`, `(a+1)·(b²+1)`, `per4(a)+3b` y `per3(a)·(b+2)` pasan de "No encontré" a correctas; no separables, casi cruz y azar siguen sin salir; los 20 bancos anteriores sin cambios. La cruz no se guarda en la memoria. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk44 (2026-12-21): potencias
+El sistema encuentra reglas con una potencia de base 2 a 6, como `5*3^x`, `2*3^x+10`, `3^x+2x+7`, `7*2^x+50` o `3^b+a`, aunque los ejemplos no vengan de a uno. Es el método geométrico del prototipo, metido como términos nuevos del resolvedor que el kernel ya tenía. Banco Y nuevo: las 16 tareas objetivo pasan de "No encontré" a correctas; trampas y bancos anteriores sin cambios. Con base 3 a 6 vale para x hasta 15 (después avisa). Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
