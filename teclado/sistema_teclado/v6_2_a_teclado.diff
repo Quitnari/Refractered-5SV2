@@ -1,5 +1,5 @@
 --- k_v6_2.asm	2026-12-20 05:19:44.672998760 -0300
-+++ kernel.asm	2026-12-21 00:21:17.245102406 -0300
++++ kernel.asm	2026-12-21 01:46:54.102810254 -0300
 @@ -37,6 +37,12 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -43,11 +43,35 @@
 +.if TECLADO
 +    CALL tk_iniciar
 +    CALL modo_teclado           ; no vuelve: apaga al terminar
-+.endif
++.else                           ; tk45: el ciclo de MODO=0 solo se arma sin TECLADO
      CALL cargar_estado
      JNZ r1, m_rest
      LI r1, str_nuevo
-@@ -2619,6 +2641,18 @@
+@@ -462,6 +484,7 @@
+     LI r1, 1
+     ST r1, r0, POWER
+     HALT
++.endif                          ; tk45
+ 
+ ; =====================================================================
+ ;  CONSOLA
+@@ -1780,6 +1803,7 @@
+ ;     ST  r1, c<dst>        ; salida
+ ;     RET
+ ; =====================================================================
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ proponer:
+     PUSH lr
+     LI r1, 0
+@@ -2475,6 +2499,7 @@
+     CALL b_dst
+     ST r1, r0, PRO_W+6
+     JMP pr_fin
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ ; =====================================================================
+ ;  CONSTRUCCIÓN VORAZ: de a un módulo, la MEJOR extensión (búsqueda exhaustiva)
+@@ -2619,6 +2644,18 @@
      LD r5, r0, V_ETMP
      SEQI r5, 0
      ST r5, r3, 5                ; palabra 5 = 1 si el verificador lo aceptó
@@ -66,7 +90,7 @@
      MOV r2, r3
      LI r1, PRO_W
      LI r3, 5
-@@ -2707,6 +2741,9 @@
+@@ -2707,6 +2744,9 @@
      LI r1, 0
      ST r1, r0, V_DOS
      ST r1, r0, V_ES
@@ -76,7 +100,7 @@
  bp_s:
      LI r1, 0
      ST r1, r0, V_EO
-@@ -2716,7 +2753,41 @@
+@@ -2716,7 +2756,41 @@
  bp_p:
      LD r1, r0, V_PA
      ST r1, r0, V_SLOT
@@ -118,7 +142,7 @@
      CALL aplicar                ; con verificación
      JNZ r1, bp_nx
      LI r1, 0
-@@ -2805,19 +2876,56 @@
+@@ -2805,19 +2879,56 @@
      LD r1, r0, V_EP2
      ADDI r1, 1
      ST r1, r0, V_EP2
@@ -175,7 +199,7 @@
  bpr_f:
      POP lr
      RET
-@@ -4159,6 +4267,15 @@
+@@ -4159,6 +4270,15 @@
      LI r3, 0
      CALL armar
      ST r1, r0, PRO_W
@@ -191,7 +215,7 @@
      LD r1, r0, V_EO
      MOV r2, r1
      SLTI r2, 7
-@@ -4737,6 +4854,43 @@
+@@ -4737,6 +4857,43 @@
      ST r1, r0, V_LPC
      RET
  
@@ -235,7 +259,7 @@
  cand_mapred:                    ; c7 = op2( f(c0), f(c1), ... )  con f = identidad (RV_F = RL_N) o una pieza unaria
      PUSH lr
      LI r1, 0
-@@ -4771,6 +4925,14 @@
+@@ -4771,6 +4928,14 @@
  cmr_c:
      LD r1, r0, RV_I
      JZ r1, cmr_n
@@ -250,7 +274,7 @@
      LI r1, 1
      ST r1, r0, RV_ACC
      LI r1, 2
-@@ -4945,7 +5107,7 @@
+@@ -4945,7 +5110,7 @@
      LI r1, OP_ANDI
      LI r2, 3
      LI r3, 0
@@ -259,7 +283,7 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -4964,21 +5126,41 @@
+@@ -4964,21 +5129,41 @@
      CALL emit_piece
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
@@ -301,7 +325,7 @@
      LI r1, 5
      ST r1, r0, RV_TMP
      LD r1, r0, RV_O
-@@ -5040,6 +5222,17 @@
+@@ -5040,6 +5225,17 @@
      LI r1, 0
      ST r1, r0, RV_O
  emr_o:
@@ -319,7 +343,7 @@
      LD r1, r0, RV_O
      CALL rl_cls
      ANDI r1, 2
-@@ -5058,7 +5251,11 @@
+@@ -5058,7 +5254,11 @@
      LD r1, r0, RV_O
      ADDI r1, 1
      ST r1, r0, RV_O
@@ -331,7 +355,23 @@
      JNZ r1, emr_o
  emr_fn:
      LD r1, r0, RV_F
-@@ -5214,7 +5411,11 @@
+@@ -5083,6 +5283,7 @@
+     LI r1, 1
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ rl_ocupadas:                    ; r1 = cuántas entradas de P_RLIB están en uso
+     LI r2, 0
+     LI r3, 0
+@@ -5099,6 +5300,7 @@
+     JNZ r1, ro_l
+     MOV r1, r2
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ enum_pares:
+     PUSH lr
+@@ -5214,7 +5416,11 @@
      LD r1, r0, RV_PP
      ADDI r1, 1
      ST r1, r0, RV_PP
@@ -343,7 +383,7 @@
      JNZ r1, eb_p
      LD r1, r0, RV_M
      ADDI r1, 1
-@@ -5237,11 +5438,261 @@
+@@ -5237,11 +5443,261 @@
      POP lr
      RET
  
@@ -605,7 +645,23 @@
      POP lr
      RET
  
-@@ -5947,8 +6398,21 @@
+@@ -5528,6 +5984,7 @@
+ .equ RV_NT,     VARS+198         ; cantidad de términos
+ .equ RV_TT,     VARS+215         ; hasta 6 pares (a,b)
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
+     PUSH lr
+     ST r1, r0, V_GLR
+@@ -5659,6 +6116,7 @@
+     CALL cand_pares
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ IMMOP:      .word OP_ADDI, OP_ADDI, OP_MULI, OP_ANDI, OP_ORI, OP_XORI, OP_SHLI, OP_SHRI, OP_MODI, OP_SLTI, OP_SEQI, OP_DIVI
+ .endif
+@@ -5947,8 +6405,21 @@
      JNZ r1, me_p
      LD r1, r0, V_EO
      ADDI r1, 1
@@ -627,10 +683,67 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -8581,6 +9045,5664 @@
+@@ -6016,6 +6487,7 @@
+ sl_ok:
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ modulo_fresco:
+     PUSH lr
+     LI r1, 5
+@@ -6156,6 +6628,7 @@
+     JNZ r5, np_h
+ np_f:
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ ; =====================================================================
+ ;  INSTALADOR / SELECTOR
+@@ -6272,6 +6745,7 @@
+     POP lr
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ evolucionar:                    ; un ciclo: proponer -> verificar -> evaluar -> conservar o revertir
+     PUSH lr
+     CALL proponer
+@@ -6438,6 +6912,7 @@
+     ST r1, r0, P_BEST
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ ; =====================================================================
+ ;  CONSOLIDACIÓN Y BIBLIOTECA DE HABILIDADES
+@@ -6476,6 +6951,7 @@
+     POP lr
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ biblioteca_guardar:             ; guarda en la biblioteca cada módulo de la cadena actual
+     PUSH lr
+     LI r1, 0
+@@ -6577,6 +7053,7 @@
+     CALL copiar
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ iguales:                        ; r1 = A, r2 = B, r3 = n  ->  r1 = 1 si las n palabras coinciden
+     JZ r3, ig_si
+@@ -6596,6 +7073,7 @@
+     LI r1, 0
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ lib_elegir:                     ; ruleta según el puntaje -> r1 = índice, o LIB_N si la biblioteca está vacía
+     PUSH lr
+     LI r2, 0
+@@ -8581,6 +9059,5666 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
 +
 +.if TECLADO
 +; =====================================================================
@@ -6289,10 +6402,19 @@
 +    JMP pm_p
 +.endif
 +
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -8738,6 +14860,16 @@
+@@ -8713,6 +14851,7 @@
+     CALL putnl
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ imprimir_cadena:                ; muestra los módulos activos
+     PUSH lr
+@@ -8738,6 +14877,16 @@
  
  imprimir_modulo:                ; r1 = slot
      PUSH lr
@@ -6309,7 +6431,7 @@
      ST r1, r0, V_TMP
      LD r2, r1, P_NC
      SEQI r2, 6
-@@ -8780,9 +14912,26 @@
+@@ -8780,9 +14929,26 @@
      SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
      SEQI r3, 27
      OR r3, r4
@@ -6336,7 +6458,47 @@
  im_ol:
      LD r2, r1, P_NC
      SEQI r2, 13
-@@ -9367,6 +15516,7 @@
+@@ -9108,6 +15274,7 @@
+     POP lr
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
+     PUSH lr
+     LI r1, 0
+@@ -9140,6 +15307,7 @@
+ ib2_f:
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
+     PUSH lr
+@@ -9178,6 +15346,7 @@
+     LD r1, r2, ALUNOMBRES
+     RET
+ 
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ imprimir_resumen:
+     PUSH lr
+     LI r1, str_res
+@@ -9324,6 +15493,7 @@
+     CALL imprimir_biblioteca
+     POP lr
+     RET
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ 
+ ; =====================================================================
+ ;  DATOS
+@@ -9361,12 +15531,15 @@
+ ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
+ BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
+ .endif
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ KNOMBRES:   .word k_0, k_1, k_2, k_3, k_4, k_5, k_6, k_7, k_8, k_9, k_10, k_11, k_12, k_13, k_14, k_15
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
+ 
  ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
  ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
  .ifnot MODO
@@ -6344,7 +6506,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +15876,9 @@
+@@ -9726,6 +15899,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -6354,7 +6516,23 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9814,6 +15967,7 @@
+@@ -9767,6 +15943,7 @@
+ s_div: .str "DIV"
+ s_slt: .str "SLT"
+ s_seq: .str "SEQ"
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ k_0: .str "nuevo"
+ k_1: .str "ajustar-k"
+ k_2: .str "cambiar-op"
+@@ -9783,6 +15960,7 @@
+ k_13: .str "selector-nuevo"
+ k_14: .str "retocar-selector"
+ k_15: .str "voraz-exhaustivo"
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ m_1: .str "tamaño inválido"
+ m_2: .str "instrucción no permitida"
+ m_3: .str "usa un registro prohibido"
+@@ -9814,6 +15992,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -6362,7 +6540,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +15990,7 @@
+@@ -9836,6 +16015,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
@@ -6370,3 +6548,55 @@
  str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
  str_at:     .str "-- autotest del verificador --\n"
  str_ok:     .str "  [ok]    "
+@@ -9843,6 +16023,7 @@
+ str_flecha: .str " -> "
+ str_acept:  .str "aceptado"
+ str_rech:   .str "rechazado: "
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ str_cnd:    .str "módulo condicional ("
+ str_cnd2:   .str " instrucciones, c7 = cond ? A : ..., verificado)"
+ str_cel:    .str "  diagnóstico por celda (aciertos en los últimos intentos):"
+@@ -9878,6 +16059,7 @@
+ str_flecha2:.str " -> "
+ str_op:     .str " | retoque "
+ str_slot2:  .str " | slot "
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ str_slot:   .str "   slot "
+ str_dp:     .str ": "
+ str_a:      .str " -> c"
+@@ -9890,11 +16072,14 @@
+ str_min:    .str "selector: mín("
+ str_coma:   .str ", "
+ str_a2:     .str ") -> c"
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ str_pok:    .str "   [prueba superada]"
+ str_r3b:    .str "  soluciones descartadas por fallar la prueba (memorizaban): "
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ str_pieza:  .str "   pieza "
+ str_pt:     .str " [puntaje "
+ str_cp:     .str "]: "
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ str_bib:    .str "  biblioteca de habilidades:\n"
+ str_est:    .str "  retoques (intentos/récords): "
+ str_fb:     .str "  combinar-piezas que no pudo armarse (sin lugar o sin biblioteca): "
+@@ -9912,6 +16097,7 @@
+ str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
+ str_niv:    .str "nivel "
+ str_acum:   .str "acumulador: c7 "
++.endif                          ; tk45: fin de lo que el modo teclado no usa
+ .ifnot MODO
+ str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
+ str_lev2:   .str " palabras"
+@@ -9919,6 +16105,7 @@
+ .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
+ .endif
++.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
+ str_no:     .str "NO "
+ .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+ str_bf1:    .str "bucle filtrado: acc="
+@@ -9940,3 +16127,4 @@
+ str_r3:     .str "  propuestas rechazadas por el verificador: "
+ str_r4:     .str "  misiones cumplidas: "
+ str_r5:     .str "  pesos aprendidos: "
++.endif                          ; tk45: fin de lo que el modo teclado no usa

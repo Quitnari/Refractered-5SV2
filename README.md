@@ -136,3 +136,6 @@ Con 2 entradas, si la búsqueda normal no encuentra nada y los ejemplos forman u
 
 ### tk44 (2026-12-21): potencias
 El sistema encuentra reglas con una potencia de base 2 a 6, como `5*3^x`, `2*3^x+10`, `3^x+2x+7`, `7*2^x+50` o `3^b+a`, aunque los ejemplos no vengan de a uno. Es el método geométrico del prototipo, metido como términos nuevos del resolvedor que el kernel ya tenía. Banco Y nuevo: las 16 tareas objetivo pasan de "No encontré" a correctas; trampas y bancos anteriores sin cambios. Con base 3 a 6 vale para x hasta 15 (después avisa). Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk45 (2026-12-21): más espacio
+El modo teclado ya no ensambla el ciclo automático de MODO=0, que nunca usaba: el kernel del modo teclado pasa de 15974 a 11671 palabras y quedan 4713 libres para métodos nuevos. No cambia nada para la persona: en 1075 sesiones de prueba la salida es idéntica byte a byte a tk44, y la memoria guardada sigue sirviendo. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
