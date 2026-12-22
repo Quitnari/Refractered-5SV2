@@ -315,3 +315,78 @@ Caso: reglas con un tope o un piso (`min(a+1,20)`, `min(a+b,25)`, `max(a+2c-b,0)
 - Límite anterior, que queda anotado: con 2e9 pasos por arranque, una sesión que tiene una búsqueda fallida de 3 entradas y después otra larga puede cortarse por pasos (pasaba igual en tk45).
 - Tamaño: 11671 -> 12022 palabras (4362 libres).
 - NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
+
+## tk47: la regla se muestra como fórmula, y el modo teclado no se corta por el límite de pasos (2026-12-22)
+Caso: lo que se mostraba no decía qué hace la regla.
+- Los condicionales y las piezas PARES salían como "pieza levantada de la biblioteca".
+- Las cadenas traían pasos que se compensan: `a+b+c` aparecía como `c1 ADD c2; c7 ADD 2; c7 ADD c0; c7 SUB 3; c7 ADD 1`.
+- Además, una regla confirmada seguida de correcciones sin regla posible llegaba al límite de 2000 millones de pasos de la máquina. La sesión se cortaba sin pasar por el guardado y **la regla confirmada se perdía**.
+
+**A. Resumen polinómico.** Después de los slots se agrega `en resumen: y = ...` (también en cada parte G y H de la cruz; en H la entrada se llama b). Ejemplos: `y = a + b + c`, `y = a*a + 2*a*b + b*b`, `y = min(2*a + b, 30)`, `y = max(a - b + 2*c, 0)`.
+- Primero, una interpretación abstracta del código de los módulos (sin el slot del tope) da el grado de c7 como polinomio de las entradas:
+  - solo vale si no hay saltos y si LD/ST tocan únicamente canales;
+  - ADD y SUB dan el máximo de los grados, MUL la suma;
+  - las demás operaciones solo valen entre constantes, o con un 0 exacto (OR/XOR con 0 deja el otro valor; AND/MUL por 0 da 0).
+- Si el grado es ≤ 2, o 3 con una entrada, la cadena real se corre en puntos fijos: f(0), f(e_i), f(2e_i) y f(e_i+e_j) (con grado 3 también f(3)). Los coeficientes salen de diferencias finitas exactas.
+- Se comprueba en (3,5,7) y (6,2,4); si no coincide, no se muestra nada.
+- No cambia la regla, ni la búsqueda, ni lo que se guarda.
+
+**B. Condicionales legibles.** Los módulos si/entonces de `td_cond1`, `td_cond2` y `enum_cond` se muestran así:
+`slot 0: si a es impar: y = a*3 + 1; si no: y = a/2`.
+- Antes de imprimir se lee el módulo entero. Si algo no encaja, sigue saliendo "pieza levantada".
+- Dentro de las ramas:
+  - van paréntesis según la precedencia;
+  - los desplazamientos se muestran como `*2^k` y `/2^k`, y AND 2^k−1 como `mod 2^k`;
+  - se omiten los pasos neutros y se juntan las sumas de constantes seguidas.
+
+**C. Corte blando del presupuesto.**
+- El modo teclado deja de buscar al pasar `LIM_PASOS` (1800 millones, la misma constante que ya usaba MODO=0). La máquina sigue cortando a los 2000 millones; no se tocó la máquina ni el hardware.
+- Hay chequeos de CLOCK al empezar `mejor_extension` (cubre todas las búsquedas voraces) y cada fase de `tk_buscar`, en `buscar_pares` y en los bucles exteriores de `tk_dos`. Al pasarse, cada fase termina como si no hubiera encontrado.
+- Aviso de una búsqueda inicial cortada: "Se me termino el tiempo de calculo de este arranque antes de probar todo (no quiere decir que no haya regla)."
+- Aviso de una corrección cortada: "...: no pude buscar con ese ejemplo (para buscar mas, volve a arrancar). Me quedo con la anterior."
+- La sesión sigue, y al terminar se guarda la regla confirmada.
+- El guardia del tope cuenta solo los pasos de esa búsqueda.
+- Cuidados de la otra IA:
+  - mientras se sondea, el slot del tope queda apagado;
+  - `buscar_pares` también mira CLOCK;
+  - si el corte cae en `tk_segunda`, la regla ya hallada sigue valiendo;
+  - sin tiempo no se llama a `tk_recadena`.
+
+**Medición.** Banco AA nuevo: 26 tareas y 4 escenarios, escrito y con hash antes de implementar.
+- Las 26 tareas dan 4/4, con las mismas reglas que en tk46.
+- Muestran fórmula 9 de 11 polinomios, 3 de 3 topes o pisos y 6 de 7 condicionales. Las que no muestran fórmula usan trucos de bits (`OR 1` sobre un número par, `(a OR 1) SHL (a AND 1)`).
+- Ninguna no polinómica muestra resumen.
+- La comprobación automática verificó 80 fórmulas contra las salidas impresas: 0 fallas.
+- Escenarios W:
+  - en tk46, W1, W2 y W3 terminaban en el límite de pasos;
+  - en tk47 los tres se cortan con aviso y la sesión termina bien;
+  - en W1 se guarda la regla confirmada;
+  - en W2 la primera "corrección imposible" tenía regla (`si a = 6: y = 0; si no: y = a*3 + 7`) y no se reconfirmó, así que no había nada que guardar.
+
+**Sin regresión:**
+- 502 sesiones de los bancos A–U, V+W, X, Y, 5 y Z dan una salida idéntica a tk46, sin contar las líneas nuevas. En ellas aparecen 108 resúmenes y 54 condicionales legibles, y se comprobaron 1825 fórmulas sin fallas (24 de la cruz).
+- 540 sesiones al azar y con empates: 535 idénticas. Las 5 distintas son búsquedas de 2 entradas con 16 a 19 ejemplos al azar que necesitan más de 1800 millones de pasos:
+  - en tk46, 3 terminaban con "No encontré" y 2 llegaban al límite de la máquina;
+  - en tk47 las 5 terminan con el aviso.
+- El mayor tramo sin chequeo de CLOCK es de 20 millones de pasos; el margen es de 200 millones.
+- Los pasos de los peores casos son idénticos (0,68 / 1,51 / 1,39 mil millones).
+- `probar.sh` 9/9; TECLADO=0 == v6.2; MODO=1 intacto.
+- QEMU BIOS, 3 arranques: un condicional; `min(2a+b,30)` (otra cadena con pasos de más, pero el mismo resumen); y el escenario W1 completo, que termina con "[guardado: ahora recuerdo 1 regla(s)]".
+
+**Límites:**
+- No hay resumen para OR, AND o MOD sobre valores no constantes, ni para grado 3 con más de una entrada.
+- En la cruz no hay un "en resumen" de la regla entera, porque ya se muestra `y = G(a) + H(b) - c`; cada parte G y H tiene el suyo.
+- Las líneas "deducida" de la parte H siguen diciendo a, como desde tk43; el encabezado aclara "su entrada es b".
+- Los bucles BUCLE y las piezas MAPRED que no son polinomios siguen como "pieza levantada".
+- Una búsqueda sola que en tk46 terminaba entre 1800 y 2000 millones de pasos ahora se corta.
+- La cadena no se simplifica; solo se explica.
+
+**Revisión de la otra IA**, y lo que se hizo:
+- `TK_T0` no se pisa: las búsquedas internas de la cruz y del tope entran por `tkb_sub`, que no pasa por el prólogo. Se comprobó leyendo la memoria mientras corre.
+- El comprobador de fórmulas ahora incluye la cruz y la aritmética de la máquina.
+- Se agregó una prueba de cruz con 12 tareas: 32 comprobaciones y 0 fallas.
+- `si_expr` ahora mira de forma explícita el caso de una palabra que falta.
+
+**Tamaño:** 12022 → 13629 palabras (quedan 2755).
+
+NO probado todavía en PC real (pruebas físicas agrupadas por hitos).

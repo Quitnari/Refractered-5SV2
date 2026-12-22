@@ -142,3 +142,13 @@ El modo teclado ya no ensambla el ciclo automático de MODO=0, que nunca usaba: 
 
 ### tk46 (2026-12-21): topes, pisos y lineales de 3 entradas
 El sistema encuentra reglas con un tope o un piso (`min(a+1,20)`, `min(a+b,25)`, `max(a+2c-b,0)`), lineales de 3 entradas con signo (`2a+3b-c+20`) y condicionales con una rama constante grande (`si a<5: a*a sino 40`). Banco Z nuevo: 12 tareas pasan de "No encontré" a correctas; trampas sin cambios; en los bancos anteriores solo cambian 3 tareas, que ahora salen. El tope no se intenta si la sesión ya usó buena parte de su presupuesto de pasos. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk47 (2026-12-22): la regla se muestra como fórmula, y la sesión no se corta por el límite de pasos
+El sistema muestra qué calcula la regla que encontró:
+- `en resumen: y = a + b + c`, aunque la cadena tenga pasos de más;
+- `en resumen: y = min(2*a + b, 30)`, con un tope;
+- `si a es impar: y = a*3 + 1; si no: y = a/2`, en lugar de "pieza levantada de la biblioteca".
+
+Cuando una sesión con muchas correcciones se queda sin tiempo de cálculo, el sistema lo avisa, sigue funcionando y al terminar guarda la regla confirmada. Antes la sesión se cortaba y esa regla se perdía.
+
+Las reglas que se encuentran son las mismas que en tk46: el banco AA nuevo y los anteriores dan la misma salida, salvo las líneas nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
