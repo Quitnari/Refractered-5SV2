@@ -280,3 +280,38 @@ Motivo: después de tk44 quedaban 410 palabras libres, y cada método nuevo cues
 - Medición: TECLADO=0 == v6.2 y MODO=1 == v3 (byte a byte). Con TECLADO=1, **1075 sesiones corridas con tk44 y con tk45 dan la misma salida byte a byte**: 20 bancos A–U, V+W con el arnés guiado (116/120), bancos X, Y y 5, la lista geométrica y 450 sesiones al azar. `probar.sh` 9/9 (incluye la memoria de una sesión a otra). La memoria guardada en disco es igual salvo una palabra: `MGEN+0`, la dirección del texto con el nombre de la misión, que cambia porque el código se movió y se reescribe en cada búsqueda antes de usarse. La memoria guardada por tk44 la lee tk45, y al revés (probado). QEMU BIOS con dos arranques: el primero aprende `2a+1` y la guarda; el segundo dice "Recuerdo 1 regla(s)" y resuelve `2*3^x+10`.
 - Para la persona no cambia nada: mismas reglas, mismos mensajes, misma memoria.
 - NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
+
+## tk46: topes y pisos, lineal de 3 entradas y constantes deducidas en los condicionales (2026-12-21)
+Caso: reglas con un tope o un piso (`min(a+1,20)`, `min(a+b,25)`, `max(a+2c-b,0)`), lineales de 3 entradas con signo (`2a+3b-c+20`) y condicionales cuya rama es una constante mayor que 15 (`si a<5: a*a sino 40`). Antes daban "No encontré" (las causas se midieron antes de diseñar: `td_cond2` solo probaba constantes 0..15 y umbrales hasta 16, y `td_q3` no tenía la fila lineal (a, b, c)).
+- **A. Fila (a, b, c) en `td_q3`** (3 palabras): `y = m0*a + m1*b + m2*c + k` con signo. Con 1 y 2 entradas la máscara ya prohíbe c, así que no cambia nada ahí. Las filas geométricas pasan a 68..82 (`Q3_NS` = 83).
+- **B. Topes y pisos (`tk_tope`)**, al final de todo (después de la cruz):
+  - K es la salida más grande (tope) o la más chica (piso) de los ejemplos de entrenamiento. F son los que valen K (al menos 2) y R el resto (al menos 5, con al menos 4 salidas distintas).
+  - Con R se busca E en una búsqueda interna liviana: una sola pasada, sin `tk_dos`.
+  - Se agrega un slot con el corte: tope `min(y, K)` (8 palabras); piso `max(y, K)` con signo, para que una E negativa dé K (11 palabras).
+  - Vale solo si la regla entera acierta todo el entrenamiento y los 2 reservados.
+  - Se muestra como `slot n: tope: y = min(y, 20)`.
+  - No se guarda en la memoria (se guardaría E sin el corte).
+  - Cuidados de la otra IA: dentro de una búsqueda interna (de la cruz o del tope) no se prueba ni cruz ni tope (`CL_SUB`); se mira que haya slot libre; MGEN y las variables vuelven ANTES de validar. CL_ON y CL_K viven en la zona que respalda `tk_ca`.
+- **C. Constantes deducidas en `td_cond2`**: además de 0..15, cada salida de entrenamiento mayor que 15 se prueba como rama constante (descriptor de 16 bits).
+- **Presupuesto de pasos** (encontrado al medir): la máquina corta cada arranque a los 2000 millones de pasos (el simulador y el hardware, `MAXP`). Una búsqueda fallida de 3 entradas ya usaba ~1400 millones en tk45. La primera versión del tope llegaba a 2800 millones y cortaba la sesión. Por eso la búsqueda interna es liviana y el tope no se intenta si el arranque ya usó 1300 millones de pasos (registro CLOCK).
+- Medición (banco Z nuevo, 26 tareas, escrito y con hash antes de implementar):
+  - 12 tareas pasan de "No encontré" a 4/4:
+    - topes y pisos: `min(a+1,20)`, `min(3a+2,40)`, `min(a+b,25)`, `min(2a+b,30)`, `max(a+2c-b,0)`, `min(a+b+c,20)`, y `min(a*a,50)` (este por C);
+    - lineal de 3 entradas: `2a+3b-c+20`;
+    - condicionales: `si a<5: a*a sino 40`, `si a<8: 3a sino 100`, `si impar: 50 sino a`, `si a<6: a+3 sino 77`.
+  - `a-b+2c+10` ya salía como cadena de 3 slots; ahora sale como `y = a - b + 2*c + 10`.
+  - Siguen sin salir:
+    - `max(20-2a,0)`: la búsqueda interna encuentra primero `(19*a + 20) mod 21`, que coincide con 20−2a solo hasta a = 10.
+    - "tope y piso a la vez": necesitaría `td_cond2` dentro de la búsqueda liviana.
+  - Las 5 trampas siguen "No encontré".
+- Sin regresión:
+  - 940 sesiones corridas con tk45 y con tk46: solo cambian 3, y las 3 son mejoras en A–U (`si a<6: a*a sino 36` y `min(a+1,20)` en S y U, de "No encontré" a 6/6). Todo lo demás es idéntico: V+W (116/120), X, Y, banco 5, lista geométrica y 450 sesiones al azar.
+  - 90 sesiones al azar con empates en un extremo (para provocar el tope): 0 reglas casuales y 0 cortes por pasos.
+  - `probar.sh` 9/9; TECLADO=0 == v6.2; MODO=1 intacto.
+  - Corrección imposible con un tope instalado: se deshace. Confirmar y salir no toca el disco.
+  - QEMU BIOS, dos arranques: tope con corrección deshecha; `2a+3b-c+20` (6 12 11 -> 57).
+- Tiempo, peor caso (sin regla y con empates en los dos extremos, simulador): 1 entrada 1,05 -> 1,41 s; 2 entradas 2,17 -> 3,09 s; 3 entradas 2,85 -> 2,89 s (el presupuesto saltea el tope). Pasos: 0,50 -> 0,68; 1,05 -> 1,51; 1,39 -> 1,39 mil millones. Sin empates, igual que antes.
+- Límites: con un solo ejemplo en el tope o el piso no se intenta (por ejemplo `suma de a y 2 por c, menos b` del banco A sigue sin salir: tiene un solo 0). Tampoco se cubren tope y piso a la vez ni `max(E1, E2)` de dos expresiones. Las reglas condicionales se siguen mostrando como "pieza levantada de la biblioteca".
+- Límite anterior, que queda anotado: con 2e9 pasos por arranque, una sesión que tiene una búsqueda fallida de 3 entradas y después otra larga puede cortarse por pasos (pasaba igual en tk45).
+- Tamaño: 11671 -> 12022 palabras (4362 libres).
+- NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
