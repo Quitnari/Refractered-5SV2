@@ -9258,6 +9258,8 @@ tk_salir:                       ; al terminar: si la persona confirmó la regla,
 tks_ok:
     LD r1, r0, CZ_ON            ; tk43: la cruz no se guarda (ni tk_recadena ni rlib_guardar)
     JNZ r1, tks_n5
+    LD r1, r0, CL_ON            ; tk46: el tope / piso tampoco (se guardaría E sin el corte)
+    JNZ r1, tks_n5
     LD r1, r0, DR_SHOW
     MOV r2, r1
     SEQI r2, 5                  ; tk41: la tabla de td_per tambien intenta convertirse en cadena (a mod 5 sigue guardandose)
@@ -10001,6 +10003,8 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r1, r0, PER_SUG          ; tk42
     ST r1, r0, DR_SHOW
     ST r1, r0, CZ_ON            ; tk43
+    ST r1, r0, CL_ON            ; tk46
+    ST r1, r0, CL_SUB
     LI r1, str_tk6
     CALL puts
 tkb_t:
@@ -10053,18 +10057,28 @@ tkb_rq3:                        ; tk40: td_q2 se elimino (sus 9 parejas estan en
     LI r1, 0
     JMP tkb_f
 tkb_r1:
+    LD r1, r0, CL_SUB           ; tk46: la búsqueda interna del tope no usa tk_dos (es lo más caro)
+    SEQI r1, 2
+    JNZ r1, tkb_r2
     CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
     JNZ r1, tkb_r2
     LI r1, 0
     JMP tkb_f
 tkb_r2:
+    LD r2, r0, CL_SUB           ; tk46: la búsqueda interna del tope es una sola pasada (constantes 0..3)
+    SEQI r2, 2
+    JNZ r2, tkb_f
     LD r2, r0, TK_KM
     JNZ r2, tkb_cz              ; ya se probó con constantes 0..15: queda la cruz (tk43)
     LI r2, 1
     ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
     JMP tkb_t
 tkb_cz:
+    LD r1, r0, CL_SUB           ; tk46: dentro de una búsqueda interna (cruz o tope) no hay ni cruz ni tope
+    JNZ r1, tkb_f
     CALL tk_cruz                ; tk43: 2 entradas con los ejemplos en cruz -> G(a) y H(b) de 1 entrada
+    JZ r1, tkb_f
+    CALL tk_tope                ; tk46: y = min(E, K) o y = max(E, K)
     JMP tkb_f
 tkb_f:
     JNZ r1, tkb_fx              ; tk42: si la busqueda tuvo exito, no hay otra sugerencia, la regla no es la tabla
@@ -11336,7 +11350,7 @@ td_expr_emit:                   ; r1 = descriptor (1 = constante, 2 = un paso, 3
     JZ r1, tee_s
     LD r4, r0, TD_DS
     SHRI r4, 2
-    ANDI r4, 255
+    ANDI r4, 65535              ; tk46: constantes de 16 bits (las deducidas de los datos)
     LI r1, OP_LI
     LI r2, 4
     LI r3, 0
@@ -13208,6 +13222,7 @@ q3_tab:                         ; 10 parejas (B = 5, termino nulo) y 10 ternas
     .word 13,5,0, 13,5,1, 14,5,9, 14,5,0, 14,5,1, 15,5,9, 15,5,0, 15,5,1
     .word 10,5,11, 10,5,12, 10,5,13, 10,5,14, 10,5,15, 11,5,12, 11,5,13, 11,5,14
     .word 11,5,15, 12,5,13, 12,5,14, 12,5,15, 13,5,14, 13,5,15, 14,5,15
+    .word 0,1,9                                                 ; tk46 (3 entradas): a, b y c, lineal con signo
 
 td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*B + m2*C + c  (con signo)
     PUSH lr
@@ -13223,7 +13238,7 @@ td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*
     LD r2, r0, TD_NT
     SLTI r2, 5
     JNZ r2, q3_no
-    LI r1, 82                   ; tk44: 67 filas de q3_tab + 15 geometricas generadas
+    LI r1, 83                   ; tk44: filas de q3_tab + 15 geometricas generadas (tk46: 68 de tabla)
     ST r1, r0, Q3_NS
 q3_ns:
     LI r1, 0
@@ -13255,8 +13270,8 @@ q3_f1:
 q3_set:
     LD r1, r0, Q3_S
     MOV r3, r1
-    SLTI r3, 67
-    JZ r3, q3_geo               ; tk44: las filas 67..81 (geometricas) no estan en la tabla
+    SLTI r3, 68
+    JZ r3, q3_geo               ; tk44: las filas 68..82 (geometricas) no estan en la tabla
     MULI r1, 3
     LI r2, q3_tab
     ADD r1, r2
@@ -14064,6 +14079,32 @@ tc2cw:
     ST r1, r0, TD_O3
     SLTI r1, 16
     JNZ r1, tc2c
+    LI r1, 0                    ; tk46: también cada salida de entrenamiento > 15 como constante
+    ST r1, r0, TD_KD
+tc2d:
+    LD r1, r0, TD_KD
+    LD r2, r1, TDY
+    MOV r3, r2
+    SLTI r3, 16
+    JNZ r3, tc2dn
+    LD r1, r0, TD_NT
+tc2dw:
+    ADDI r1, -1
+    ST r2, r1, TDW
+    JNZ r1, tc2dw
+    SHLI r2, 2
+    ORI r2, 1
+    ST r2, r0, TD_DS
+    CALL td_vis
+    CALL td_chk
+    JZ r1, tc2_ok
+tc2dn:
+    LD r1, r0, TD_KD
+    ADDI r1, 1
+    ST r1, r0, TD_KD
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, tc2d
     LI r1, 0
     ST r1, r0, TD_I
 tc2l1:                          ; un paso
@@ -14233,6 +14274,8 @@ tk_cruz:                        ; -> r1 = 0 si instaló la regla en cruz (CZ_ON 
     JZ r2, cz_x                 ; solo 2 entradas (las búsquedas de G y H, de 1 entrada, no vuelven a entrar)
     LD r1, r0, SG_NH
     ST r1, r0, CZ_SNH
+    LI r1, 1
+    ST r1, r0, CL_SUB           ; tk46: las búsquedas de G y H no prueban ni cruz ni tope (cuidado 1 de la revisión)
     LI r1, MGEN
     LI r2, CZ_MG
     LI r3, 96
@@ -14323,6 +14366,7 @@ cz_fin:                         ; todo vuelve como estaba antes de la cruz (cuid
     ST r1, r0, TK_HINT
     ST r1, r0, PER_SUG
     ST r1, r0, DR_SHOW
+    ST r1, r0, CL_SUB           ; tk46
     LD r1, r0, CZ_R
 cz_x:
     POP lr
@@ -14599,8 +14643,8 @@ str_cv2:    .str " ejemplos sueltos, que no use para buscarla)\n"
 ;     LD r3, c0|c1 ; LI R, |m| ; ANDI r3, 15 ; JZ r3, +3 ; t: MULI R, r ; ADDI r3, -1 ; JNZ r3, t
 ;  salvo r = 2, que va sin bucle y vale hasta x = 31 (como las cadenas con SHL):  LD r3, c0|c1 ; LI R, |m| ; SHL R, r3
 ; =====================================================================
-q3_geo:                         ; r1 = Q3_S (67..81): s = Q3_S - 67, g = s mod 5 (r = g + 2), tipo = s div 5
-    ADDI r1, -67
+q3_geo:                         ; r1 = Q3_S (68..82): s = Q3_S - 68, g = s mod 5 (r = g + 2), tipo = s div 5
+    ADDI r1, -68
     MOV r2, r1
     MODI r2, 5
     DIVI r1, 5
@@ -14716,6 +14760,308 @@ pm_g1:
     JNZ r2, pm_p
     LI r1, str_qgb
     JMP pm_p
+
+; =====================================================================
+;  tk46: TOPES Y PISOS.  Si todo falló (también la cruz): K = la salida más grande (tope) o la más chica (piso)
+;  de los ejemplos de entrenamiento; F = los que valen K (>= 2), R = los demás (>= 5).  Se busca E con R
+;  (búsqueda interna liviana: una pasada, sin tk_dos) y se agrega un slot con el corte:  y = min(E, K)  o  y = max(E, K) (con signo).
+;  No se intenta si R tiene menos de 4 salidas distintas, ni si el arranque ya usó 1300 millones de pasos.
+;  Vale solo si la cadena entera acierta TODO el entrenamiento y los 2 reservados.
+; =====================================================================
+.equ CL_ON,   0xED0E            ; 0 = no hay corte; si no: tipo (1 tope, 2 piso) + 4 * slot (dentro de la zona que respalda tk_ca)
+.equ CL_K,    0xED0F            ; el valor del corte
+.equ CL_SUB,  0xECE6            ; 1 mientras corre una búsqueda interna (cruz o tope): ni cruz ni tope adentro
+.equ CL_T,    0xECE7            ; tipo que se está probando
+.equ CL_NE,   0xECE8            ; palabras por ejemplo (entradas + 1)
+.equ CL_NR,   0xECE9
+.equ CL_R,    0xECEA
+.equ CL_SNH,  0xECEB
+.equ TD_KD,   0xECEC            ; (td_cond2) índice de las constantes deducidas
+
+tk_tope:                        ; -> r1 = 0 si instaló el tope o el piso
+    PUSH lr
+    LI r1, 1
+    LD r2, r0, CL_SUB
+    JNZ r2, tt_x                ; nunca dentro de una búsqueda interna
+    LD r2, r0, SG_NH
+    ST r2, r0, CL_SNH
+    LD r2, r0, TK_NIN
+    ADDI r2, 1
+    ST r2, r0, CL_NE
+    LI r1, MGEN
+    LI r2, CZ_MG
+    LI r3, 96
+    CALL copiar                 ; los ejemplos de la persona (vuelven antes de validar)
+    LI r1, 1
+    ST r1, r0, CL_T
+tt_t:
+    LD r1, r0, CLOCK            ; presupuesto: la máquina corta a los 2000 millones de pasos por arranque;
+    LIW r2, 1300000000          ; si ya se usaron 1300 millones, no se empieza otra búsqueda interna
+    SLT r1, r2
+    JZ r1, tt_nada
+    CALL tt_prueba
+    JZ r1, tt_x
+    LD r1, r0, CL_T
+    ADDI r1, 1
+    ST r1, r0, CL_T
+    SEQI r1, 3
+    JZ r1, tt_t
+tt_nada:
+    LI r1, 1
+tt_x:
+    POP lr
+    RET
+
+tt_prueba:                      ; tipo CL_T -> r1 = 0 si instaló
+    PUSH lr
+    LD r6, r0, CZ_MG+2          ; ejemplos de entrenamiento (los reservados no se tocan)
+    LD r7, r0, CL_NE
+    LI r3, CZ_MG+4
+    ADD r3, r7
+    ADDI r3, -1                 ; r3 = &y del ejemplo 0
+    LD r4, r3, 0                ; K = y del ejemplo 0
+    MOV r5, r6
+tpe_k:                           ; K = máximo (tope) o mínimo (piso)
+    LD r1, r3, 0
+    MOV r2, r4
+    LD r8, r0, CL_T
+    SEQI r8, 1
+    JZ r8, tpe_k2
+    SLT r2, r1                  ; tope: K < y ?
+    JMP tpe_k3
+tpe_k2:
+    MOV r2, r1
+    SLT r2, r4                  ; piso: y < K ?
+tpe_k3:
+    JZ r2, tpe_k4
+    MOV r4, r1
+tpe_k4:
+    ADD r3, r7
+    ADDI r5, -1
+    JNZ r5, tpe_k
+    ST r4, r0, CL_K
+    LI r3, CZ_MG+4              ; misión interna en MGEN: los ejemplos de entrenamiento con y != K, sin reservados
+    LI r5, MGEN+4
+    LI r8, 0                    ; nR
+tpe_c:
+    MOV r9, r3
+    ADD r9, r7
+    LD r9, r9, -1               ; y
+    SEQ r9, r4
+    JNZ r9, tpe_cn
+    MOV r1, r3
+    MOV r2, r5
+    MOV r9, r3                  ; (copiar pisa r1..r4)
+    ST r4, r0, CL_R
+    MOV r3, r7
+    PUSH r9
+    PUSH r5
+    CALL copiar
+    POP r5
+    POP r3
+    LD r4, r0, CL_R
+    LD r7, r0, CL_NE
+    ADD r5, r7
+    ADDI r8, 1
+tpe_cn:
+    ADD r3, r7
+    ADDI r6, -1
+    JNZ r6, tpe_c
+    ST r8, r0, CL_NR
+    LI r1, 1
+    MOV r2, r8
+    SLTI r2, 5
+    JNZ r2, tpe_no               ; R >= 5
+    LD r2, r0, CZ_MG+2
+    SUB r2, r8
+    SLTI r2, 2
+    JNZ r2, tpe_no               ; F >= 2
+    LI r9, 0                    ; R tiene que variar: >= 4 salidas distintas (con salidas al azar de pocos valores no se intenta)
+    LI r3, MGEN+4
+    LD r7, r0, CL_NE
+    MOV r10, r8
+tpe_d:
+    MOV r11, r3
+    ADD r11, r7
+    LD r11, r11, -1
+    LI r12, MGEN+4
+tpe_d2:
+    MOV r13, r12
+    SUB r13, r3
+    JZ r13, tpe_dv
+    MOV r13, r12
+    ADD r13, r7
+    LD r13, r13, -1
+    SEQ r13, r11
+    JNZ r13, tpe_dn
+    ADD r12, r7
+    JMP tpe_d2
+tpe_dv:
+    ADDI r9, 1
+tpe_dn:
+    ADD r3, r7
+    ADDI r10, -1
+    JNZ r10, tpe_d
+    LI r1, 1
+    SLTI r9, 4
+    JNZ r9, tpe_no
+    ST r8, r0, MGEN+2
+    ST r0, r0, MGEN+3
+    LI r1, 0                    ; búsqueda interna liviana: una sola pasada (constantes 0..3) y sin tk_dos
+    ST r1, r0, TK_KM
+    ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG
+    ST r1, r0, DR_SHOW
+    LI r1, 2
+    ST r1, r0, SG_NH
+    LI r1, 2                    ; 2 = búsqueda interna del tope (tkb_r se saltea tk_dos y la segunda pasada)
+    ST r1, r0, CL_SUB
+    CALL tkb_sub
+    ST r1, r0, CL_R
+    LI r1, CZ_MG                ; vuelve todo ANTES de validar (cuidado 3 de la revisión)
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, TK_KM
+    LD r1, r0, CL_SNH
+    ST r1, r0, SG_NH
+    LI r1, 0
+    ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG
+    ST r1, r0, CL_SUB
+    LD r1, r0, CL_R
+    JNZ r1, tpe_no               ; no hay E
+    LI r2, NSLOT                ; primer slot libre después del último activo
+tpe_s:
+    ADDI r2, -1
+    LD r3, r2, P_EST
+    JNZ r3, tpe_s1
+    JNZ r2, tpe_s
+tpe_s1:
+    ADDI r2, 1
+    LI r1, 1
+    MOV r3, r2
+    SLTI r3, NSLOT
+    JZ r3, tpe_no                ; sin lugar para el corte (cuidado 2 de la revisión)
+    ST r2, r0, CL_R
+    LI r1, 0
+    ST r1, r0, PRO_N
+    LI r1, OP_LD                ; LD r1, c7 ; LI r2, K ; MOV r3, r1
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH+7
+    CALL emit_i
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    LD r4, r0, CL_K
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 3
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LD r1, r0, CL_T
+    SEQI r1, 1
+    JZ r1, tpe_pi
+    LI r1, OP_SLT               ; tope: SLT r3, r2 ; JNZ r3, +1
+    LI r2, 3
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_JNZ
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+    JMP tpe_fi
+tpe_pi:                          ; piso: SHRI r3, 31 ; MOV r4, r1 ; SLT r4, r2 ; OR r3, r4 ; JZ r3, +1
+    LI r1, OP_SHRI
+    LI r2, 3
+    LI r3, 0
+    LI r4, 31
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 4
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_SLT
+    LI r2, 4
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_OR
+    LI r2, 3
+    LI r3, 4
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+tpe_fi:                          ; MOV r1, r2 ; ST r1, c7 ; RET
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    CALL emit_fin
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    JNZ r1, tpe_no
+    LD r2, r0, CL_R
+    CALL td_put5
+    LI r1, 0
+    ST r1, r0, V_DOS
+    CALL evaluar                ; todo el entrenamiento (R y F)
+    JNZ r1, tpe_qu
+    CALL validar_prueba         ; y los 2 reservados
+    JNZ r1, tpe_qu
+    LD r1, r0, CL_R
+    SHLI r1, 2
+    LD r2, r0, CL_T
+    OR r1, r2
+    ST r1, r0, CL_ON
+    LI r1, 0
+    JMP tpe_f
+tpe_qu:
+    LD r2, r0, CL_R             ; se quita el corte
+    ST r0, r2, P_EST
+tpe_no:                          ; (MGEN puede tener la misión interna a medio armar)
+    LI r1, CZ_MG
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    LI r1, 1
+tpe_f:
+    POP lr
+    RET
+
+im_cl:                          ; (de imprimir_modulo) "   slot n: tope: y = min(y, K)"
+    ST r1, r0, V_TMP
+    CALL put_prefijo
+    LI r1, str_cl1
+    LD r2, r0, CL_ON
+    ANDI r2, 3
+    SEQI r2, 1
+    JNZ r2, imc_1
+    LI r1, str_cl2
+imc_1:
+    CALL puts
+    LD r1, r0, CL_K
+    CALL putn
+    LI r1, str_cl3
+    CALL puts
+    POP lr
+    RET
+
+str_cl1:    .str "tope: y = min(y, "
+str_cl2:    .str "piso: y = max(y, "
+str_cl3:    .str ")\n"
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
@@ -14878,6 +15224,12 @@ ic_f:
 imprimir_modulo:                ; r1 = slot
     PUSH lr
 .if TECLADO
+    LD r2, r0, CL_ON            ; tk46: el slot del tope / piso
+    JZ r2, im_c0
+    SHRI r2, 2
+    SUB r2, r1
+    JZ r2, im_cl
+im_c0:
     LD r2, r0, DR_SHOW
     JZ r2, im_nd
     JNZ r1, im_sk               ; la regla deducida se imprime entera en el slot 0 (la de 3 entradas usa 3 slots)

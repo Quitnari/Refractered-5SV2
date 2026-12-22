@@ -139,3 +139,6 @@ El sistema encuentra reglas con una potencia de base 2 a 6, como `5*3^x`, `2*3^x
 
 ### tk45 (2026-12-21): más espacio
 El modo teclado ya no ensambla el ciclo automático de MODO=0, que nunca usaba: el kernel del modo teclado pasa de 15974 a 11671 palabras y quedan 4713 libres para métodos nuevos. No cambia nada para la persona: en 1075 sesiones de prueba la salida es idéntica byte a byte a tk44, y la memoria guardada sigue sirviendo. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk46 (2026-12-21): topes, pisos y lineales de 3 entradas
+El sistema encuentra reglas con un tope o un piso (`min(a+1,20)`, `min(a+b,25)`, `max(a+2c-b,0)`), lineales de 3 entradas con signo (`2a+3b-c+20`) y condicionales con una rama constante grande (`si a<5: a*a sino 40`). Banco Z nuevo: 12 tareas pasan de "No encontré" a correctas; trampas sin cambios; en los bancos anteriores solo cambian 3 tareas, que ahora salen. El tope no se intenta si la sesión ya usó buena parte de su presupuesto de pasos. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
