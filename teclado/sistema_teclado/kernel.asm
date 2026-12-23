@@ -504,7 +504,7 @@ putsp:
     ST r1, r0, CON_OUT
     RET
 .if TECLADO
-puts:                           ; tk50: r1 = cadena empaquetada (4 letras por palabra, la primera en los bits bajos), termina en 0
+puts:                           ; tk50: r1 = cadena empaquetada (4 letras por palabra, la primera en los bits bajos), termina en 0; usa r1..r4
     PUSH lr
     MOV r2, r1
 puts_l:
@@ -9222,7 +9222,7 @@ tki_p:
     JZ r1, tki_f
     LI r1, TKLD+800             ; P_RLIB - PERS = 800: solo se recuperan las piezas aprendidas (la semilla y lo demás se rehacen)
     LI r2, P_RLIB
-    LI r3, 216                  ; RL_N * RL_ENT = 18 * 12
+    LI r3, 224                  ; RL_N * RL_ENT = 18 * 12, y tk51: el historial de metodos (8)
     CALL copiar
 tki_f:
     CALL tk_contar
@@ -9306,6 +9306,8 @@ trc_z:
 
 tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
     PUSH lr
+    ST r0, r0, TK_ESC           ; tk51
+    ST r0, r0, MT_ANOTO
     LD r1, r0, TK_CONF
     JZ r1, tks_x
     LD r1, r0, TK_NT
@@ -9314,6 +9316,7 @@ tk_salir:                       ; al terminar: si la persona confirmó la regla,
     CALL puts
     JMP tks_x
 tks_ok:
+    CALL tk_anotar              ; tk51: el metodo de la regla confirmada entra al historial
     LD r1, r0, CZ_ON            ; tk43: la cruz no se guarda (ni tk_recadena ni rlib_guardar)
     JNZ r1, tks_n5
     LD r1, r0, CL_ON            ; tk46: el tope / piso tampoco (se guardaría E sin el corte)
@@ -9353,6 +9356,12 @@ tks_g:
     LI r1, str_tkp4
     CALL puts
 tks_x:
+    LD r1, r0, MT_ANOTO         ; tk51: el historial cambio y nada escribio el disco: se escribe
+    JZ r1, tks_x2
+    LD r1, r0, TK_ESC
+    JNZ r1, tks_x2
+    CALL tk_escribir
+tks_x2:
     POP lr
     RET
 
@@ -9813,6 +9822,8 @@ tk_cg:
     ST r2, r0, TK_K
     LD r1, r0, TK_HINT
     ST r1, r0, SG_H1
+    LD r1, r0, TK_MET           ; tk51
+    ST r1, r0, MT_SVM
     LD r1, r0, DR_SHOW
     ST r1, r0, SG_H2
     LD r1, r0, DR_M1
@@ -9874,6 +9885,8 @@ q3_sv:
     CALL copiar
     LD r1, r0, SG_H1            ; la regla vieja vuelve con su sugerencia y su forma de mostrarse
     ST r1, r0, TK_HINT
+    LD r1, r0, MT_SVM           ; tk51: y con su metodo
+    ST r1, r0, TK_MET
     LD r1, r0, SG_H2
     ST r1, r0, DR_SHOW
     LD r1, r0, SG_D
@@ -10071,6 +10084,7 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r1, r0, CL_ON            ; tk46
     ST r1, r0, CL_SUB
     ST r1, r0, TK_SINT          ; tk47
+    ST r1, r0, TK_MET           ; tk51: todavia ningun metodo encontro la regla
     LD r1, r0, CLOCK
     ST r1, r0, TK_T0            ; tk47: pasos al empezar esta busqueda (guardia del tope)
     LI r1, str_tk6
@@ -10078,7 +10092,9 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     CALL tk_reloj               ; tk47: si este arranque ya paso LIM_PASOS, no se busca
     JNZ r1, tkb_fz
     CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
-    JZ r1, tkb_ok
+    JZ r1, tkb_okx
+    CALL tk_metodos             ; tk51: si el historial lo pide, primero los metodos deducidos
+    JZ r1, tkb_okx
 tkb_t:
     LI r2, 0
     LI r3, NSLOT
@@ -10106,6 +10122,15 @@ tkb_g:                          ; BESTG vacío: si todos los intentos memorizan,
     CALL tk_segunda             ; tk32: ¿hay otra regla distinta (constantes 0..15) que tambien acierte? -> sugerencia
     ST r0, r0, TK_SINT          ; tk47: la regla ya estaba hallada (un corte en la segunda opinion no la anula)
 tkb_ok:
+    LD r1, r0, TK_KM            ; tk51: la voraz (metodo 1 en la 1a pasada, 7 en la 2a)
+    MULI r1, 6
+    ADDI r1, 1
+    JMP tkb_met
+tkb_okx:                        ; tk51: la memoria o un metodo probado primero (TK_MET ya anotado)
+    LI r1, 0
+    JMP tkb_f
+tkb_met:                        ; tk51: r1 = metodo que encontro la regla
+    ST r1, r0, TK_MET
     LI r1, 0
     JMP tkb_f
 tkb_r:
@@ -10113,30 +10138,30 @@ tkb_r:
     JNZ r1, tkb_fz
     CALL td_per                 ; tk41: tabla que se repite cada k (metodo M1 del prototipo de generacion de metodos)
     JNZ r1, tkb_rd
-    LI r1, 0
-    JMP tkb_f
+    LI r1, 2                    ; tk51: metodo
+    JMP tkb_met
 tkb_rd:
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
     CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
     JNZ r1, tkb_r0
-    LI r1, 0
-    JMP tkb_f
+    LI r1, 3                    ; tk51: metodo
+    JMP tkb_met
 tkb_r0:
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
     CALL td_poly                ; tk34: polinomio de 1 entrada por diferencias divididas
     JNZ r1, tkb_rq
-    LI r1, 0
-    JMP tkb_f
+    LI r1, 4                    ; tk51: metodo
+    JMP tkb_met
 tkb_rq:
 tkb_rq3:                        ; tk40: td_q2 se elimino (sus 9 parejas estan en q3_tab, con signo y rango mayor)
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
     CALL td_q3                  ; tk36: multiplicadores con signo y hasta 3 terminos (el ultimo se despeja por division exacta)
     JNZ r1, tkb_r1
-    LI r1, 0
-    JMP tkb_f
+    LI r1, 5                    ; tk51: metodo
+    JMP tkb_met
 tkb_r1:
     LD r1, r0, CL_SUB           ; tk46: la búsqueda interna del tope no usa tk_dos (es lo más caro)
     SEQI r1, 2
@@ -10145,8 +10170,8 @@ tkb_r1:
     JNZ r1, tkb_fz
     CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
     JNZ r1, tkb_r2
-    LI r1, 0
-    JMP tkb_f
+    LI r1, 6                    ; tk51: metodo
+    JMP tkb_met
 tkb_r2:
     LD r2, r0, CL_SUB           ; tk46: la búsqueda interna del tope es una sola pasada (constantes 0..3)
     SEQI r2, 2
@@ -10162,11 +10187,16 @@ tkb_cz:
     LD r1, r0, CL_SUB           ; tk46: dentro de una búsqueda interna (cruz o tope) no hay ni cruz ni tope
     JNZ r1, tkb_f
     CALL tk_cruz                ; tk43: 2 entradas con los ejemplos en cruz -> G(a) y H(b) de 1 entrada
-    JZ r1, tkb_f
+    JZ r1, tkb_m8
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
     CALL tk_tope                ; tk46: y = min(E, K) o y = max(E, K)
-    JMP tkb_f
+    JNZ r1, tkb_f
+    LI r1, 9                    ; tk51: metodo (tope)
+    JMP tkb_met
+tkb_m8:
+    LI r1, 8                    ; tk51: metodo (cruz)
+    JMP tkb_met
 tkb_fz:                         ; tk47: busqueda cortada por tiempo (TK_SINT = 1)
     LI r1, 1
 tkb_f:
@@ -17455,6 +17485,8 @@ rla_n:
     RET
 
 tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC); usa r1, r2
+    LI r1, 1                    ; tk51: ya se escribio
+    ST r1, r0, TK_ESC
     LI r2, 0
 tke_w:
     MOV r1, r2
@@ -17592,6 +17624,8 @@ tkme_e:
     JNZ r1, tkme_n
     CALL validar_prueba         ; ...y los reservados
     JNZ r1, tkme_n
+    LI r1, 10                   ; tk51: metodo (memoria)
+    ST r1, r0, TK_MET
     LI r1, str_mf1
     CALL puts
     LI r1, 0
@@ -17636,6 +17670,157 @@ mfs_x:
     RET
 
 str_mf1:    .str "(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)\n"
+
+; =====================================================================
+;  tk51: EL SISTEMA APRENDE QUE METODO LE SIRVE.  Cada regla confirmada (con 6 ejemplos o mas) anota en un
+;  historial de 8 (PERS+1016..1023, el mas nuevo al final) el metodo que la encontro: 1 voraz (1a pasada),
+;  2 td_per, 3 td_dir, 4 td_poly, 5 td_q3, 6 tk_dos, 7 voraz (2a pasada), 8 cruz, 9 tope, 10 memoria.
+;  Antes de buscar (despues de la memoria), si en el historial los metodos deducidos (2..5) ganaron al menos
+;  2 veces y mas que la voraz (1 y 7), se prueban primero td_per, td_dir, td_poly y td_q3, en ese orden. Si uno
+;  encuentra la regla se usa (con el mismo criterio de siempre: cada metodo exige todos sus ejemplos y los
+;  reservados), salvo una de td_dir con modulo o xor, que puede ser casual: esa no se acepta antes que la voraz. Si ninguno, la cadena y todo lo que escriben esos metodos vuelve exactamente como estaba y se
+;  busca como en tk50 (los deducidos vuelven a correr en su lugar: son deterministas).
+; =====================================================================
+.equ MT_M,     0xF350           ; metodo que se esta probando
+.equ TK_MET,   0xF351           ; metodo que encontro la regla instalada (0 = ninguno)
+.equ TK_ESC,   0xF352           ; 1 = tk_escribir ya escribio el disco al salir
+.equ MT_ANOTO, 0xF353           ; 1 = el historial cambio al salir
+.equ MT_SVM,   0xF354           ; copia de TK_MET durante una correccion que puede fallar (tk_ca)
+.equ MT_I,     0xF355           ; (mt_guardar / mt_volver) indice en MT_REG
+.equ MT_D,     0xF356           ; (mt_guardar / mt_volver) posicion en la copia
+.equ MT_RB,    0xF420           ; copia de las zonas de MT_REG: 160 + 64 + 1 + 8 + 15 + 46 + 165 + 192 = 651 palabras (0xF420..0xF6AA)
+.equ MT_HIST,  PERS+1016        ; historial de metodos (8 palabras; tk_iniciar lo recupera con P_RLIB)
+
+; zonas que escriben td_per, td_dir, td_poly y td_q3 (medido: union de las escrituras en 1099 sesiones, cuando
+; encuentran la regla y cuando no): la cadena, las variables de evaluar y RV_T1, los canales, la propuesta, las
+; variables de td_dir / td_cand, las de td_poly y las de td_dq / td_q3 / td_per. Si ninguno encuentra la regla, vuelven todas como estaban (incluye lo que muestra una regla
+; deducida y la sugerencia de clase): solo quedan distintos la pila, el reloj y las variables propias (MT_*).
+MT_REG:     .word P_EST, 160, VARS, 64, RV_T1, 1, CH, 8, PRO_N, 15, 0x8200, 46, 0xEA00, 165, 0xEC40, 192, 0
+
+tk_metodos:                     ; -> r1 = 0 si un metodo deducido, probado primero por el historial, instalo la regla
+    PUSH lr
+    LD r1, r0, TK_NT
+    JZ r1, tkmt_no              ; sin reservados (menos de 6 ejemplos): el orden de siempre
+    LI r2, 0                    ; r2 = deducidos, r3 = voraz
+    LI r3, 0
+    LI r4, 8
+tkmt_c:
+    ADDI r4, -1
+    LD r5, r4, MT_HIST
+    MOV r6, r5
+    ADDI r6, -2
+    SLTI r6, 4                  ; 2..5
+    ADD r2, r6
+    MOV r6, r5
+    SEQI r6, 1
+    ADD r3, r6
+    MOV r6, r5
+    SEQI r6, 7
+    ADD r3, r6
+    JNZ r4, tkmt_c
+    MOV r6, r2
+    SLTI r6, 2
+    JNZ r6, tkmt_no             ; menos de 2 deducidos
+    SLT r3, r2
+    JZ r3, tkmt_no              ; la voraz gano tantas o mas veces
+    CALL mt_guardar
+    LI r1, 2
+    ST r1, r0, MT_M
+    CALL td_per
+    JZ r1, tkmt_si
+    LI r1, 3
+    ST r1, r0, MT_M
+    CALL td_dir
+    JZ r1, tkmt_dir
+    LI r1, 4
+    ST r1, r0, MT_M
+    CALL td_poly
+    JZ r1, tkmt_si
+    LI r1, 5
+    ST r1, r0, MT_M
+    CALL td_q3
+    JZ r1, tkmt_si
+    CALL mt_volver              ; ninguno: todo como estaba
+tkmt_no:
+    LI r1, 1
+    POP lr
+    RET
+tkmt_dir:                       ; td_dir con modulo o con xor puede ser casual (con ejemplos de un solo tipo encaja un
+    LD r1, r0, DR_P             ; (19*a) mod 35 donde la voraz encuentra a + a/2): antes que la voraz no se acepta;
+    LD r2, r0, DR_MD            ; todo vuelve como estaba y se busca en el orden de siempre (alli td_dir la vuelve a dar
+    OR r1, r2                   ; si la voraz no encuentra otra)
+    JZ r1, tkmt_si
+    CALL mt_volver
+    JMP tkmt_no
+tkmt_si:
+    LD r1, r0, MT_M
+    ST r1, r0, TK_MET
+    LI r1, str_mt1
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+
+mt_guardar:                     ; copia de las zonas de MT_REG en MT_RB
+    PUSH lr
+    ST r0, r0, MT_I
+    LI r1, MT_RB
+    ST r1, r0, MT_D
+mtg_l:
+    LD r4, r0, MT_I
+    LD r1, r4, MT_REG           ; origen (0 = fin)
+    JZ r1, mtg_f
+    LD r3, r4, MT_REG+1         ; largo
+    LD r2, r0, MT_D             ; destino
+    MOV r5, r2
+    ADD r5, r3
+    ST r5, r0, MT_D
+    ADDI r4, 2
+    ST r4, r0, MT_I
+    CALL copiar
+    JMP mtg_l
+mtg_f:
+    POP lr
+    RET
+
+mt_volver:                      ; las zonas de MT_REG vuelven como estaban (desde MT_RB)
+    PUSH lr
+    ST r0, r0, MT_I
+    LI r1, MT_RB
+    ST r1, r0, MT_D
+mtv_l:
+    LD r4, r0, MT_I
+    LD r2, r4, MT_REG           ; destino (0 = fin)
+    JZ r2, mtv_f
+    LD r3, r4, MT_REG+1
+    LD r1, r0, MT_D             ; origen
+    MOV r5, r1
+    ADD r5, r3
+    ST r5, r0, MT_D
+    ADDI r4, 2
+    ST r4, r0, MT_I
+    CALL copiar
+    JMP mtv_l
+mtv_f:
+    POP lr
+    RET
+
+tk_anotar:                      ; (al salir, regla confirmada con reservados) su metodo entra al final del historial
+    LI r2, 0
+tka_l:
+    LD r1, r2, MT_HIST+1
+    ST r1, r2, MT_HIST
+    ADDI r2, 1
+    MOV r1, r2
+    SLTI r1, 7
+    JNZ r1, tka_l
+    LD r1, r0, TK_MET
+    ST r1, r0, MT_HIST+7
+    LI r1, 1
+    ST r1, r0, MT_ANOTO
+    RET
+
+str_mt1:    .str "(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)\n"
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
