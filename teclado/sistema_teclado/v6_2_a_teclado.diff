@@ -1,10 +1,13 @@
---- k_v6_2.asm	2026-12-23 00:08:54.109847267 -0300
-+++ kernel.asm	2026-12-23 00:08:54.117944532 -0300
-@@ -37,6 +37,12 @@
+--- k_v6_2.asm	2026-12-23 00:53:54.061814475 -0300
++++ kernel.asm	2026-12-23 00:53:54.065744608 -0300
+@@ -37,6 +37,15 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
  .equ NKIND,         15           ; tipos de retoque (11 biblioteca, 12 combinar, 13 selector nuevo, 14 retocar selector)
 +.equ TECLADO,         0            ; 1 = (con MODO=0) una persona da los ejemplos por teclado; el sistema busca la regla
++.if TECLADO
++.empaquetar                     ; tk50: en el modo teclado cada .str va de a 4 letras por palabra (puts las desarma)
++.endif
 +.if TECLADO
 +.equ BUCLE_M,         15           ; cota de los bucles que arma el buscador (el verificador acepta hasta 15)
 +.else
@@ -13,7 +16,7 @@
  .equ MODO,            0            ; 0 = acertijos y misiones inventadas;  1 = MISIONES INTERACTIVAS por turnos (usar con -D NMIS=2 -D MAX_GEN=0)
  .ifnot MODO
  .equ INTMIS, 0
-@@ -60,10 +66,22 @@
+@@ -60,10 +69,22 @@
  .equ LIM_CADENA,       1200000000   ; modo interactivo: una cadena de misiones resueltas al instante se corta acá (deja margen para una búsqueda más)
  .equ PESO_MAX,         20           ; tope del peso de un tipo de retoque (evita que uno monopolice)
  .equ SEC2,            0x5000       ; 132 segundos pasos ya verificados (8 palabras cada uno)
@@ -36,7 +39,7 @@
  .equ V_PNC,           VARS+228     ; palabras del segundo paso que se prueba
  .equ PRESUP_GEN,      3000         ; ciclos máximos por misión inventada
  .equ NTOT,            NMIS+MAX_GEN
-@@ -332,6 +350,10 @@
+@@ -332,6 +353,10 @@
      LI r1, str_banner
      CALL puts
      CALL autotest
@@ -47,7 +50,7 @@
      CALL cargar_estado
      JNZ r1, m_rest
      LI r1, str_nuevo
-@@ -462,6 +484,7 @@
+@@ -462,6 +487,7 @@
      LI r1, 1
      ST r1, r0, POWER
      HALT
@@ -55,7 +58,43 @@
  
  ; =====================================================================
  ;  CONSOLA
-@@ -1780,6 +1803,7 @@
+@@ -477,6 +503,27 @@
+     LI r1, 32
+     ST r1, r0, CON_OUT
+     RET
++.if TECLADO
++puts:                           ; tk50: r1 = cadena empaquetada (4 letras por palabra, la primera en los bits bajos), termina en 0
++    PUSH lr
++    MOV r2, r1
++puts_l:
++    LD r3, r2, 0
++    LI r4, 4
++puts_c:
++    MOV r1, r3
++    ANDI r1, 255
++    JZ r1, puts_f
++    ST r1, r0, CON_OUT          ; (lo mismo que putc)
++    SHRI r3, 8
++    ADDI r4, -1
++    JNZ r4, puts_c
++    ADDI r2, 1
++    JMP puts_l
++puts_f:
++    POP lr
++    RET
++.else
+ puts:                           ; r1 = dirección de cadena terminada en 0
+     PUSH lr
+     MOV r2, r1
+@@ -489,6 +536,7 @@
+ puts_f:
+     POP lr
+     RET
++.endif
+ putn:                           ; r1 = número (decimal sin signo)
+     PUSH lr
+     MOV r5, r1
+@@ -1780,6 +1828,7 @@
  ;     ST  r1, c<dst>        ; salida
  ;     RET
  ; =====================================================================
@@ -63,7 +102,7 @@
  proponer:
      PUSH lr
      LI r1, 0
-@@ -2475,6 +2499,7 @@
+@@ -2475,6 +2524,7 @@
      CALL b_dst
      ST r1, r0, PRO_W+6
      JMP pr_fin
@@ -71,7 +110,7 @@
  
  ; =====================================================================
  ;  CONSTRUCCIÓN VORAZ: de a un módulo, la MEJOR extensión (búsqueda exhaustiva)
-@@ -2619,6 +2644,18 @@
+@@ -2619,6 +2669,18 @@
      LD r5, r0, V_ETMP
      SEQI r5, 0
      ST r5, r3, 5                ; palabra 5 = 1 si el verificador lo aceptó
@@ -90,7 +129,7 @@
      MOV r2, r3
      LI r1, PRO_W
      LI r3, 5
-@@ -2707,6 +2744,9 @@
+@@ -2707,6 +2769,9 @@
      LI r1, 0
      ST r1, r0, V_DOS
      ST r1, r0, V_ES
@@ -100,7 +139,7 @@
  bp_s:
      LI r1, 0
      ST r1, r0, V_EO
-@@ -2714,9 +2754,47 @@
+@@ -2714,9 +2779,47 @@
      LI r1, 0
      ST r1, r0, V_EP2
  bp_p:
@@ -148,7 +187,7 @@
      CALL aplicar                ; con verificación
      JNZ r1, bp_nx
      LI r1, 0
-@@ -2805,19 +2883,56 @@
+@@ -2805,19 +2908,56 @@
      LD r1, r0, V_EP2
      ADDI r1, 1
      ST r1, r0, V_EP2
@@ -205,7 +244,7 @@
  bpr_f:
      POP lr
      RET
-@@ -4159,6 +4274,15 @@
+@@ -4159,6 +4299,15 @@
      LI r3, 0
      CALL armar
      ST r1, r0, PRO_W
@@ -221,7 +260,7 @@
      LD r1, r0, V_EO
      MOV r2, r1
      SLTI r2, 7
-@@ -4737,6 +4861,43 @@
+@@ -4737,6 +4886,43 @@
      ST r1, r0, V_LPC
      RET
  
@@ -265,7 +304,7 @@
  cand_mapred:                    ; c7 = op2( f(c0), f(c1), ... )  con f = identidad (RV_F = RL_N) o una pieza unaria
      PUSH lr
      LI r1, 0
-@@ -4771,6 +4932,14 @@
+@@ -4771,6 +4957,14 @@
  cmr_c:
      LD r1, r0, RV_I
      JZ r1, cmr_n
@@ -280,7 +319,7 @@
      LI r1, 1
      ST r1, r0, RV_ACC
      LI r1, 2
-@@ -4945,7 +5114,7 @@
+@@ -4945,7 +5139,7 @@
      LI r1, OP_ANDI
      LI r2, 3
      LI r3, 0
@@ -289,7 +328,7 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -4964,21 +5133,41 @@
+@@ -4964,21 +5158,41 @@
      CALL emit_piece
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
@@ -331,7 +370,7 @@
      LI r1, 5
      ST r1, r0, RV_TMP
      LD r1, r0, RV_O
-@@ -5040,6 +5229,17 @@
+@@ -5040,6 +5254,17 @@
      LI r1, 0
      ST r1, r0, RV_O
  emr_o:
@@ -349,7 +388,7 @@
      LD r1, r0, RV_O
      CALL rl_cls
      ANDI r1, 2
-@@ -5058,7 +5258,11 @@
+@@ -5058,7 +5283,11 @@
      LD r1, r0, RV_O
      ADDI r1, 1
      ST r1, r0, RV_O
@@ -361,7 +400,7 @@
      JNZ r1, emr_o
  emr_fn:
      LD r1, r0, RV_F
-@@ -5083,6 +5287,7 @@
+@@ -5083,6 +5312,7 @@
      LI r1, 1
      RET
  
@@ -369,7 +408,7 @@
  rl_ocupadas:                    ; r1 = cuántas entradas de P_RLIB están en uso
      LI r2, 0
      LI r3, 0
-@@ -5099,6 +5304,7 @@
+@@ -5099,6 +5329,7 @@
      JNZ r1, ro_l
      MOV r1, r2
      RET
@@ -377,7 +416,7 @@
  
  enum_pares:
      PUSH lr
-@@ -5214,7 +5420,11 @@
+@@ -5214,7 +5445,11 @@
      LD r1, r0, RV_PP
      ADDI r1, 1
      ST r1, r0, RV_PP
@@ -389,7 +428,7 @@
      JNZ r1, eb_p
      LD r1, r0, RV_M
      ADDI r1, 1
-@@ -5237,11 +5447,261 @@
+@@ -5237,11 +5472,261 @@
      POP lr
      RET
  
@@ -651,7 +690,7 @@
      POP lr
      RET
  
-@@ -5262,6 +5722,12 @@
+@@ -5262,6 +5747,12 @@
  
  rlib_guardar:
      PUSH lr
@@ -664,7 +703,7 @@
      LD r1, r0, P_MIS
      SLTI r1, RL_DESDE
      JNZ r1, rg_x
-@@ -5387,6 +5853,9 @@
+@@ -5387,6 +5878,9 @@
  rg_ch:
      LD r1, r0, RV_NS
      JZ r1, rg_x
@@ -674,7 +713,7 @@
      ST r1, r0, RV_E
      LD r1, r0, RV_N
      ST r1, r0, RV_E+1
-@@ -5401,12 +5870,19 @@
+@@ -5401,12 +5895,19 @@
      LI r2, RV_E
      LI r3, 12
      CALL iguales
@@ -694,7 +733,7 @@
      JMP rg_x                    ; tabla llena: no se evicta
  rg_ins:
      LD r2, r0, RV_K
-@@ -5528,6 +6004,7 @@
+@@ -5528,6 +6029,7 @@
  .equ RV_NT,     VARS+198         ; cantidad de términos
  .equ RV_TT,     VARS+215         ; hasta 6 pares (a,b)
  
@@ -702,7 +741,7 @@
  gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
      PUSH lr
      ST r1, r0, V_GLR
-@@ -5659,6 +6136,7 @@
+@@ -5659,6 +6161,7 @@
      CALL cand_pares
      POP lr
      RET
@@ -710,7 +749,7 @@
  
  IMMOP:      .word OP_ADDI, OP_ADDI, OP_MULI, OP_ANDI, OP_ORI, OP_XORI, OP_SHLI, OP_SHRI, OP_MODI, OP_SLTI, OP_SEQI, OP_DIVI
  .endif
-@@ -5827,6 +6305,10 @@
+@@ -5827,6 +6330,10 @@
  
  .ifnot MODO
  imprimir_lev:                   ; (continúa dentro de imprimir_modulo) módulo armado por el levantamiento
@@ -721,7 +760,7 @@
      CALL put_prefijo
      LI r1, str_lev
      CALL puts
-@@ -5919,6 +6401,15 @@
+@@ -5919,6 +6426,15 @@
  
  mejor_extension:                ; prueba TODAS las extensiones simples y deja una de las mejores en V_EBW
      PUSH lr
@@ -737,7 +776,7 @@
      LIW r1, 0x7FFFFFFF
      LI r3, TOPK
  mex_i:
-@@ -5947,8 +6438,21 @@
+@@ -5947,8 +6463,21 @@
      JNZ r1, me_p
      LD r1, r0, V_EO
      ADDI r1, 1
@@ -759,7 +798,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -6016,6 +6520,7 @@
+@@ -6016,6 +6545,7 @@
  sl_ok:
      RET
  
@@ -767,7 +806,7 @@
  modulo_fresco:
      PUSH lr
      LI r1, 5
-@@ -6156,6 +6661,7 @@
+@@ -6156,6 +6686,7 @@
      JNZ r5, np_h
  np_f:
      RET
@@ -775,7 +814,7 @@
  
  ; =====================================================================
  ;  INSTALADOR / SELECTOR
-@@ -6272,6 +6778,7 @@
+@@ -6272,6 +6803,7 @@
      POP lr
      RET
  
@@ -783,7 +822,7 @@
  evolucionar:                    ; un ciclo: proponer -> verificar -> evaluar -> conservar o revertir
      PUSH lr
      CALL proponer
-@@ -6438,6 +6945,7 @@
+@@ -6438,6 +6970,7 @@
      ST r1, r0, P_BEST
      POP lr
      RET
@@ -791,7 +830,7 @@
  
  ; =====================================================================
  ;  CONSOLIDACIÓN Y BIBLIOTECA DE HABILIDADES
-@@ -6476,6 +6984,7 @@
+@@ -6476,6 +7009,7 @@
      POP lr
      RET
  
@@ -799,7 +838,7 @@
  biblioteca_guardar:             ; guarda en la biblioteca cada módulo de la cadena actual
      PUSH lr
      LI r1, 0
-@@ -6577,6 +7086,7 @@
+@@ -6577,6 +7111,7 @@
      CALL copiar
      POP lr
      RET
@@ -807,7 +846,7 @@
  
  iguales:                        ; r1 = A, r2 = B, r3 = n  ->  r1 = 1 si las n palabras coinciden
      JZ r3, ig_si
-@@ -6596,6 +7106,7 @@
+@@ -6596,6 +7131,7 @@
      LI r1, 0
      RET
  
@@ -815,7 +854,7 @@
  lib_elegir:                     ; ruleta según el puntaje -> r1 = índice, o LIB_N si la biblioteca está vacía
      PUSH lr
      LI r2, 0
-@@ -8581,6 +9092,8434 @@
+@@ -8581,6 +9117,8528 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -1047,21 +1086,7 @@
 +    CALL puts
 +    JMP tks_x
 +tks_g:
-+    LI r2, 0
-+tks_w:
-+    MOV r1, r2
-+    ADDI r1, SAVE_SEC
-+    ST r1, r0, DISK_SEC
-+    MOV r1, r2
-+    SHLI r1, 8
-+    ADDI r1, PERS
-+    ST r1, r0, DISK_ADDR
-+    LI r1, 2
-+    ST r1, r0, DISK_CMD
-+    ADDI r2, 1
-+    MOV r1, r2
-+    SLTI r1, PERS_SECT
-+    JNZ r1, tks_w
++    CALL tk_escribir            ; tk50: la escritura de PERS es una sola rutina
 +    LI r1, str_tkp3
 +    CALL puts
 +    CALL tk_contar
@@ -1793,6 +1818,8 @@
 +    CALL puts
 +    CALL tk_reloj               ; tk47: si este arranque ya paso LIM_PASOS, no se busca
 +    JNZ r1, tkb_fz
++    CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
++    JZ r1, tkb_ok
 +tkb_t:
 +    LI r2, 0
 +    LI r3, NSLOT
@@ -9168,7 +9195,7 @@
 +    POP lr
 +    RET
 +
-+tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC), igual que tks_g
++tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC); usa r1, r2
 +    LI r2, 0
 +tke_w:
 +    MOV r1, r2
@@ -9244,13 +9271,119 @@
 +
 +str_rl1:    .str "[ya la recordaba]\n"
 +str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no usabas]\n"
++
++; =====================================================================
++;  tk50: PRIMERO LA MEMORIA.  Antes de buscar se prueban las reglas aprendidas (12..17, de la mas
++;  reciente a la mas vieja) que tienen las mismas entradas que el problema.  Si una cumple TODOS los
++;  ejemplos (los de entrenamiento y los reservados, con el mismo evaluar y validar_prueba de la
++;  busqueda), queda instalada y no se busca.  Solo con 6 ejemplos o mas (hay reservados), como para
++;  guardar.  Cada slot pasa por verificar antes de instalarse (lo leido del disco no se ejecuta sin
++;  verificar).  Si ninguna sirve, la cadena vuelve exactamente como estaba y se busca como en tk49.
++; =====================================================================
++.equ MF_K,    0xF2A0            ; entrada de P_RLIB que se prueba (17..12)
++.equ MF_P,    0xF2A1            ; su direccion
++.equ MF_W,    0xF2A2            ; (mf_slot) direccion de las 5 palabras
++.equ MF_S,    0xF2A3            ; (mf_slot) slot donde van
++.equ MF_BK,   0xF2B0            ; copia de la cadena (160 palabras desde P_EST) para dejarla como estaba
++
++tk_memoria:                     ; -> r1 = 0 si una aprendida cumple todos los ejemplos (quedo instalada); r1 = 1 si no (cadena intacta)
++    PUSH lr
++    LD r1, r0, TK_NT
++    JZ r1, tkme_no              ; sin reservados (menos de 6 ejemplos): se busca como siempre
++    LI r1, P_EST
++    LI r2, MF_BK
++    LI r3, 160
++    CALL copiar
++    LI r1, RL_N-1
++    ST r1, r0, MF_K
++tkme_l:
++    LD r1, r0, MF_K
++    MULI r1, RL_ENT
++    ADDI r1, P_RLIB
++    ST r1, r0, MF_P
++    LD r2, r1, 1                ; entradas: las mismas que el problema
++    LD r3, r0, TK_NIN
++    SUB r2, r3
++    JNZ r2, tkme_n
++    LD r2, r1, 0                ; slots: 1 o 2 (0 = entrada vacia)
++    ADDI r2, -1
++    SLTI r2, 2
++    JZ r2, tkme_n
++    LI r2, 0
++    LI r3, NSLOT
++tkme_c:
++    ADDI r3, -1
++    ST r2, r3, P_EST
++    ST r2, r3, P_NC
++    JNZ r3, tkme_c
++    ADDI r1, 2                  ; slot A
++    LI r2, 0
++    CALL mf_slot
++    JNZ r1, tkme_n
++    LD r1, r0, MF_P
++    LD r2, r1, 0
++    ADDI r2, -1
++    JZ r2, tkme_e
++    ADDI r1, 7                  ; slot B
++    LI r2, 1
++    CALL mf_slot
++    JNZ r1, tkme_n
++tkme_e:
++    CALL evaluar                ; los ejemplos de entrenamiento...
++    JNZ r1, tkme_n
++    CALL validar_prueba         ; ...y los reservados
++    JNZ r1, tkme_n
++    LI r1, str_mf1
++    CALL puts
++    LI r1, 0
++    POP lr
++    RET
++tkme_n:
++    LD r1, r0, MF_K
++    ADDI r1, -1
++    ST r1, r0, MF_K
++    SLTI r1, 12
++    JZ r1, tkme_l
++    LI r1, MF_BK                ; ninguna: la cadena vuelve exactamente como estaba
++    LI r2, P_EST
++    LI r3, 160
++    CALL copiar
++tkme_no:
++    LI r1, 1
++    POP lr
++    RET
++
++mf_slot:                        ; r1 = 5 palabras (de P_RLIB), r2 = slot -> r1 = 0 si pasaron verificar y quedaron activas
++    PUSH lr
++    ST r1, r0, MF_W
++    ST r2, r0, MF_S
++    LI r2, 5
++    CALL verificar
++    JNZ r1, mfs_x
++    LD r2, r0, MF_S
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    LD r1, r0, MF_W
++    LI r3, 5
++    CALL copiar
++    LD r2, r0, MF_S
++    LI r1, 1
++    ST r1, r2, P_EST
++    LI r1, 5
++    ST r1, r2, P_NC
++    LI r1, 0
++mfs_x:
++    POP lr
++    RET
++
++str_mf1:    .str "(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)\n"
 +.endif
 +
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -8713,6 +17652,7 @@
+@@ -8713,6 +17771,7 @@
      CALL putnl
      POP lr
      RET
@@ -9258,7 +9391,7 @@
  
  imprimir_cadena:                ; muestra los módulos activos
      PUSH lr
-@@ -8738,6 +17678,22 @@
+@@ -8738,6 +17797,22 @@
  
  imprimir_modulo:                ; r1 = slot
      PUSH lr
@@ -9281,7 +9414,7 @@
      ST r1, r0, V_TMP
      LD r2, r1, P_NC
      SEQI r2, 6
-@@ -8780,9 +17736,26 @@
+@@ -8780,9 +17855,26 @@
      SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
      SEQI r3, 27
      OR r3, r4
@@ -9308,7 +9441,7 @@
  im_ol:
      LD r2, r1, P_NC
      SEQI r2, 13
-@@ -9108,6 +18081,7 @@
+@@ -9108,6 +18200,7 @@
      POP lr
      RET
  
@@ -9316,7 +9449,7 @@
  imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
      PUSH lr
      LI r1, 0
-@@ -9140,6 +18114,7 @@
+@@ -9140,6 +18233,7 @@
  ib2_f:
      POP lr
      RET
@@ -9324,7 +9457,7 @@
  
  put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
      PUSH lr
-@@ -9178,6 +18153,7 @@
+@@ -9178,6 +18272,7 @@
      LD r1, r2, ALUNOMBRES
      RET
  
@@ -9332,7 +9465,7 @@
  imprimir_resumen:
      PUSH lr
      LI r1, str_res
-@@ -9324,6 +18300,7 @@
+@@ -9324,6 +18419,7 @@
      CALL imprimir_biblioteca
      POP lr
      RET
@@ -9340,7 +9473,7 @@
  
  ; =====================================================================
  ;  DATOS
-@@ -9361,12 +18338,15 @@
+@@ -9361,12 +18457,15 @@
  ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
  BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
  .endif
@@ -9356,7 +9489,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +18706,9 @@
+@@ -9726,6 +18825,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -9366,7 +9499,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9767,6 +18750,7 @@
+@@ -9767,6 +18869,7 @@
  s_div: .str "DIV"
  s_slt: .str "SLT"
  s_seq: .str "SEQ"
@@ -9374,7 +9507,7 @@
  k_0: .str "nuevo"
  k_1: .str "ajustar-k"
  k_2: .str "cambiar-op"
-@@ -9783,6 +18767,7 @@
+@@ -9783,6 +18886,7 @@
  k_13: .str "selector-nuevo"
  k_14: .str "retocar-selector"
  k_15: .str "voraz-exhaustivo"
@@ -9382,7 +9515,7 @@
  m_1: .str "tamaño inválido"
  m_2: .str "instrucción no permitida"
  m_3: .str "usa un registro prohibido"
-@@ -9814,6 +18799,7 @@
+@@ -9814,6 +18918,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -9390,7 +9523,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +18822,7 @@
+@@ -9836,6 +18941,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
@@ -9398,7 +9531,7 @@
  str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
  str_at:     .str "-- autotest del verificador --\n"
  str_ok:     .str "  [ok]    "
-@@ -9843,6 +18830,7 @@
+@@ -9843,6 +18949,7 @@
  str_flecha: .str " -> "
  str_acept:  .str "aceptado"
  str_rech:   .str "rechazado: "
@@ -9406,7 +9539,7 @@
  str_cnd:    .str "módulo condicional ("
  str_cnd2:   .str " instrucciones, c7 = cond ? A : ..., verificado)"
  str_cel:    .str "  diagnóstico por celda (aciertos en los últimos intentos):"
-@@ -9878,6 +18866,7 @@
+@@ -9878,6 +18985,7 @@
  str_flecha2:.str " -> "
  str_op:     .str " | retoque "
  str_slot2:  .str " | slot "
@@ -9414,7 +9547,7 @@
  str_slot:   .str "   slot "
  str_dp:     .str ": "
  str_a:      .str " -> c"
-@@ -9890,11 +18879,14 @@
+@@ -9890,11 +18998,14 @@
  str_min:    .str "selector: mín("
  str_coma:   .str ", "
  str_a2:     .str ") -> c"
@@ -9429,7 +9562,7 @@
  str_bib:    .str "  biblioteca de habilidades:\n"
  str_est:    .str "  retoques (intentos/récords): "
  str_fb:     .str "  combinar-piezas que no pudo armarse (sin lugar o sin biblioteca): "
-@@ -9912,6 +18904,7 @@
+@@ -9912,6 +19023,7 @@
  str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
  str_niv:    .str "nivel "
  str_acum:   .str "acumulador: c7 "
@@ -9437,7 +9570,7 @@
  .ifnot MODO
  str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
  str_lev2:   .str " palabras"
-@@ -9919,6 +18912,7 @@
+@@ -9919,6 +19031,7 @@
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
  .endif
@@ -9445,7 +9578,7 @@
  str_no:     .str "NO "
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_bf1:    .str "bucle filtrado: acc="
-@@ -9940,3 +18934,4 @@
+@@ -9940,3 +19053,4 @@
  str_r3:     .str "  propuestas rechazadas por el verificador: "
  str_r4:     .str "  misiones cumplidas: "
  str_r5:     .str "  pesos aprendidos: "

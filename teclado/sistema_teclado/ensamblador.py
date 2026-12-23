@@ -9,6 +9,7 @@ Uso:  python3 ensamblador.py kernel.asm disco.img [-D NOMBRE=VALOR ...] [--mapa]
 Formato de instrucción (32 bits):   [op:8][rd:4][rs:4][imm:16]
 Registros: r0 (siempre 0) .. r15   alias: lr=r14  sp=r15
 Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / .ifnot expr / .else / .endif (ensamblado condicional)
+            .empaquetar (desde ahí, cada .str guarda 4 letras por palabra, la primera en los bits bajos; letras <= 255)
 Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
 """
 import re
@@ -61,6 +62,7 @@ class Ensamblador:
     def __init__(self, defs=None):
         self.etq, self.equs, self.defs = {}, {}, defs or {}
         self.items = []
+        self.empaquetar = False
 
     # ---------- expresiones
     def valor(self, tok, pila=()):
@@ -145,8 +147,16 @@ class Ensamblador:
                         pc += k
                     elif d == ".str":
                         s = self.cadena(resto)
-                        self.items.append((n, pc, ".str", s))
-                        pc += len(s) + 1
+                        if self.empaquetar:
+                            if any(ord(ch) > 255 for ch in s):
+                                raise Error("cadena empaquetada con una letra > 255")
+                            self.items.append((n, pc, ".strp", s))
+                            pc += (len(s) + 4) // 4      # letras + el 0 final, de a 4 por palabra
+                        else:
+                            self.items.append((n, pc, ".str", s))
+                            pc += len(s) + 1
+                    elif d == ".empaquetar":
+                        self.empaquetar = True
                     else:
                         raise Error(f"directiva desconocida {d}")
                 else:
@@ -183,6 +193,11 @@ class Ensamblador:
                     for i, ch in enumerate(resto):
                         img[pc + i] = ord(ch)
                     img[pc + len(resto)] = 0
+                elif op == ".strp":
+                    b = [ord(ch) for ch in resto] + [0]
+                    b += [0] * (-len(b) % 4)
+                    for i in range(0, len(b), 4):
+                        img[pc + i // 4] = b[i] | (b[i+1] << 8) | (b[i+2] << 16) | (b[i+3] << 24)
                 else:
                     for i, w in enumerate(self.instruccion(op, resto, pc)):
                         img[pc + i] = w

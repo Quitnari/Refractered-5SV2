@@ -30,8 +30,9 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
 - **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 6 reglas aprendidas; desde tk49, cuando se llena, una regla nueva entra igual y se olvida la que hacía más tiempo que no se usaba (las de fábrica no se tocan).
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
-- `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
-- **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
+- `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas, y `./probar.sh reconoce` dos sesiones donde la segunda reconoce la regla de la memoria (tk50).
+- **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Como pieza dentro de otra regla solo sirve con 2 o 3 entradas (esos operadores no corren con 1 entrada).
+- **Desde tk50 reconoce las reglas que ya aprendió** (1 o 2 entradas, con 6 ejemplos o más): antes de buscar prueba las aprendidas, de la más reciente a la más vieja, y si una cumple todos tus ejemplos la usa sin buscar y lo dice: `(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)`. Si la confirmás, pasa a ser la más reciente (`[ya la recordaba]`).
 - De fábrica ya conoce el cuadrado (`x*x`), el doble, el impar y "es par", por eso `a*a + b*b` y "cuántos de 3 son pares" salen sin memoria.
 - Si confirmás una regla que no se puede recordar (o ya estaba), lo dice y no escribe en el disco.
 
@@ -494,3 +495,48 @@ Caso, medido antes de diseñar con el banco AC nuevo (escrito y con hash antes d
 **Tamaño:** 14298 → 14631 palabras (quedan 1753).
 
 NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
+
+## tk50: reconoce las reglas que ya aprendió, y hay más lugar (2026-12-23)
+Caso, medido antes de implementar con el banco AD nuevo (escrito y con hash antes de implementar): si le enseñabas de nuevo una regla que ya había aprendido, tk49 la buscaba desde cero. Con `3a+7` tardaba 10,9 millones de pasos y con `a·(b+2)`, 23,6 millones, aunque la tenía en la memoria. Además quedaban 1753 palabras libres (11%).
+
+**A. Primero la memoria (`tk_memoria`).**
+- Antes de buscar, si hay 6 ejemplos o más, prueba las reglas aprendidas con las mismas entradas que el problema, de la más reciente a la más vieja.
+- Cada paso de la regla pasa por el verificador antes de correr, como cualquier módulo: lo que viene del disco no se ejecuta sin verificar.
+- Si una cumple **todos** los ejemplos, incluidos los 2 reservados, la usa sin buscar y lo dice: `(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)`. Si la confirmás, pasa a ser la más reciente (`[ya la recordaba]`).
+- Si ninguna sirve, todo queda exactamente como estaba y se busca como en tk49.
+- Con menos de 6 ejemplos no prueba la memoria, por la misma razón por la que no guarda: sin ejemplos reservados una regla puede encajar de casualidad.
+- Costo del intento: a lo sumo unos 28 000 pasos (6 reglas, 20 ejemplos, ninguna sirve).
+
+**B. Más lugar.**
+- En el modo teclado los textos van de a 4 letras por palabra. El ensamblador tiene una directiva nueva, `.empaquetar`, y `puts` los desarma.
+- El programa baja de 14631 a 12047 palabras: quedan 4337 libres (26%).
+- Lo que sale por pantalla es lo mismo, byte por byte.
+- Sin la directiva el ensamblador da exactamente lo mismo que antes. Se probó con 79 kernels viejos en los tres modos, y con `eco.asm`. El ensamblador viejo no acepta `.empaquetar`: se frena con un error, no arma una imagen mala.
+- `tks_g` usa `tk_escribir` (la escritura del disco estaba repetida).
+
+**Medición.**
+- Banco AD:
+  - si le enseñás de nuevo una regla aprendida, con otros ejemplos, la reconoce: `3a+7` en 0,05 millones de pasos (tk49: 10,9), `a·b+5` en 0,06 (2,7) y `a·(b+2)` en 0,06 (23,6). Las respuestas son las correctas y termina con `[ya la recordaba]`;
+  - con 6 aprendidas, la reconocida pasa a ser la más reciente;
+  - una parecida pero distinta (`3a+8`), una que falla en un solo ejemplo y una con 4 ejemplos dan la misma salida que tk49.
+- Uno por uno contra tk49, con un disco nuevo en cada sesión: las 1104 sesiones de los bancos de siempre (incluidas las 540 al azar o con empates) dan una salida **idéntica byte por byte**, y los 31 resúmenes de los bancos son iguales.
+- Lo mismo con discos que ya tienen 6 aprendidas: de polinomios de 2 entradas, y de reglas no polinómicas (`x mod 7`, `x and 7`, `a and b`…). En 1004 sesiones:
+  - 992 dan la misma salida y memoria que tk49, incluidas unas 570 en las que probó la memoria y ninguna servía;
+  - 12 se reconocen de la memoria, con las mismas respuestas que tk49 y entre 0,06 y 0,08 millones de pasos (tk49: de 0,9 a 120);
+  - en 7 de esas 12, tk49 guardaba la misma regla escrita de otra forma (`c0 AND c1` junto a `c1 AND c0`, `c1 OR c0` junto a `c0 OR c1`, o `a·(b+1)` junto a `a·b+a`) y olvidaba otra para hacerle lugar. tk50 no la repite.
+
+  En las otras ~600 sesiones (al azar, la cruz, los topes) ninguna aprendida de esos discos cumple todos los ejemplos, así que no cambian.
+- Nunca se lee un texto si no es desde `puts` (máquina instrumentada, todas las sesiones).
+- Un disco con una aprendida alterada para escribir en el puerto del disco: el verificador la rechaza y no se ejecuta.
+- Banco AC: igual que tk49. `probar.sh`: los 9 de siempre iguales a tk49, y el nuevo `reconoce`.
+- QEMU con BIOS, 2 arranques: el primero da la misma salida que tk49 byte por byte (aprende `3a+7`). El segundo, con otros ejemplos, la reconoce y responde bien.
+
+**Límites:**
+- Solo reconoce las reglas que se pueden guardar: 1-2 entradas y 1-2 pasos. Los problemas de 3 entradas, la cruz y los topes no.
+- Si dos aprendidas cumplen todos tus ejemplos, usa la más reciente.
+- Cuando la reconoce no busca una segunda opinión, así que no sugiere una entrada donde otra regla daría distinto. Si la respuesta no es la que esperabas, corregila: con ese ejemplo la aprendida ya no sirve y busca como siempre.
+- Una regla aprendida también se usa como pieza de otras búsquedas, como desde tk37. Eso no cambia, y a veces lleva a una regla casual: con `x mod 10` aprendida, el factorial del banco Y sale mal en tk49 y en tk50 por igual.
+
+**Tamaño:** 14631 → 12047 palabras (quedan 4337).
+
+NO probado todavía en PC real (pruebas físicas agrupadas por hitos). Para la PC real cambia la rutina que imprime los textos (`puts`), no el hardware; en QEMU con BIOS la salida del primer arranque es idéntica a la de tk49.

@@ -39,6 +39,9 @@
 .equ NKIND,         15           ; tipos de retoque (11 biblioteca, 12 combinar, 13 selector nuevo, 14 retocar selector)
 .equ TECLADO,         0            ; 1 = (con MODO=0) una persona da los ejemplos por teclado; el sistema busca la regla
 .if TECLADO
+.empaquetar                     ; tk50: en el modo teclado cada .str va de a 4 letras por palabra (puts las desarma)
+.endif
+.if TECLADO
 .equ BUCLE_M,         15           ; cota de los bucles que arma el buscador (el verificador acepta hasta 15)
 .else
 .equ BUCLE_M,         7
@@ -500,6 +503,27 @@ putsp:
     LI r1, 32
     ST r1, r0, CON_OUT
     RET
+.if TECLADO
+puts:                           ; tk50: r1 = cadena empaquetada (4 letras por palabra, la primera en los bits bajos), termina en 0
+    PUSH lr
+    MOV r2, r1
+puts_l:
+    LD r3, r2, 0
+    LI r4, 4
+puts_c:
+    MOV r1, r3
+    ANDI r1, 255
+    JZ r1, puts_f
+    ST r1, r0, CON_OUT          ; (lo mismo que putc)
+    SHRI r3, 8
+    ADDI r4, -1
+    JNZ r4, puts_c
+    ADDI r2, 1
+    JMP puts_l
+puts_f:
+    POP lr
+    RET
+.else
 puts:                           ; r1 = dirección de cadena terminada en 0
     PUSH lr
     MOV r2, r1
@@ -512,6 +536,7 @@ puts_l:
 puts_f:
     POP lr
     RET
+.endif
 putn:                           ; r1 = número (decimal sin signo)
     PUSH lr
     MOV r5, r1
@@ -9320,21 +9345,7 @@ tks_n5:
     CALL puts
     JMP tks_x
 tks_g:
-    LI r2, 0
-tks_w:
-    MOV r1, r2
-    ADDI r1, SAVE_SEC
-    ST r1, r0, DISK_SEC
-    MOV r1, r2
-    SHLI r1, 8
-    ADDI r1, PERS
-    ST r1, r0, DISK_ADDR
-    LI r1, 2
-    ST r1, r0, DISK_CMD
-    ADDI r2, 1
-    MOV r1, r2
-    SLTI r1, PERS_SECT
-    JNZ r1, tks_w
+    CALL tk_escribir            ; tk50: la escritura de PERS es una sola rutina
     LI r1, str_tkp3
     CALL puts
     CALL tk_contar
@@ -10066,6 +10077,8 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     CALL puts
     CALL tk_reloj               ; tk47: si este arranque ya paso LIM_PASOS, no se busca
     JNZ r1, tkb_fz
+    CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
+    JZ r1, tkb_ok
 tkb_t:
     LI r2, 0
     LI r3, NSLOT
@@ -17441,7 +17454,7 @@ rla_n:
     POP lr
     RET
 
-tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC), igual que tks_g
+tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC); usa r1, r2
     LI r2, 0
 tke_w:
     MOV r1, r2
@@ -17517,6 +17530,112 @@ rgd_u:
 
 str_rl1:    .str "[ya la recordaba]\n"
 str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no usabas]\n"
+
+; =====================================================================
+;  tk50: PRIMERO LA MEMORIA.  Antes de buscar se prueban las reglas aprendidas (12..17, de la mas
+;  reciente a la mas vieja) que tienen las mismas entradas que el problema.  Si una cumple TODOS los
+;  ejemplos (los de entrenamiento y los reservados, con el mismo evaluar y validar_prueba de la
+;  busqueda), queda instalada y no se busca.  Solo con 6 ejemplos o mas (hay reservados), como para
+;  guardar.  Cada slot pasa por verificar antes de instalarse (lo leido del disco no se ejecuta sin
+;  verificar).  Si ninguna sirve, la cadena vuelve exactamente como estaba y se busca como en tk49.
+; =====================================================================
+.equ MF_K,    0xF2A0            ; entrada de P_RLIB que se prueba (17..12)
+.equ MF_P,    0xF2A1            ; su direccion
+.equ MF_W,    0xF2A2            ; (mf_slot) direccion de las 5 palabras
+.equ MF_S,    0xF2A3            ; (mf_slot) slot donde van
+.equ MF_BK,   0xF2B0            ; copia de la cadena (160 palabras desde P_EST) para dejarla como estaba
+
+tk_memoria:                     ; -> r1 = 0 si una aprendida cumple todos los ejemplos (quedo instalada); r1 = 1 si no (cadena intacta)
+    PUSH lr
+    LD r1, r0, TK_NT
+    JZ r1, tkme_no              ; sin reservados (menos de 6 ejemplos): se busca como siempre
+    LI r1, P_EST
+    LI r2, MF_BK
+    LI r3, 160
+    CALL copiar
+    LI r1, RL_N-1
+    ST r1, r0, MF_K
+tkme_l:
+    LD r1, r0, MF_K
+    MULI r1, RL_ENT
+    ADDI r1, P_RLIB
+    ST r1, r0, MF_P
+    LD r2, r1, 1                ; entradas: las mismas que el problema
+    LD r3, r0, TK_NIN
+    SUB r2, r3
+    JNZ r2, tkme_n
+    LD r2, r1, 0                ; slots: 1 o 2 (0 = entrada vacia)
+    ADDI r2, -1
+    SLTI r2, 2
+    JZ r2, tkme_n
+    LI r2, 0
+    LI r3, NSLOT
+tkme_c:
+    ADDI r3, -1
+    ST r2, r3, P_EST
+    ST r2, r3, P_NC
+    JNZ r3, tkme_c
+    ADDI r1, 2                  ; slot A
+    LI r2, 0
+    CALL mf_slot
+    JNZ r1, tkme_n
+    LD r1, r0, MF_P
+    LD r2, r1, 0
+    ADDI r2, -1
+    JZ r2, tkme_e
+    ADDI r1, 7                  ; slot B
+    LI r2, 1
+    CALL mf_slot
+    JNZ r1, tkme_n
+tkme_e:
+    CALL evaluar                ; los ejemplos de entrenamiento...
+    JNZ r1, tkme_n
+    CALL validar_prueba         ; ...y los reservados
+    JNZ r1, tkme_n
+    LI r1, str_mf1
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+tkme_n:
+    LD r1, r0, MF_K
+    ADDI r1, -1
+    ST r1, r0, MF_K
+    SLTI r1, 12
+    JZ r1, tkme_l
+    LI r1, MF_BK                ; ninguna: la cadena vuelve exactamente como estaba
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+tkme_no:
+    LI r1, 1
+    POP lr
+    RET
+
+mf_slot:                        ; r1 = 5 palabras (de P_RLIB), r2 = slot -> r1 = 0 si pasaron verificar y quedaron activas
+    PUSH lr
+    ST r1, r0, MF_W
+    ST r2, r0, MF_S
+    LI r2, 5
+    CALL verificar
+    JNZ r1, mfs_x
+    LD r2, r0, MF_S
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    LD r1, r0, MF_W
+    LI r3, 5
+    CALL copiar
+    LD r2, r0, MF_S
+    LI r1, 1
+    ST r1, r2, P_EST
+    LI r1, 5
+    ST r1, r2, P_NC
+    LI r1, 0
+mfs_x:
+    POP lr
+    RET
+
+str_mf1:    .str "(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)\n"
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)

@@ -170,3 +170,13 @@ La memoria de reglas aprende más:
 - cuando ya conocía la regla, el sistema dice "[ya la recordaba]".
 
 El formato del disco no cambia: los discos de tk48 sirven y tk48 puede leer los de tk49. Lo que el sistema encuentra no cambia: los bancos anteriores dan la misma salida, salvo los mensajes de la memoria. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk50 (2026-12-23): reconoce las reglas que ya aprendió, y hay más lugar
+El sistema mejora con el uso:
+- si le enseñás una regla que ya aprendió en otra sesión, aunque sea con otros ejemplos, primero prueba las que tiene en la memoria. Si una cumple todos tus ejemplos, la usa sin buscarla de nuevo y te lo dice: `(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)`;
+- eso es mucho más rápido: `3a+7` pasa de 10,9 millones de pasos a 0,05, y `a·(b+2)` de 23,6 a 0,06;
+- lo que viene del disco pasa por el verificador antes de correr, y si ninguna aprendida sirve, busca exactamente como antes.
+
+Además los textos del modo teclado ocupan 4 letras por palabra (directiva nueva `.empaquetar` en `ensamblador.py`). El programa baja de 14631 a 12047 palabras y quedan 4337 libres (26%). Lo que se ve en pantalla es idéntico.
+
+El formato del disco no cambia. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
