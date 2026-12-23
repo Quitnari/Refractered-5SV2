@@ -578,3 +578,23 @@ Caso, medido antes de implementar con 250 sesiones de los bancos A–U: una de c
 **Tamaño:** 12047 → 12228 palabras (quedan 4156).
 
 NO probado todavía en PC real (pruebas físicas agrupadas por hitos). Ahora el disco también se escribe al confirmar una regla con 6 ejemplos o más aunque no se guarde (para el historial): los mismos 4 sectores de siempre.
+
+## tk52: cierra rápido y puede guardar más reglas (2026-12-23)
+Caso, medido antes de implementar: al cerrar una sesión con una regla deducida (`7a+3b+100`, `a mod 23`), el sistema volvía a hacer la búsqueda general para encontrar una forma corta que se pudiera guardar. Gastaba hasta 500 millones de pasos y en la mayoría de los casos no encontraba nada, porque solo probaba constantes hasta 15.
+
+**Qué hace.**
+- Si la regla es un polinomio de grado 1-2 y ya se probó que no tiene forma de 1-2 pasos, no busca más.
+- Si es un módulo, un xor o una tabla que se repite, prueba directamente **todas** las formas de 1 y 2 pasos (`rc_directa`), con las constantes 0..15 y las de la propia regla. La compara con la regla en 32 puntos hasta 59999 y además tiene que cumplir todos los ejemplos y pasar por el verificador. Cuesta menos de 3 millones de pasos.
+- Se quitó `tk_recadena`, que hacía la búsqueda general.
+
+**Medición.**
+- Banco AF (escrito antes de implementar), 23 reglas: guarda las 9 que tk51 no podía (`a mod 23`, `(3a) mod 17`, `a xor 200`, `(a+b) mod 19`…), no pierde ninguna de las 8 que ya guardaba, todas exactas, y no guarda ninguna de las 6 que no tienen forma corta. Una vez guardadas, la segunda sesión tarda 0,05 millones de pasos en vez de 170-360.
+- `6a+11b+50` con historial: 363 → 0,56 millones de pasos en toda la sesión.
+- Uno por uno contra tk51, 699 sesiones con disco nuevo: 692 idénticas y 7 donde solo cambia lo que se guarda (4 reglas nuevas y 3 en otra forma). Ninguna tarda más.
+- `probar.sh`: los 11 de siempre idénticos a tk51, y el nuevo `modulo`. QEMU con BIOS, 2 arranques: guarda `a mod 23` y la reconoce.
+
+**Límites:**
+- Sigue sin guardar lo que necesita 3 pasos: `(13a+5) mod 31`, `(3a+b) mod 7`, `7a+3b+100`, la mayoría de las tablas.
+- La igualdad con la regla se comprueba en 32 puntos y en los ejemplos, no con una demostración.
+
+**Tamaño:** 12228 → 12532 palabras (quedan 3852). NO probado todavía en PC real.

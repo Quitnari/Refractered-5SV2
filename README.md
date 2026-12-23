@@ -189,3 +189,9 @@ El sistema mejora con el uso también cuando la regla no se puede guardar:
 - si esos métodos no sirven, todo vuelve exactamente como estaba y busca como antes. Con un disco nuevo, sin historial, todo es idéntico a tk50.
 
 `./probar.sh metodos` muestra tres sesiones seguidas: la tercera sale enseguida. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk52 (2026-12-23): cierra rápido y puede guardar más reglas
+- Al cerrar la sesión ya no repite la búsqueda general para encontrar una forma corta de la regla: prueba directamente todas las formas de 1 y 2 pasos. `6a+11b+50` (con historial) pasa de 363 millones de pasos a 0,56.
+- Como usa también las constantes de la propia regla, ahora puede guardar `a mod 23`, `(3a) mod 17`, `a xor 200` o `(a+b) mod 19`, y la próxima vez las reconoce enseguida.
+
+`./probar.sh modulo` lo muestra en dos sesiones. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

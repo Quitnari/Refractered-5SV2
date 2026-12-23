@@ -9269,41 +9269,6 @@ tkq_n:
     JNZ r3, tkq_l
     RET
 
-tk_recadena:                    ; tk37: la regla confirmada la dedujo td_dir (no se podia guardar): se busca la cadena equivalente
-    PUSH lr                     ; (constantes 0..15) solo para que rlib_guardar pueda recordarla. Si no hay, no se guarda nada.
-    LI r1, 1
-    ST r1, r0, TK_KM
-    LI r2, 0
-    LI r3, NSLOT
-trc_c:
-    ADDI r3, -1
-    ST r2, r3, P_EST
-    ST r2, r3, P_NC
-    JNZ r3, trc_c
-    LI r3, 160
-trc_g:
-    ADDI r3, -1
-    ST r2, r3, BESTG
-    JNZ r3, trc_g
-    CALL voraz_multi
-    CALL evaluar
-    JNZ r1, trc_no
-    CALL validar_prueba
-    JNZ r1, trc_no
-    CALL podar                  ; igual que tk_buscar: sin modulos inutiles (si no, una cadena de 3 slots no se guardaria)
-    POP lr
-    RET
-trc_no:
-    LI r2, 0                    ; sin cadena equivalente: que no quede nada a medias
-    LI r3, NSLOT
-trc_z:
-    ADDI r3, -1
-    ST r2, r3, P_EST
-    ST r2, r3, P_NC
-    JNZ r3, trc_z
-    POP lr
-    RET
-
 tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
     PUSH lr
     ST r0, r0, TK_ESC           ; tk51
@@ -9329,9 +9294,11 @@ tks_ok:
     JZ r1, tks_o2
     CALL rl_minima              ; tk49: si la regla deducida es un polinomio, su forma minima exacta (sin buscar)
     JZ r1, tks_o2
-    CALL tk_reloj               ; tk47: sin tiempo no se busca la cadena equivalente
+    ADDI r1, -2
+    JZ r1, tks_o2               ; tk52: es un polinomio de grado 1-2 y se probo que no tiene forma de 1-2 pasos
+    CALL tk_reloj               ; tk47: sin tiempo no se busca la forma equivalente
     JNZ r1, tks_o2
-    CALL tk_recadena            ; tk37: regla de td_dir -> cadena equivalente para poder guardarla
+    CALL rc_directa             ; tk52: modulo, xor o tabla -> todas las formas de 1-2 pasos, directo (antes tk_recadena)
 tks_o2:
     CALL tk_contar
     ST r1, r0, TK_MEM           ; cuántas había antes
@@ -17300,6 +17267,9 @@ rmi_ok:
     RET
 rmi_no:
     CALL rl_vuelve
+    LI r1, 2                    ; tk52: polinomio de grado 1-2 sin forma de 1-2 pasos
+    POP lr
+    RET
 rmi_n1:
     LI r1, 1
     POP lr
@@ -17821,6 +17791,362 @@ tka_l:
     RET
 
 str_mt1:    .str "(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)\n"
+
+; =====================================================================
+;  tk52: LA FORMA CORTA PARA GUARDAR SE BUSCA ENTERA Y DIRECTA (reemplaza a tk_recadena).  La regla deducida por
+;  td_dir (modulo, xor) o td_per (tabla) no tiene la plantilla que se guarda.  Se prueban TODAS las formas de 1 y
+;  2 pasos  cS OP v ; c7 OP w  (OP = las 12 de la ALU; v, w = una entrada, 0..15 o una constante de la regla deducida)
+;  contra la propia regla en 32 puntos (0..15 y 16 mayores, hasta 59999); la que coincide pasa por verificar, evaluar y
+;  validar_prueba.  Los valores se calculan aca mismo (rc_alu), sin armar cada candidato: unos pocos millones de pasos
+;  contra 50-500.  El orden es fijo: la misma regla da siempre la misma forma.
+; =====================================================================
+.equ RC_J,    0xF6B0
+.equ RC_NO,   0xF6B1            ; operandos (entradas y constantes)
+.equ RC_D,    0xF6B2            ; 0 = un paso, 1 = dos
+.equ RC_S,    0xF6B3            ; paso A: entrada, operacion (0..11), operando
+.equ RC_AO,   0xF6B4
+.equ RC_AP,   0xF6B5
+.equ RC_BO,   0xF6B6            ; paso B: operacion, operando
+.equ RC_BP,   0xF6B7
+.equ RC_K,    0xF6C0            ; constante de cada operando (las entradas no la usan)
+.equ RC_T,    0xF700            ; la regla en los 32 puntos
+.equ RC_VA,   0xF720            ; el paso A en los 32 puntos
+.equ RC_V,    0xF740            ; cada operando en los 32 puntos (hasta 22 x 32: 0xF740..0xF9FF)
+
+RC_PTS:     .word 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+            .word 23, 29, 46, 64, 100, 137, 255, 777, 1000, 4095, 10007, 20011, 33333, 50000, 59999, 45678
+
+rc_alu:                         ; r1 = r1 OP r2 (2 palabras cada una, en el orden de los opcodes 4..15)
+    ADD r1, r2
+    RET
+    SUB r1, r2
+    RET
+    MUL r1, r2
+    RET
+    AND r1, r2
+    RET
+    OR r1, r2
+    RET
+    XOR r1, r2
+    RET
+    SHL r1, r2
+    RET
+    SHR r1, r2
+    RET
+    MOD r1, r2
+    RET
+    SLT r1, r2
+    RET
+    SEQ r1, r2
+    RET
+    DIV r1, r2
+    RET
+
+rc_col:                         ; r1 = operando -> r5 = su columna
+    MOV r5, r1
+    SHLI r5, 5
+    LI r2, RC_V
+    ADD r5, r2
+    RET
+
+rc_cte:                         ; r1 = constante: se agrega si esta en 0..65535 y no estaba
+    PUSH lr
+    LI r2, 65535
+    MOV r3, r2
+    SLT r3, r1
+    JNZ r3, rck_x
+    LD r2, r0, RC_NO
+    LD r3, r0, RZ_N
+rck_b:
+    MOV r4, r3
+    SLT r4, r2
+    JZ r4, rck_n
+    LD r4, r3, RC_K
+    SUB r4, r1
+    JZ r4, rck_x
+    ADDI r3, 1
+    JMP rck_b
+rck_n:
+    ST r1, r2, RC_K
+    MOV r3, r2
+    ADDI r3, 1
+    ST r3, r0, RC_NO
+    MOV r3, r1
+    MOV r1, r2
+    CALL rc_col
+    LI r4, 32
+rck_l:
+    ST r3, r5, 0
+    ADDI r5, 1
+    ADDI r4, -1
+    JNZ r4, rck_l
+rck_x:
+    POP lr
+    RET
+
+rc_igual:                       ; RC_VA OP(r6) columna r5 == RC_T en los 32 puntos -> r1 = 0
+    PUSH lr
+    LI r4, 31
+rci_l:
+    LD r1, r4, RC_VA
+    MOV r3, r5
+    ADD r3, r4
+    LD r2, r3, 0
+    CALLR r6
+    LD r2, r4, RC_T
+    SUB r1, r2
+    JNZ r1, rci_x
+    ADDI r4, -1
+    MOV r3, r4
+    ADDI r3, 1
+    JNZ r3, rci_l
+rci_x:
+    POP lr
+    RET
+
+rc_op:                          ; r1 = operacion (0..11) -> r6 = su rutina
+    SHLI r1, 1
+    ADDI r1, rc_alu
+    MOV r6, r1
+    RET
+
+rc_directa:                     ; -> r1 = 0 si quedo instalada la forma corta (la original en RM_BK, RM_OK = 1); r1 = 1 si no (intacta)
+    PUSH lr
+    LD r1, r0, TK_NIN
+    ST r1, r0, RZ_N
+    ST r1, r0, RC_NO
+    ADDI r1, -1
+    SLTI r1, 2
+    JZ r1, rcd_n1               ; solo se guardan reglas de 1 o 2 entradas
+    LI r1, 7
+    ST r1, r0, RZ_CH
+    LI r4, 32                   ; columnas de las entradas y la regla en cada punto
+rcd_p:
+    ADDI r4, -1
+    ST r4, r0, RC_J
+    LD r1, r4, RC_PTS
+    ST r1, r4, RC_V
+    ST r1, r0, RZ_X
+    LD r2, r0, RZ_N
+    ADDI r2, -1
+    JZ r2, rcd_p1
+    MOV r1, r4                  ; la segunda entrada recorre los mismos puntos en otro orden
+    MULI r1, 7
+    ADDI r1, 5
+    ANDI r1, 31
+    LD r1, r1, RC_PTS
+    ST r1, r4, RC_V+32
+    ST r1, r0, RZ_X+1
+rcd_p1:
+    CALL rz_run
+    LD r4, r0, RC_J
+    ST r1, r4, RC_T
+    JNZ r4, rcd_p
+rcd_k:                          ; constantes 0..15 y las de la regla deducida (la tabla: su periodo y su base)
+    LD r1, r0, RC_J
+    CALL rc_cte
+    LD r1, r0, RC_J
+    ADDI r1, 1
+    ST r1, r0, RC_J
+    SLTI r1, 16
+    JNZ r1, rcd_k
+    LD r1, r0, DR_SHOW
+    SEQI r1, 5
+    JZ r1, rcd_kd
+    LD r1, r0, PER_K
+    CALL rc_cte
+    LD r1, r0, PER_M
+    CALL rc_cte
+    JMP rcd_k2
+rcd_kd:
+    LD r1, r0, DR_M1
+    CALL rc_cte
+    LD r1, r0, DR_M2
+    CALL rc_cte
+    LD r1, r0, DR_C
+    CALL rc_cte
+    LD r1, r0, DR_P
+    CALL rc_cte
+rcd_k2:
+    LI r1, P_EST
+    LI r2, RM_BK
+    LI r3, 160
+    CALL copiar
+    ST r0, r0, RC_D
+rcd_d:
+    ST r0, r0, RC_S
+rcd_s:
+    ST r0, r0, RC_AO
+rcd_o:
+    ST r0, r0, RC_AP
+rcd_a:
+    LD r1, r0, RC_AP            ; el paso A en los 32 puntos
+    CALL rc_col
+    MOV r7, r5
+    LD r1, r0, RC_AO
+    CALL rc_op
+    LD r1, r0, RC_S
+    CALL rc_col
+    LI r4, 0
+rcd_v:
+    LD r1, r5, 0
+    LD r2, r7, 0
+    CALLR r6
+    ST r1, r4, RC_VA
+    ADDI r5, 1
+    ADDI r7, 1
+    ADDI r4, 1
+    MOV r1, r4
+    SLTI r1, 32
+    JNZ r1, rcd_v
+    LD r1, r0, RC_D
+    JNZ r1, rcd_b
+    LI r4, 31                   ; un solo paso: ¿ya es la regla?
+rcd_u:
+    LD r1, r4, RC_VA
+    LD r2, r4, RC_T
+    SUB r1, r2
+    JNZ r1, rcd_an
+    ADDI r4, -1
+    MOV r1, r4
+    ADDI r1, 1
+    JNZ r1, rcd_u
+    CALL rc_poner
+    JZ r1, rcd_si
+    JMP rcd_an
+rcd_b:
+    ST r0, r0, RC_BO
+rcd_bo:
+    ST r0, r0, RC_BP
+    LD r1, r0, RC_BO
+    CALL rc_op
+    LI r5, RC_V
+rcd_bp:
+    CALL rc_igual
+    JNZ r1, rcd_bn
+    CALL rc_poner
+    JZ r1, rcd_si
+    LD r1, r0, RC_BO            ; (rc_poner usa los registros)
+    CALL rc_op
+    LD r1, r0, RC_BP
+    CALL rc_col
+rcd_bn:
+    ADDI r5, 32
+    LD r1, r0, RC_BP
+    ADDI r1, 1
+    ST r1, r0, RC_BP
+    LD r2, r0, RC_NO
+    SLT r1, r2
+    JNZ r1, rcd_bp
+    LD r1, r0, RC_BO
+    ADDI r1, 1
+    ST r1, r0, RC_BO
+    SLTI r1, 12
+    JNZ r1, rcd_bo
+rcd_an:
+    LD r1, r0, RC_AP
+    ADDI r1, 1
+    ST r1, r0, RC_AP
+    LD r2, r0, RC_NO
+    SLT r1, r2
+    JNZ r1, rcd_a
+    LD r1, r0, RC_AO
+    ADDI r1, 1
+    ST r1, r0, RC_AO
+    SLTI r1, 12
+    JNZ r1, rcd_o
+    LD r1, r0, RC_S
+    ADDI r1, 1
+    ST r1, r0, RC_S
+    LD r2, r0, RZ_N
+    SLT r1, r2
+    JNZ r1, rcd_s
+    LD r1, r0, RC_D
+    ADDI r1, 1
+    ST r1, r0, RC_D
+    SLTI r1, 2
+    JNZ r1, rcd_d
+rcd_n1:
+    LI r1, 1
+    POP lr
+    RET
+rcd_si:
+    LI r1, 1
+    ST r1, r0, RM_OK            ; rl_mas la guarda y rl_vuelve repone la original
+    LI r1, 0
+    POP lr
+    RET
+
+rc_imm:                         ; r1 = operando -> r3 = OP_LD | OP_LI, r4 = imm (no toca r2 ni r5)
+    LD r4, r0, RZ_N
+    MOV r3, r1
+    SLT r3, r4
+    JZ r3, rcm_k
+    ADDI r1, CH
+    MOV r4, r1
+    LI r3, OP_LD
+    RET
+rcm_k:
+    LD r4, r1, RC_K
+    LI r3, OP_LI
+    RET
+
+rc_poner:                       ; instala la forma encontrada -> r1 = 0 si pasa verificar y todos los ejemplos; si no, repone la original
+    PUSH lr
+    LI r3, NSLOT
+rcp_c:
+    ADDI r3, -1
+    ST r0, r3, P_EST
+    JNZ r3, rcp_c
+    LD r2, r0, RC_S
+    ADDI r2, CH
+    LD r5, r0, RC_AO
+    ADDI r5, OP_ADD
+    LD r1, r0, RC_AP
+    CALL rc_imm
+    LI r1, P_MODS
+    CALL rl_slot
+    LI r1, P_MODS
+    LI r2, 5
+    CALL verificar
+    JNZ r1, rcp_no
+    LI r1, 1
+    ST r1, r0, P_EST
+    LI r1, 5
+    ST r1, r0, P_NC
+    LD r1, r0, RC_D
+    JZ r1, rcp_e
+    LI r2, CH+7
+    LD r5, r0, RC_BO
+    ADDI r5, OP_ADD
+    LD r1, r0, RC_BP
+    CALL rc_imm
+    LI r1, P_MODS+16
+    CALL rl_slot
+    LI r1, P_MODS+16
+    LI r2, 5
+    CALL verificar
+    JNZ r1, rcp_no
+    LI r1, 1
+    ST r1, r0, P_EST+1
+    LI r1, 5
+    ST r1, r0, P_NC+1
+rcp_e:
+    CALL evaluar
+    JNZ r1, rcp_no
+    CALL validar_prueba
+    JNZ r1, rcp_no
+    LI r1, 0
+    POP lr
+    RET
+rcp_no:
+    LI r1, RM_BK
+    LI r2, P_EST
+    LI r3, 160
+    CALL copiar
+    LI r1, 1
+    POP lr
+    RET
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
