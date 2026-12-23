@@ -20,6 +20,10 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n1 1\n2 8\n3 27\n4 64\n5 125\n6 216\n7 343\n8 512\n\n3\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: a^3 + b^3 -----"
      ./maquina_k "$IMG" --teclas $'2\n1 2 9\n2 3 35\n3 1 28\n0 4 64\n5 5 250\n2 2 16\n3 4 91\n1 1 2\n4 0 64\n2 5 133\n\n3 3\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  reconoce) # tk50: sesion 1 ensena 3a+7; sesion 2 (mismo disco) la misma regla con otros ejemplos: la reconoce de la memoria y no la busca
+     ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
+     echo "----- segunda sesion: la misma regla con otros ejemplos -----"
+     ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
