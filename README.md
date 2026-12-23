@@ -162,3 +162,11 @@ El sistema encuentra tres clases de reglas nuevas:
 Cuando la memoria ya tiene 6 reglas aprendidas, el sistema ahora dice que no guarda la nueva porque la memoria está llena. Antes decía "ya la recordaba", y eso no era cierto.
 
 Lo que tk47 ya encontraba no cambia: los bancos anteriores dan la misma salida, salvo las reglas nuevas y las líneas `en resumen` nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk49 (2026-12-22): la memoria aprende la versión corta de cada regla y, llena, olvida la menos usada
+La memoria de reglas aprende más:
+- cuando la búsqueda arma una regla con pasos de más (`3a+7` como `×3 +3 +3 +1`), se guarda su versión más corta, con exactamente el mismo resultado (`×3 +7`). Así ahora se aprenden `3a+7`, `a+20`, `a·b+5`, `2(a+b)` y otras parecidas;
+- con 6 reglas aprendidas, una regla nueva entra igual: se olvida la que hacía más tiempo que no se usaba. Volver a enseñar una regla cuenta como usarla. Las reglas de fábrica no se tocan nunca;
+- cuando ya conocía la regla, el sistema dice "[ya la recordaba]".
+
+El formato del disco no cambia: los discos de tk48 sirven y tk48 puede leer los de tk49. Lo que el sistema encuentra no cambia: los bancos anteriores dan la misma salida, salvo los mensajes de la memoria. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
