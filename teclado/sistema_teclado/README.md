@@ -30,9 +30,10 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
 - **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 6 reglas aprendidas; desde tk49, cuando se llena, una regla nueva entra igual y se olvida la que hacía más tiempo que no se usaba (las de fábrica no se tocan).
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
-- `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas, y `./probar.sh reconoce` dos sesiones donde la segunda reconoce la regla de la memoria (tk50).
+- `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas, `./probar.sh reconoce`, dos sesiones donde la segunda reconoce la regla de la memoria (tk50), y `./probar.sh metodos`, tres sesiones donde la tercera prueba primero el método que le sirvió (tk51).
 - **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Como pieza dentro de otra regla solo sirve con 2 o 3 entradas (esos operadores no corren con 1 entrada).
 - **Desde tk50 reconoce las reglas que ya aprendió** (1 o 2 entradas, con 6 ejemplos o más): antes de buscar prueba las aprendidas, de la más reciente a la más vieja, y si una cumple todos tus ejemplos la usa sin buscar y lo dice: `(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)`. Si la confirmás, pasa a ser la más reciente (`[ya la recordaba]`).
+- **Desde tk51 también recuerda qué método le sirvió** (las últimas 8 reglas confirmadas con 6 ejemplos o más). Si los métodos que deducen la regla de los datos (constantes grandes, polinomios, tres entradas, tablas que se repiten) vienen ganando, los prueba primero y lo dice: `(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)`. Eso sirve aunque la regla no se pueda guardar.
 - De fábrica ya conoce el cuadrado (`x*x`), el doble, el impar y "es par", por eso `a*a + b*b` y "cuántos de 3 son pares" salen sin memoria.
 - Si confirmás una regla que no se puede recordar (o ya estaba), lo dice y no escribe en el disco.
 
@@ -540,3 +541,40 @@ Caso, medido antes de implementar con el banco AD nuevo (escrito y con hash ante
 **Tamaño:** 14631 → 12047 palabras (quedan 4337).
 
 NO probado todavía en PC real (pruebas físicas agrupadas por hitos). Para la PC real cambia la rutina que imprime los textos (`puts`), no el hardware; en QEMU con BIOS la salida del primer arranque es idéntica a la de tk49.
+
+## tk51: aprende qué método le sirve y lo prueba primero (2026-12-23)
+Caso, medido antes de implementar con 250 sesiones de los bancos A–U: una de cada cuatro reglas (los polinomios con constantes grandes, los de 3 entradas y las tablas que se repiten) la encuentra un método "deducido" (td_per, td_dir, td_poly, td_q3). Esos métodos son baratos, pero corren recién después de que falla la búsqueda voraz, que se lleva casi todo el tiempo: por ejemplo `7a+3b+100` gastaba ~250 millones de pasos en la voraz antes de deducirla. Esas reglas no se pueden guardar en la memoria (no entran en 1-2 pasos), así que tk50 no las aceleraba.
+
+**Qué hace.**
+- Cada regla confirmada con 6 ejemplos o más anota qué método la encontró. Es un historial de las últimas 8, que se guarda en el disco (4 sectores de siempre, PERS+1016..1023, que estaba libre).
+- Antes de buscar (después de la memoria), si en ese historial los métodos deducidos ganaron al menos 2 veces y más que la voraz, prueba primero td_per, td_dir, td_poly y td_q3, en ese orden. Cada uno exige lo de siempre: todos los ejemplos y los 2 reservados.
+- Una regla de td_dir con módulo o con xor no se acepta en esa prueba anticipada, porque puede ser casual: con ejemplos que son todos pares de `1,5·x`, td_dir encaja `(19·a) mod 35`, mientras que la voraz da `a + a/2`. Esa regla queda para el orden de siempre, después de la voraz.
+- Si uno la encuentra, lo dice: `(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)`.
+- Si ninguno, todo lo que escribieron vuelve exactamente como estaba (se guardan antes 651 palabras: la cadena y las variables de esos métodos) y la búsqueda sigue igual que en tk50.
+- Con menos de 6 ejemplos no usa ni anota el historial.
+- Un disco nuevo (o de tk50) no tiene historial: se busca en el orden de siempre, idéntico a tk50.
+
+**Medición.**
+- Banco AE:
+  - después de 2 reglas del mismo tipo, la 3ª sale con el aviso y respuestas bien: `6a+2b+9c+40` en 0,95 millones de pasos (tk50: 667), `x³+5x²+9` en 0,58 (97) y `29x+4321` en 0,11 (128);
+  - con `6a+11b+50` la búsqueda baja a 0,02 millones, pero al salir sigue la búsqueda de una forma guardable (363 en total, tk50: 617);
+  - si la voraz ganó más veces, o hay menos de 6 ejemplos, o el disco es de tk50, la salida es idéntica a tk50;
+  - con un historial de deducidos, 10 reglas simples dan todas bien.
+- Uno por uno contra tk50:
+  - con un disco nuevo, las 699 sesiones (todas las de A–U y un tercio de las demás) dan una salida idéntica a tk50;
+  - con un disco cuyo historial es todo de deducidos, 799 sesiones: 508 idénticas y 291 con el aviso. En todas, las mismas respuestas que tk50. En esas 291, los pasos bajan de 40 751 a 3 724 millones (−91%).
+- Antes del arreglo del módulo había **1 sesión de 799 con respuestas distintas**: la de `1,5·x` con ejemplos pares de arriba. Ahora es idéntica.
+- Si ningún método deducido sirve, no queda rastro: en 1099 sesiones solo se escribe en las zonas que se reponen. Un volcado de la memoria contra tk50 en el mismo punto da diferencias solo en las variables nuevas, el reloj y la pila.
+- Bancos AC y AD idénticos a tk50. `probar.sh`: los 10 de siempre idénticos, y el nuevo `metodos`.
+- QEMU con BIOS, 3 arranques: el 3º sale con el aviso y responde bien.
+
+**Límites:**
+- Solo cambia el orden de los métodos deducidos frente a la voraz. Los de último recurso (dos resultados intermedios, cruz, tope) siguen al final.
+- Si tus últimas reglas fueron deducidas y ahora enseñás una simple, puede encontrarla un método deducido en vez de la voraz. La regla cumple todos tus ejemplos y los reservados, pero se muestra de otra forma (`deducida de los datos: ...`) y a veces tarda un poco más (`max(a,b)`: 4,6 millones en vez de 1,1).
+- Al salir, una regla deducida que no se puede guardar todavía gasta tiempo buscando una cadena equivalente (`tk_recadena`, hasta ~360 millones de pasos con `7a+3b+100`). Eso no cambió y queda para otra versión.
+- Las reglas de td_dir con módulo o xor (`x mod 7`) no se aceleran.
+- En 2 de esas 291 sesiones, tk51 no guarda una regla que tk50 guardaba (la deducida no tiene forma de 1-2 pasos). En otras 3 guarda una que tk50 no guardaba, y en 2 dice `[ya la recordaba]` donde tk50 la guardaba repetida.
+
+**Tamaño:** 12047 → 12228 palabras (quedan 4156).
+
+NO probado todavía en PC real (pruebas físicas agrupadas por hitos). Ahora el disco también se escribe al confirmar una regla con 6 ejemplos o más aunque no se guarde (para el historial): los mismos 4 sectores de siempre.

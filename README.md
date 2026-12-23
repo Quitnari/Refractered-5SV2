@@ -180,3 +180,12 @@ El sistema mejora con el uso:
 Además los textos del modo teclado ocupan 4 letras por palabra (directiva nueva `.empaquetar` en `ensamblador.py`). El programa baja de 14631 a 12047 palabras y quedan 4337 libres (26%). Lo que se ve en pantalla es idéntico.
 
 El formato del disco no cambia. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk51 (2026-12-23): aprende qué método le sirve y lo prueba primero
+El sistema mejora con el uso también cuando la regla no se puede guardar:
+- anota qué método encontró cada regla que confirmás (un historial de las últimas 8, en el disco);
+- si tus últimas reglas las encontró un método "deducido" de los datos (constantes grandes, polinomios, tres entradas, tablas que se repiten), la próxima vez prueba primero esos métodos y te lo dice: `(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)`;
+- así es mucho más rápido: `6a+2b+9c+40` pasa de 667 millones de pasos a 1, y `29x+4321` de 128 a 0,1;
+- si esos métodos no sirven, todo vuelve exactamente como estaba y busca como antes. Con un disco nuevo, sin historial, todo es idéntico a tk50.
+
+`./probar.sh metodos` muestra tres sesiones seguidas: la tercera sale enseguida. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
