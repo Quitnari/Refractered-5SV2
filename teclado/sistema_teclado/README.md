@@ -28,7 +28,7 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 
 ## Memoria entre sesiones
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
-- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 6 reglas aprendidas; cuando se llena, no se pisa ninguna y, desde tk48, lo dice ("la memoria esta llena").
+- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 6 reglas aprendidas; desde tk49, cuando se llena, una regla nueva entra igual y se olvida la que hacía más tiempo que no se usaba (las de fábrica no se tocan).
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
 - `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
 - **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
@@ -450,5 +450,47 @@ Caso: tres cosas que tk47 no hacía (se midieron antes de diseñar, con el banco
 - D: el flag se limpia al entrar y el duplicado se mira antes.
 
 **Tamaño:** 13629 → 14298 palabras (quedan 2086).
+
+NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
+
+## tk49: la memoria aprende la versión corta de cada regla y, llena, olvida la menos usada (2026-12-22)
+Caso, medido antes de diseñar con el banco AC nuevo (escrito y con hash antes de implementar):
+- de 17 reglas simples de 1-2 entradas (`3a+7`, `a+20`, `a·b+5`, `2(a+b)`…), tk48 guardaba 4. Las demás salían con pasos de más (`×3 +3 +3 +1`), y la memoria solo acepta reglas de 1-2 pasos;
+- con 6 reglas aprendidas ya no aprendía nada más.
+
+**A. Forma mínima exacta (`rl_minima`).**
+- Al salir se mira la regla confirmada. Si es un polinomio de 1-2 entradas y grado 1-2 sin la forma que acepta la memoria (o es una regla deducida de los datos), se busca la cadena más corta de 1-2 pasos que da EXACTAMENTE lo mismo, y se guarda esa.
+- Cada paso suma, resta o multiplica por una entrada o por una constante de 1 a 65535 sacada de los coeficientes.
+- Se comprueba que tenga el mismo grado y los mismos coeficientes. Dos polinomios de grado ≤ 2 que coinciden en 0, e_i, 2e_i y e_i+e_j son iguales siempre.
+- Ejemplos: `3a+7` se guarda como `c0 MUL 3 ; c7 ADD 7`, `a+20` como `c0 ADD 20` y `a·(b+2)` como `c1 ADD 2 ; c7 MUL c0`.
+- La regla con la que se trabajó no cambia: después de guardar vuelve la original. Cuesta entre 0,01 y 0,6 millones de pasos (medido); como mucho, unos 3 millones (hasta 1200 candidatos con 2 entradas).
+
+**B. Memoria llena.**
+- Las reglas aprendidas quedan en orden de uso.
+- Con la memoria llena, una regla nueva entra igual y se olvida la que hacía más tiempo que no se usaba. Se muestra `[memoria llena: olvide la regla que hacia mas tiempo que no usabas]`.
+- Volver a enseñar una regla que ya estaba la deja como la más reciente, y se muestra `[ya la recordaba]`.
+- Las 12 reglas de fábrica no se tocan.
+- El formato del disco es el mismo: sirven los discos de tk48 y tk48 lee los de tk49. Ahora el disco también se escribe al olvidar una regla y al volver a confirmar una aprendida.
+
+**Medición.**
+- Banco AC:
+  - se guardan 16 de 17, todas exactas (decodificadas del disco y comparadas con aritmética de 32 bits), y la segunda vez dicen `[ya la recordaba]`;
+  - `a·a+10` no se guarda: la búsqueda la armó con un paso XOR (`a² XOR 2`, que da `a²+2` porque un cuadrado nunca tiene el bit 1), y eso no se puede comprobar como polinomio;
+  - de las 7 que no se tienen que guardar, no se guarda ninguna;
+  - la memoria llena olvida en el orden esperado y los discos son compatibles con tk48 en los dos sentidos;
+  - en la secuencia L del banco AB se guardan las 6 que se pueden (tk48 guardaba 3).
+- Sin regresión, en 1102 sesiones (los bancos de siempre y 540 al azar o con empates):
+  - fuera de los mensajes de memoria, la salida es idéntica a la de tk48;
+  - 30 sesiones pasan de "no se guarda" a "guardado", y lo guardado da todos sus ejemplos;
+  - 2029 fórmulas comprobadas, con 0 fallas.
+- `probar.sh` 9/9, igual que tk48. TECLADO=0 == v6.2.
+- QEMU BIOS, 2 arranques: en el primero se guarda `3a+7`; en el segundo dice "Recuerdo 1 regla(s)" y `[ya la recordaba]`.
+
+**Límites:**
+- Solo polinomios de grado 1-2 con una forma de 1-2 pasos. No se aprenden `a²+a+1`, `10a+3b` ni `50000-a`.
+- Cuando una regla se usa como pieza dentro de otra, no cuenta como "uso" para la memoria.
+- El mensaje "no se guarda" de siempre sigue diciendo "ya la recordaba, o no es de 1-2 entradas y 1-2 pasos", aunque ahora el primer caso tiene su propio aviso.
+
+**Tamaño:** 14298 → 14631 palabras (quedan 1753).
 
 NO probado todavía en PC real (pruebas físicas agrupadas por hitos).

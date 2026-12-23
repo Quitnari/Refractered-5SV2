@@ -5723,7 +5723,10 @@ rk_n:
 rlib_guardar:
     PUSH lr
 .if TECLADO
-    ST r0, r0, RL_LLENA         ; tk48
+    ST r0, r0, RL_FORMA         ; tk49: lo que paso con la regla (tks_ok lo dice)
+    ST r0, r0, RL_DUP
+    ST r0, r0, RL_CAMBIO
+    ST r0, r0, RL_OLVIDO
 .endif
     LD r1, r0, P_MIS
     SLTI r1, RL_DESDE
@@ -5850,6 +5853,9 @@ rg_n:
 rg_ch:
     LD r1, r0, RV_NS
     JZ r1, rg_x
+.if TECLADO
+    ST r1, r0, RL_FORMA         ; tk49: la cadena tiene la plantilla de 1-2 slots
+.endif
     ST r1, r0, RV_E
     LD r1, r0, RV_N
     ST r1, r0, RV_E+1
@@ -5864,15 +5870,18 @@ rg_d:                           ; ¿ya está? ; y primer hueco
     LI r2, RV_E
     LI r3, 12
     CALL iguales
+.if TECLADO
+    JNZ r1, rg_dup              ; tk49: ya estaba (si es aprendida, pasa a ser la mas reciente)
+.else
     JNZ r1, rg_x
+.endif
     LD r1, r0, RV_K
     ADDI r1, 1
     ST r1, r0, RV_K
     SLTI r1, RL_N
     JNZ r1, rg_d
 .if TECLADO
-    LI r1, 1                    ; tk48: llena (y ya se vio que no estaba repetida: el duplicado se mira antes)
-    ST r1, r0, RL_LLENA
+    JMP rg_olv                  ; tk49: llena (y no estaba repetida): se olvida la que hacia mas que no se usaba
 .endif
     JMP rg_x                    ; tabla llena: no se evicta
 rg_ins:
@@ -9290,6 +9299,8 @@ tks_ok:
     SEQI r1, 1
     OR r1, r2
     JZ r1, tks_o2
+    CALL rl_minima              ; tk49: si la regla deducida es un polinomio, su forma minima exacta (sin buscar)
+    JZ r1, tks_o2
     CALL tk_reloj               ; tk47: sin tiempo no se busca la cadena equivalente
     JNZ r1, tks_o2
     CALL tk_recadena            ; tk37: regla de td_dir -> cadena equivalente para poder guardarla
@@ -9297,12 +9308,13 @@ tks_o2:
     CALL tk_contar
     ST r1, r0, TK_MEM           ; cuántas había antes
     CALL rlib_guardar
+    CALL rl_mas                 ; tk49: sin la plantilla, se guarda la forma minima exacta; vuelve la cadena original
     CALL tk_contar
     LD r2, r0, TK_MEM
     SUB r1, r2
     JNZ r1, tks_g
-    LD r1, r0, RL_LLENA         ; tk48: se podia guardar pero la tabla esta llena
-    JNZ r1, tks_ll
+    CALL rl_avisos              ; tk49: se olvido una para guardarla / ya la recordaba -> r1 = 0 si ya aviso
+    JZ r1, tks_x
 tks_n5:
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
     CALL puts
@@ -16491,7 +16503,6 @@ str_rzmx:   .str "max("
 ;     un selector max/min(cX, cY) igual al que arma cand_selector, se analizan cX y cY: max(PX, PY).
 ;  D. rlib_guardar anota cuando la tabla de reglas esta llena y tks_ok lo dice.
 ; =====================================================================
-.equ RL_LLENA, 0xF1A0           ; 1 = la regla no se guardo porque la tabla de reglas esta llena
 .equ CL_HI,   0xF1A1            ; (tope y piso) la salida mayor y la menor del entrenamiento
 .equ CL_LO,   0xF1A2
 .equ CL_V,    0xF1A3            ; variante que se prueba: 1 tope, 2 piso, 3 los dos
@@ -17110,14 +17121,402 @@ rzp_f:
     POP lr
     RET
 
-; ---- D. memoria llena
-tks_ll:                         ; (de tks_ok) la regla se podia guardar pero la tabla de reglas aprendidas esta llena
-    LI r1, str_tkp7
-    CALL puts
-    JMP tks_x
-
 str_cl4:    .str "tope y piso: y = min(max(y, "
-str_tkp7:   .str "[esta regla no se guarda: ya recuerdo 6 reglas aprendidas y la memoria esta llena]\n"
+
+; =====================================================================
+;  tk49: LA MEMORIA APRENDE LA FORMA MINIMA EXACTA Y, LLENA, OLVIDA LA MENOS USADA
+;  A. Al salir, si la regla confirmada es un polinomio de 1-2 entradas y grado 1..2 sin la plantilla de
+;     rlib_guardar (o es una regla deducida), rl_minima busca la cadena mas corta de 1-2 slots de la
+;     plantilla (cS OP v -> c7 ; c7 OP v -> c7, OP = ADD/SUB/MUL, v = entrada o constante 1..65535 sacada
+;     de los coeficientes) con EXACTAMENTE los mismos coeficientes (grado <= 2 y los mismos valores en
+;     0, e_i, 2e_i, e_i+e_j): esa se guarda y la cadena original vuelve (rl_vuelve).
+;  B. Las aprendidas (12..17) quedan compactas de la menos reciente a la mas reciente: una repetida pasa
+;     al final; con la tabla llena se olvida la 12 y la nueva va a la 17. Las de fabrica no se tocan.
+; =====================================================================
+.equ RL_FORMA, 0xF1C0           ; 1 = la cadena tenia la plantilla de 1-2 slots (rlib_guardar)
+.equ RL_DUP,   0xF1C1           ; 1 = ya estaba
+.equ RL_CAMBIO, 0xF1C2          ; 1 = una aprendida repetida paso al final (hay que escribir el disco)
+.equ RL_OLVIDO, 0xF1C3          ; 1 = la tabla estaba llena y se olvido la que hacia mas que no se usaba
+.equ RM_OK,   0xF1C4            ; 1 = la cadena original esta en RM_BK (rl_vuelve la repone)
+.equ RM_F0,   0xF1C5            ; f(0) de la regla
+.equ RM_NK,   0xF1C6            ; constantes candidatas
+.equ RM_NO,   0xF1C7            ; operandos posibles (entradas + constantes)
+.equ RM_DOS,  0xF1C8            ; 0 = un slot, 1 = dos
+.equ RM_AS,   0xF1C9            ; slot A: fuente, operacion, operando
+.equ RM_AO,   0xF1CA
+.equ RM_AP,   0xF1CB
+.equ RM_BO,   0xF1CC            ; slot B: operacion, operando (la fuente es c7)
+.equ RM_BP,   0xF1CD
+.equ RM_T,    0xF1CE
+.equ RM_C,    0xF1D0            ; coeficientes de la regla (11)
+.equ RM_K,    0xF1E0            ; constantes candidatas (hasta 22)
+.equ RM_BK,   0xF200            ; copia de la cadena: 160 palabras desde P_EST
+
+RM_OPS:     .word OP_ADD, OP_SUB, OP_MUL
+
+; ---- A. forma minima exacta
+rl_minima:                      ; -> r1 = 0 si quedo instalada una cadena de 1-2 slots de la plantilla con exactamente
+    PUSH lr                     ;    el mismo polinomio (la original queda en RM_BK); r1 = 1 si no (la original intacta)
+    LD r1, r0, TK_NIN
+    ST r1, r0, RZ_N
+    ADDI r1, -1
+    SLTI r1, 2
+    JZ r1, rmi_n1               ; 1 o 2 entradas
+    LI r1, 7
+    ST r1, r0, RZ_CH
+    CALL rz_grado
+    ST r1, r0, RZ_G
+    ADDI r1, -1
+    SLTI r1, 2
+    JZ r1, rmi_n1               ; grado 1 o 2
+    CALL rz_coef
+    JNZ r1, rmi_n1
+    LI r1, RZ_C
+    LI r2, RM_C
+    LI r3, 11
+    CALL copiar
+    LD r1, r0, RZ_F0
+    ST r1, r0, RM_F0
+    CALL rm_pool
+    LI r1, P_EST                ; la cadena original
+    LI r2, RM_BK
+    LI r3, 160
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, RM_OK
+    ST r0, r0, RM_DOS
+rmi_d:
+    LD r1, r0, RZ_N             ; fuente: de la ultima entrada a la primera (c1 ADD c0, como las de fabrica)
+    ADDI r1, -1
+    ST r1, r0, RM_AS
+rmi_s:
+    ST r0, r0, RM_AO
+rmi_o:
+    ST r0, r0, RM_AP
+rmi_p:
+    LD r1, r0, RM_DOS
+    JNZ r1, rmi_b
+    CALL rm_probar
+    JZ r1, rmi_si
+    JMP rmi_pn
+rmi_b:
+    ST r0, r0, RM_BO
+rmi_bo:
+    ST r0, r0, RM_BP
+rmi_bp:
+    CALL rm_probar
+    JZ r1, rmi_si
+    LD r1, r0, RM_BP
+    ADDI r1, 1
+    ST r1, r0, RM_BP
+    LD r2, r0, RM_NO
+    SLT r1, r2
+    JNZ r1, rmi_bp
+    LD r1, r0, RM_BO
+    ADDI r1, 1
+    ST r1, r0, RM_BO
+    SLTI r1, 3
+    JNZ r1, rmi_bo
+rmi_pn:
+    LD r1, r0, RM_AP
+    ADDI r1, 1
+    ST r1, r0, RM_AP
+    LD r2, r0, RM_NO
+    SLT r1, r2
+    JNZ r1, rmi_p
+    LD r1, r0, RM_AO
+    ADDI r1, 1
+    ST r1, r0, RM_AO
+    SLTI r1, 3
+    JNZ r1, rmi_o
+    LD r1, r0, RM_AS
+    JZ r1, rmi_sd
+    ADDI r1, -1
+    ST r1, r0, RM_AS
+    JMP rmi_s
+rmi_sd:
+    LD r1, r0, RM_DOS
+    JNZ r1, rmi_no
+    LI r1, 1
+    ST r1, r0, RM_DOS
+    JMP rmi_d
+rmi_si:                         ; verificar cada modulo antes de guardarlo
+    LI r1, P_MODS
+    LI r2, 5
+    CALL verificar
+    JNZ r1, rmi_no
+    LD r1, r0, RM_DOS
+    JZ r1, rmi_ok
+    LI r1, P_MODS+16
+    LI r2, 5
+    CALL verificar
+    JNZ r1, rmi_no
+rmi_ok:
+    LI r1, 0
+    POP lr
+    RET
+rmi_no:
+    CALL rl_vuelve
+rmi_n1:
+    LI r1, 1
+    POP lr
+    RET
+
+rm_pool:                        ; constantes candidatas: cada coeficiente v != 0 aporta v y -v si estan en 1..65535
+    PUSH lr
+    ST r0, r0, RM_NK
+    LI r5, 0
+rmk_l:
+    LD r1, r5, RM_C
+    JZ r1, rmk_n
+    CALL rmk_add
+    LD r1, r5, RM_C
+    LI r2, 0
+    SUB r2, r1
+    MOV r1, r2
+    CALL rmk_add
+rmk_n:
+    ADDI r5, 1
+    MOV r1, r5
+    SLTI r1, 11
+    JNZ r1, rmk_l
+    LD r1, r0, RM_NK
+    LD r2, r0, RZ_N
+    ADD r1, r2
+    ST r1, r0, RM_NO
+    POP lr
+    RET
+rmk_add:                        ; r1 = valor: si esta en 1..65535 y no estaba, va a RM_K (usa r1..r4)
+    MOV r2, r1
+    ADDI r2, -1
+    LIW r3, 65535
+    SLT r2, r3                  ; 0 <= v-1 < 65535
+    JZ r2, rka_x
+    LI r3, 0
+rka_l:
+    LD r4, r0, RM_NK
+    MOV r2, r3
+    SLT r2, r4
+    JZ r2, rka_i
+    LD r2, r3, RM_K
+    SUB r2, r1
+    JZ r2, rka_x                ; ya estaba
+    ADDI r3, 1
+    JMP rka_l
+rka_i:
+    LD r4, r0, RM_NK
+    ST r1, r4, RM_K
+    ADDI r4, 1
+    ST r4, r0, RM_NK
+rka_x:
+    RET
+
+rm_probar:                      ; instala A (y B) -> r1 = 0 si da exactamente los coeficientes de la regla
+    PUSH lr
+    LI r3, NSLOT
+rmp_c:
+    ADDI r3, -1
+    ST r0, r3, P_EST
+    JNZ r3, rmp_c
+    LD r2, r0, RM_AS            ; slot A: cS OP operando -> c7
+    ADDI r2, CH
+    LD r1, r0, RM_AO
+    LD r5, r1, RM_OPS
+    LD r1, r0, RM_AP
+    CALL rm_opnd
+    LI r1, P_MODS
+    CALL rl_slot
+    LI r1, 1
+    ST r1, r0, P_EST
+    LI r1, 5
+    ST r1, r0, P_NC
+    LD r1, r0, RM_DOS
+    JZ r1, rmp_t
+    LI r2, CH+7                 ; slot B: c7 OP operando -> c7
+    LD r1, r0, RM_BO
+    LD r5, r1, RM_OPS
+    LD r1, r0, RM_BP
+    CALL rm_opnd
+    LI r1, P_MODS+16
+    CALL rl_slot
+    LI r1, 1
+    ST r1, r0, P_EST+1
+    LI r1, 5
+    ST r1, r0, P_NC+1
+rmp_t:
+    CALL rz_cero                ; descarte rapido: f(0)
+    CALL rz_run
+    LD r2, r0, RM_F0
+    SUB r1, r2
+    JNZ r1, rmp_no
+    CALL rz_grado               ; grado <= 2 (a*a*b coincide con a*b en los puntos de sondeo)
+    ST r1, r0, RZ_G
+    SLTI r1, 3
+    JZ r1, rmp_no
+    CALL rz_coef
+    JNZ r1, rmp_no
+    LI r1, RZ_C
+    LI r2, RM_C
+    LI r3, 11
+    CALL iguales
+    XORI r1, 1
+    POP lr
+    RET
+rmp_no:
+    LI r1, 1
+    POP lr
+    RET
+
+rm_opnd:                        ; r1 = operando (0..N-1 entrada, N.. constante) -> r3 = OP_LD | OP_LI, r4 = imm (no toca r2 ni r5)
+    LD r4, r0, RZ_N
+    MOV r3, r1
+    SLT r3, r4
+    JZ r3, rmo_k
+    ADDI r1, CH
+    MOV r4, r1
+    LI r3, OP_LD
+    RET
+rmo_k:
+    SUB r1, r4
+    LD r4, r1, RM_K
+    LI r3, OP_LI
+    RET
+
+rl_vuelve:                      ; si rl_minima instalo otra cadena, vuelve la original
+    LD r1, r0, RM_OK
+    JZ r1, rlv_x
+    ST r0, r0, RM_OK
+    LI r1, RM_BK
+    LI r2, P_EST
+    LI r3, 160
+    JMP copiar
+rlv_x:
+    RET
+
+rl_mas:                         ; (despues de rlib_guardar en tks_ok) sin la plantilla: la forma minima exacta y se guarda esa
+    PUSH lr
+    LD r1, r0, RM_OK
+    JNZ r1, rlm_v               ; ya estaba instalada (regla deducida)
+    LD r1, r0, RL_FORMA
+    JNZ r1, rlm_x               ; tenia la plantilla: como siempre
+    CALL rl_minima
+    JNZ r1, rlm_x
+    CALL rlib_guardar
+rlm_v:
+    CALL rl_vuelve
+rlm_x:
+    POP lr
+    RET
+
+rl_avisos:                      ; (la cuenta no subio) -> r1 = 0 si ya se aviso: olvido una para guardarla / ya la recordaba
+    PUSH lr
+    LD r1, r0, RL_OLVIDO
+    JNZ r1, rla_o
+    LD r1, r0, RL_DUP
+    JZ r1, rla_n
+    LD r1, r0, RL_CAMBIO
+    JZ r1, rla_d
+    CALL tk_escribir            ; la aprendida repetida paso a ser la mas reciente
+rla_d:
+    LI r1, str_rl1
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+rla_o:
+    CALL tk_escribir
+    LI r1, str_rl2
+    CALL puts
+    LI r1, str_tkp3
+    CALL puts
+    CALL tk_contar
+    CALL putn
+    LI r1, str_tkp4
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+rla_n:
+    LI r1, 1
+    POP lr
+    RET
+
+tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC), igual que tks_g
+    LI r2, 0
+tke_w:
+    MOV r1, r2
+    ADDI r1, SAVE_SEC
+    ST r1, r0, DISK_SEC
+    MOV r1, r2
+    SHLI r1, 8
+    ADDI r1, PERS
+    ST r1, r0, DISK_ADDR
+    LI r1, 2
+    ST r1, r0, DISK_CMD
+    ADDI r2, 1
+    MOV r1, r2
+    SLTI r1, PERS_SECT
+    JNZ r1, tke_w
+    RET
+
+; ---- B. orden de uso de las aprendidas (12..17)
+rg_olv:                         ; (de rlib_guardar) llena y no repetida: se olvida la 12 y la nueva va a la 17
+    LI r1, P_RLIB+156           ; 13..17 -> 12..16
+    LI r2, P_RLIB+144
+    LI r3, 60
+    CALL copiar
+    LI r1, RV_E
+    LI r2, P_RLIB+204
+    LI r3, 12
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, RL_OLVIDO
+    JMP rg_x
+rg_dup:                         ; (de rlib_guardar) ya estaba en RV_K: si es aprendida y no era la ultima, pasa al final
+    LI r1, 1
+    ST r1, r0, RL_DUP
+    LD r1, r0, RV_K
+    SLTI r1, 12
+    JNZ r1, rg_x                ; de fabrica: no se mueve
+    LD r5, r0, RV_K
+rgd_l:                          ; r5 = la ultima ocupada
+    MOV r1, r5
+    ADDI r1, 1
+    MOV r2, r1
+    SLTI r2, RL_N
+    JZ r2, rgd_u
+    MULI r1, RL_ENT
+    LD r1, r1, P_RLIB
+    JZ r1, rgd_u
+    ADDI r5, 1
+    JMP rgd_l
+rgd_u:
+    LD r1, r0, RV_K
+    SUB r5, r1                  ; cuantas hay despues
+    JZ r5, rg_x                 ; ya era la mas reciente
+    ST r5, r0, RM_T
+    MOV r3, r5
+    MULI r3, RL_ENT
+    LD r2, r0, RV_K
+    MULI r2, RL_ENT
+    ADDI r2, P_RLIB             ; destino: la repetida
+    MOV r1, r2
+    ADDI r1, RL_ENT             ; origen: la siguiente
+    CALL copiar
+    LD r2, r0, RV_K             ; la repetida (= RV_E) al final
+    LD r1, r0, RM_T
+    ADD r2, r1
+    MULI r2, RL_ENT
+    ADDI r2, P_RLIB
+    LI r1, RV_E
+    LI r3, 12
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, RL_CAMBIO
+    JMP rg_x
+
+str_rl1:    .str "[ya la recordaba]\n"
+str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no usabas]\n"
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
