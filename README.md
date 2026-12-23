@@ -152,3 +152,13 @@ El sistema muestra qué calcula la regla que encontró:
 Cuando una sesión con muchas correcciones se queda sin tiempo de cálculo, el sistema lo avisa, sigue funcionando y al terminar guarda la regla confirmada. Antes la sesión se cortaba y esa regla se perdía.
 
 Las reglas que se encuentran son las mismas que en tk46: el banco AA nuevo y los anteriores dan la misma salida, salvo las líneas nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk48 (2026-12-22): el mayor o el menor de dos cuentas, tope y piso a la vez, y aviso de memoria llena
+El sistema encuentra tres clases de reglas nuevas:
+- el mayor o el menor de dos cuentas: `max(2a, b+5)`, `min(a+b, 2c)`, `max(a*b, a+b)`;
+- un resultado con tope y piso a la vez: `a-3`, pero nunca menos de 0 ni más de 20;
+- y lo muestra como fórmula: `en resumen: y = max(2*a, b + 5)`, `en resumen: y = min(max(a - 3, 0), 20)`.
+
+Cuando la memoria ya tiene 6 reglas aprendidas, el sistema ahora dice que no guarda la nueva porque la memoria está llena. Antes decía "ya la recordaba", y eso no era cierto.
+
+Lo que tk47 ya encontraba no cambia: los bancos anteriores dan la misma salida, salvo las reglas nuevas y las líneas `en resumen` nuevas. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

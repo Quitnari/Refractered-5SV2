@@ -28,7 +28,7 @@ La biblioteca de piezas arranca con cuatro piezas extra en este modo (`siempre 1
 
 ## Memoria entre sesiones
 - Al terminar (Enter vacío en "Probame" o Ctrl-D), si **confirmaste** la regla (probaste una entrada y respondiste Enter, o tu corrección coincidió), el sistema guarda en el disco las reglas simples que aprendió. La próxima vez dice "Recuerdo N regla(s)...". Una regla nueva o corregida hay que volver a confirmarla. Si salís sin confirmar, no guarda nada.
-- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 7 reglas aprendidas; cuando se llena, no se pisa ninguna.
+- **Qué se puede recordar:** solo reglas de 1 o 2 entradas y de 1 o 2 pasos (por ej. `2x+1`, `x*x+x`). No se recuerdan los selectores (`máx`), los bucles (`factorial`) ni las reglas de 3 entradas. Hay lugar para 6 reglas aprendidas; cuando se llena, no se pisa ninguna y, desde tk48, lo dice ("la memoria esta llena").
 - Formato propio (`TMAGIC`): un disco de acertijos o de misiones no se confunde con éste. Se guarda en los sectores 128..131 **del mismo archivo de disco**: usá una copia (`cp disco_teclado.img mi_memoria.img`) y siempre el mismo archivo para que recuerde. Para que olvide todo: volvé a copiar el disco original.
 - `./probar.sh` trabaja en una copia temporal, así que no toca `disco_teclado.img`. `./probar.sh memoria` muestra dos sesiones seguidas.
 - **Sí mejora la búsqueda, en problemas de 2 o 3 entradas:** si en una sesión le enseñás y confirmás el cubo `x*x*x` (1 entrada, 8 ejemplos: 1 1 / 2 8 / 3 27 / ... / 8 512), en la siguiente puede resolver `a³ + b³` (2 entradas), que sin esa memoria no encuentra. Con 1 entrada la memoria no cambia nada (esos operadores no corren con 1 entrada).
@@ -388,5 +388,67 @@ Caso: lo que se mostraba no decía qué hace la regla.
 - `si_expr` ahora mira de forma explícita el caso de una palabra que falta.
 
 **Tamaño:** 12022 → 13629 palabras (quedan 2755).
+
+NO probado todavía en PC real (pruebas físicas agrupadas por hitos).
+
+## tk48: el mayor o el menor de dos cuentas, tope y piso a la vez, y aviso de memoria llena (2026-12-22)
+Caso: tres cosas que tk47 no hacía (se midieron antes de diseñar, con el banco AB nuevo, escrito y con hash antes de implementar):
+- el mayor o el menor de dos cuentas (`max(2a,b+5)`, `min(a+b,2c)`): 7 de 8 daban "No encontré";
+- tope y piso a la vez (`min(max(a-3,0),20)`): 6 de 6 daban "No encontré";
+- con 6 reglas aprendidas (la memoria llena), una regla nueva que se podía guardar decía "ya la recordaba", y no era cierto.
+
+**A. Máximo y mínimo de dos pasos (`td_maxmin`, al final de `tk_dos`).**
+- Solo en la pasada con constantes 0..15, y solo si todo lo anterior de `tk_dos` falló (después de `td_cond1`, `td_deep` y `td_cond2`).
+- Se cruzan de a pares (J > I) los pasos simples de la tabla de `td_build` (entrada OP entrada o constante), con máximo y mínimo sin signo, como los selectores. Va en una rutina aparte (`td_mm`): `td_alu` y `ALUOPS` no cambian.
+- Se instala `c6 = E2 ; c7 = E1 ; selector máx/mín(c7, c6)` (el de `cand_selector`). Pasa por `verificar` antes de `td_put5`, y después por `evaluar` y `validar_prueba`.
+- Se muestra: `slot 2: selector: máx(c7, c6) -> c7` y `en resumen: y = max(2*a, b + 5)`.
+- Cuesta 1, 5 y 12 millones de pasos con 1, 2 y 3 entradas. Hay `tk_reloj` en el lazo exterior.
+
+**B. Tope y piso a la vez (`tt_doble`, al empezar `tk_tope`).**
+- Se intenta solo si la salida mayor (hi) y la menor (lo) del entrenamiento se repiten (al menos 2 cada una) y quedan al menos 5 ejemplos en el medio, con al menos 4 salidas distintas.
+- Con los del medio se busca E (la misma búsqueda interna liviana del tope, sin reservados). Se prueban, en orden, el tope solo, el piso solo y los dos. Gana el primero que acierta todo el entrenamiento y los 2 reservados. Si ninguno sirve, se sigue con el tope y el piso de tk46 como antes.
+- Los dos a la vez son un solo módulo de 16 palabras (el límite del verificador): el piso con signo de tk46 y después el tope sin signo. Se muestra `slot n: tope y piso: y = min(max(y, 0), 20)`.
+- Tiene los mismos guardias que el tope de tk46: 1300 millones de pasos de esa búsqueda y el corte blando. No se guarda en la memoria, igual que el tope.
+
+**C. Resumen.**
+- El corte va alrededor de la fórmula: `min(P, K)`, `max(P, K)` o `min(max(P, lo), hi)`.
+- Si el último módulo es un selector igual al que arma `cand_selector` (se vuelve a armar y se comparan sus 8 palabras), se apaga mientras se sondea y se analizan sus dos canales, cada uno con su comprobación en dos puntos. Sale `en resumen: y = max(2*a, b + 5)`, y también para los selectores de antes (`y = max(a, b)`).
+- Los slots del corte y del selector se vuelven a encender en todos los caminos.
+
+**D. Memoria llena.**
+- `rlib_guardar` anota cuando la regla se podía guardar pero la tabla está llena. Antes de eso mira que no estuviera repetida, así que una regla repetida sigue diciendo "ya la recordaba".
+- Se muestra "[esta regla no se guarda: ya recuerdo 6 reglas aprendidas y la memoria esta llena]".
+- Lo que se escribe en el disco es lo mismo que antes.
+
+**Medición.**
+- Banco AB:
+  - M: 8 de 8 a 4/4, 7 de ellas con resumen. `max(2a,a+5)` sigue saliendo como condicional.
+  - C: 6 de 6 a 4/4, 5 de ellas con resumen.
+  - Las 4 trampas siguen sin regla, y las 4 que ya salían siguen igual.
+  - 68 fórmulas comprobadas, 0 fallas.
+- Prueba de memoria llena (escrita después de la línea base): las sesiones 1 a 6 se guardan; la 7 dice "la memoria esta llena"; la 8 repite una regla y dice "ya la recordaba".
+- Sin regresión:
+  - 1102 sesiones con tk47 y tk48 (bancos A–U, V+W, X, Y, 5, Z, AA, cruz, AB y 540 al azar o con empates).
+  - 1083 son idénticas sin contar las líneas `en resumen`. Las 19 distintas son mejoras: 16 pasan de "No encontré" a una regla (entre ellas `max(2a,b+5)` en los bancos U y Z, y "tope y piso a la vez" en Z), y 3 solo ganan el resumen de un selector.
+  - Ninguna regla que ya salía cambió, y no hay reglas casuales nuevas.
+  - 2029 fórmulas comprobadas, 0 fallas.
+- Pasos, peor caso: 1 entrada 0,68 → 0,76 mil millones; 2 entradas 1,51 → 1,49; 3 entradas 1,39 → 1,40. El mayor tramo sin chequeo sigue siendo 18 millones (`mejor_extension`).
+- `probar.sh` 9/9 (`mayor` agrega `en resumen: y = max(a, b)`); TECLADO=0 == v6.2; MODO=1 intacto.
+- QEMU BIOS, 2 arranques: `max(2a,b+5)` (4 4 → 9) y `min(max(a-3,0),20)` (1 → 0, 40 → 20).
+
+**Límites:**
+- `max(2a,a+5)` sale como condicional, porque `td_cond1` la encuentra antes.
+- Sin resumen cuando una parte usa OR/AND entre valores no constantes. Por ejemplo, `min(max(a,5),25)` sale con `c0 OR c0` y el corte; la regla está bien.
+- El máximo y el mínimo de dos cuentas son sin signo. Si una cuenta se hace negativa fuera de los ejemplos (`b - 3` con b < 3), el resultado no es el de la fórmula común. El modo teclado no usa números negativos.
+- Con 2 entradas y empates en los dos extremos, si la búsqueda llega tarde al tope, el piso solo puede quedar sin probar (en su lugar se probaron los dos a la vez).
+- La memoria sigue sin evicción, y `3a+7` sigue sin guardarse (candidato para tk49).
+
+**Revisión del diseño (la otra IA), y lo que se hizo:**
+- A: J > I; `tk_reloj` en el lazo exterior; 12/13 solo en `td_mm`; `verificar` antes de `td_put5`.
+- B: el módulo de los dos tiene exactamente 16 palabras; hay guardias antes de la búsqueda interna; se revisaron todos los lectores de `CL_ON`; la búsqueda interna va sin reservados y cada variante se valida también con los reservados.
+- C: el canal es un parámetro; los dos slots se restauran en todos los caminos; el selector se reconoce con el mismo `cand_selector`.
+- D: el flag se limpia al entrar y el duplicado se mira antes.
+
+**Tamaño:** 13629 → 14298 palabras (quedan 2086).
 
 NO probado todavía en PC real (pruebas físicas agrupadas por hitos).

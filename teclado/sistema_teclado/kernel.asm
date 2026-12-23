@@ -5722,6 +5722,9 @@ rk_n:
 
 rlib_guardar:
     PUSH lr
+.if TECLADO
+    ST r0, r0, RL_LLENA         ; tk48
+.endif
     LD r1, r0, P_MIS
     SLTI r1, RL_DESDE
     JNZ r1, rg_x
@@ -5867,6 +5870,10 @@ rg_d:                           ; ¿ya está? ; y primer hueco
     ST r1, r0, RV_K
     SLTI r1, RL_N
     JNZ r1, rg_d
+.if TECLADO
+    LI r1, 1                    ; tk48: llena (y ya se vio que no estaba repetida: el duplicado se mira antes)
+    ST r1, r0, RL_LLENA
+.endif
     JMP rg_x                    ; tabla llena: no se evicta
 rg_ins:
     LD r2, r0, RV_K
@@ -9294,6 +9301,8 @@ tks_o2:
     LD r2, r0, TK_MEM
     SUB r1, r2
     JNZ r1, tks_g
+    LD r1, r0, RL_LLENA         ; tk48: se podia guardar pero la tabla esta llena
+    JNZ r1, tks_ll
 tks_n5:
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
     CALL puts
@@ -10516,8 +10525,11 @@ tdp_nc:
     JZ r1, tdp_ok
     LD r2, r0, TD_N
     SEQI r2, 1
-    JZ r2, tdp_ok
+    JZ r2, tdm_0
     CALL td_cond2               ; una entrada: si (condición) E1 sino E2, con E = constante o cadena de hasta 2 pasos
+tdm_0:                          ; tk48: si nada salio, y = max/min de dos pasos simples (solo con constantes 0..15)
+    JZ r1, tdp_ok
+    CALL td_maxmin
 tdp_ok:
     POP lr
     RET
@@ -14881,6 +14893,8 @@ tk_tope:                        ; -> r1 = 0 si instaló el tope o el piso
     LI r2, CZ_MG
     LI r3, 96
     CALL copiar                 ; los ejemplos de la persona (vuelven antes de validar)
+    CALL tt_doble               ; tk48: tope y piso a la vez (si los dos extremos se repiten)
+    JZ r1, tt_x
     LI r1, 1
     ST r1, r0, CL_T
 tt_t:
@@ -15135,6 +15149,10 @@ tpe_f:
 im_cl:                          ; (de imprimir_modulo) "   slot n: tope: y = min(y, K)"
     ST r1, r0, V_TMP
     CALL put_prefijo
+    LD r2, r0, CL_ON            ; tk48: tope y piso a la vez
+    ANDI r2, 3
+    SEQI r2, 3
+    JNZ r2, imc_3
     LI r1, str_cl1
     LD r2, r0, CL_ON
     ANDI r2, 3
@@ -15892,6 +15910,9 @@ tk_resumen:                     ; r1 = entradas: si la cadena instalada es un po
 trs_a:
     LI r2, 255
     ST r2, r0, RZ_T
+    ST r2, r0, RZ_SL            ; tk48: sin selector final
+    LI r2, 7
+    ST r2, r0, RZ_CH            ; tk48: el canal que se analiza
     LD r2, r0, CL_ON
     JZ r2, trs_g
     SHRI r2, 2
@@ -15900,22 +15921,22 @@ trs_a:
     ST r3, r0, RZ_TE
     ST r0, r2, P_EST            ; el tope no entra en el polinomio (se agrega al mostrar)
 trs_g:
-    CALL rz_grado
-    ST r1, r0, RZ_G
-    MOV r2, r1
-    SLTI r2, 3
-    JNZ r2, trs_p               ; grado <= 2
-    SEQI r1, 3
-    JZ r1, trs_r
-    LD r1, r0, RZ_N
-    SEQI r1, 1
-    JZ r1, trs_r                ; grado 3 solo con una entrada
-trs_p:
-    CALL rz_coef
-    ST r1, r0, RZ_V
+    CALL rz_sel                 ; tk48: ¿termina en un selector max/min(cX, cY)? -> se apaga y se analizan cX y cY
+    CALL rz_uno
+    JNZ r1, trs_r
+    LD r1, r0, RZ_SL
+    SEQI r1, 255
+    JNZ r1, trs_i
+    LI r1, RZ_C                 ; tk48: el polinomio de cX queda en RZ_CX y se analiza cY
+    LI r2, RZ_CX
+    LI r3, 11
+    CALL copiar
+    LD r1, r0, RZ_CY
+    ST r1, r0, RZ_CH
+    CALL rz_uno
+    JNZ r1, trs_r
+trs_i:
     CALL trs_rest
-    LD r1, r0, RZ_V
-    JNZ r1, trs_x
     CALL rz_imprimir
     JMP trs_x
 trs_r:
@@ -15923,7 +15944,7 @@ trs_r:
 trs_x:
     POP lr
     RET
-trs_rest:                       ; vuelve a encender el slot del tope (si lo habia)
+trs_rest:                       ; vuelve a encender el slot del tope y el del selector (si los habia): en todos los caminos
     LD r2, r0, RZ_T
     SEQI r2, 255
     JNZ r2, trs_rf
@@ -15931,6 +15952,13 @@ trs_rest:                       ; vuelve a encender el slot del tope (si lo habi
     LD r3, r0, RZ_TE
     ST r3, r2, P_EST
 trs_rf:
+    LD r2, r0, RZ_SL            ; tk48
+    SEQI r2, 255
+    JNZ r2, trs_rg
+    LD r2, r0, RZ_SL
+    LD r3, r0, RZ_SE
+    ST r3, r2, P_EST
+trs_rg:
     RET
 
 RZ_OPS:     .word rzg_f, rzg_li, rzg_li, rzg_mov, rzg_add, rzg_add, rzg_mul, rzg_and, rzg_orx, rzg_orx, rzg_shl, rzg_oth
@@ -16088,7 +16116,8 @@ rzg_sn:                         ; RET o fin del modulo: el slot que sigue
     ST r1, r0, RZ_S
     SLTI r1, NSLOT
     JNZ r1, rzg_s
-    LD r1, r0, RZ_DC+7
+    LD r2, r0, RZ_CH            ; tk48: el canal que se analiza
+    LD r1, r2, RZ_DC
     JZ r1, rzg_x
     ADDI r1, -1
 rzg_x:
@@ -16120,7 +16149,8 @@ rzr_c:
     ST r4, r3, CH
     JNZ r3, rzr_c
     CALL correr_cadena
-    LD r1, r0, CH+7
+    LD r2, r0, RZ_CH            ; tk48: el canal que se analiza
+    LD r1, r2, CH
     POP lr
     RET
 
@@ -16354,21 +16384,673 @@ rz_imprimir:
     PUSH lr
     LI r1, str_rz1
     CALL puts
-    LD r2, r0, CL_ON
+    LD r2, r0, CL_ON            ; el corte va alrededor: tope min( ; piso max( ; los dos (tk48) min(max(
     JZ r2, rzi_a
     ANDI r2, 3
-    SEQI r2, 1
-    LI r1, str_rzmn
+    SEQI r2, 2
+    LI r1, str_rzmx
     JNZ r2, rzi_m
+    LI r1, str_rzmn
+    CALL puts
+    LD r2, r0, CL_ON
+    ANDI r2, 3
+    SEQI r2, 3
+    JZ r2, rzi_a
     LI r1, str_rzmx
 rzi_m:
     CALL puts
 rzi_a:
+    LI r1, RZ_C
+    ST r1, r0, RZ_B
+    LD r1, r0, RZ_SL            ; tk48: con selector final, max(PX, PY) / min(PX, PY)
+    SEQI r1, 255
+    JNZ r1, rzi_p
+    LI r1, str_rzmx
+    LD r2, r0, RZ_EP
+    JZ r2, rzi_s0
+    LI r1, str_rzmn
+rzi_s0:
+    CALL puts
+    LI r1, RZ_CX
+    ST r1, r0, RZ_B
+    CALL rz_poli
+    LI r1, str_coma
+    CALL puts
+    LI r1, RZ_C
+    ST r1, r0, RZ_B
+    CALL rz_poli
+    LI r1, 41
+    CALL putc
+    JMP rzi_t
+rzi_p:
+    CALL rz_poli
+rzi_t:
+    LD r1, r0, CL_ON
+    JZ r1, rzi_nl
+    LI r1, str_coma
+    CALL puts
+    LD r1, r0, CL_ON
+    ANDI r1, 3
+    SEQI r1, 3
+    JZ r1, rzi_k
+    CALL cl_lohi                ; tk48: ", lo), hi)"
+    JMP rzi_c
+rzi_k:
+    LD r1, r0, CL_K
+    CALL putn
+rzi_c:
+    LI r1, 41
+    CALL putc
+rzi_nl:
+    CALL putnl
+    POP lr
+    RET
+
+rz_mono:                        ; las variables del termino RZ_I: "a*b"
+    PUSH lr
+    LD r3, r0, RZ_I
+    LD r1, r3, RZ_TT
+    ST r1, r0, RZ_J
+    ANDI r1, 15
+    ST r1, r0, RZ_S
+rzm_l:
+    LD r1, r0, RZ_J
+    SHRI r1, 4
+    ST r1, r0, RZ_J
+    ANDI r1, 15
+    LD r2, r0, SI_VN
+    ADD r1, r2
+    ADDI r1, 97
+    CALL putc
+    LD r1, r0, RZ_S
+    ADDI r1, -1
+    ST r1, r0, RZ_S
+    JZ r1, rzm_f
+    LI r1, 42
+    CALL putc
+    JMP rzm_l
+rzm_f:
+    POP lr
+    RET
+
+str_rz1:    .str "   en resumen: y = "
+str_rzmn:   .str "min("
+str_rzmx:   .str "max("
+
+; =====================================================================
+;  tk48: MAXIMO / MINIMO DE DOS PASOS, TOPE Y PISO A LA VEZ, AVISO DE MEMORIA LLENA
+;  A. Al final de tk_dos (solo en la pasada con constantes 0..15 y solo si nada mas salio):
+;     y = max(V[I], V[J]) o min(V[I], V[J]) (sin signo, como los selectores), con V = los pasos
+;     simples de td_build y J > I. Se instala  c6 = V[J] ; c7 = V[I] ; selector (cand_selector)
+;     y pasa por verificar, evaluar y validar_prueba. td_alu y ALUOPS no cambian (td_mm aparte).
+;  B. tk_tope: si la salida mayor (hi) y la menor (lo) del entrenamiento se repiten (>= 2 cada una)
+;     y quedan >= 5 ejemplos en el medio con >= 4 salidas distintas, se busca E con los del medio
+;     (la misma busqueda interna liviana) y se prueba tope solo, piso solo y los dos (gana el mas
+;     simple que valida todo): y = min(max(E, lo), hi) es un modulo de 16 palabras.
+;  C. "en resumen": el corte se arma alrededor (min / max / min(max(...))); si el ultimo modulo es
+;     un selector max/min(cX, cY) igual al que arma cand_selector, se analizan cX y cY: max(PX, PY).
+;  D. rlib_guardar anota cuando la tabla de reglas esta llena y tks_ok lo dice.
+; =====================================================================
+.equ RL_LLENA, 0xF1A0           ; 1 = la regla no se guardo porque la tabla de reglas esta llena
+.equ CL_HI,   0xF1A1            ; (tope y piso) la salida mayor y la menor del entrenamiento
+.equ CL_LO,   0xF1A2
+.equ CL_V,    0xF1A3            ; variante que se prueba: 1 tope, 2 piso, 3 los dos
+.equ RZ_SL,   0xF1A4            ; slot del selector final (255 = no hay) y su estado
+.equ RZ_SE,   0xF1A5
+.equ RZ_CH,   0xF1A6            ; canal que se analiza (7, o los dos del selector)
+.equ RZ_CY,   0xF1A7
+.equ RZ_EP,   0xF1A8            ; 0 = max, 1 = min
+.equ RZ_B,    0xF1A9            ; coeficientes que se imprimen (RZ_C o RZ_CX)
+.equ RZ_CX,   0xF1B0            ; coeficientes del primer canal del selector (11)
+
+; ---- A. maximo / minimo de dos pasos simples
+td_maxmin:                      ; -> r1 = 0 si instalo  y = max/min(V[I], V[J])
+    PUSH lr
+    LI r1, 1
+    LD r2, r0, TK_KM
+    JZ r2, tdm_x                ; solo en la pasada con constantes 0..15
+    LD r1, r0, TD_B             ; la salida del primer ejemplo (td_cond1 y td_deep pisan TD_Y0)
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r1, r1, 4
+    ST r1, r0, TD_Y0
+    LI r1, 12
+    ST r1, r0, TD_PP
+tdm_p:
+    ST r0, r0, TD_I
+tdm_i:
+    CALL tk_reloj               ; en el lazo exterior (cuidado 1 de la revision): r1 = 1 si no hay tiempo
+    JNZ r1, tdm_x
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_J             ; J > I: max y min son conmutativos y max(E, E) = E
+tdm_j:
+    LD r1, r0, TD_J
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JZ r1, tdm_ni
+    LD r2, r0, TD_I
+    MULI r2, 20
+    LD r2, r2, TDT
+    LD r3, r0, TD_J
+    MULI r3, 20
+    LD r3, r3, TDT
+    LD r1, r0, TD_PP
+    CALL td_mm
+    LD r2, r0, TD_Y0
+    SUB r1, r2
+    JNZ r1, tdm_nx
+    CALL tdm_full
+    JNZ r1, tdm_nx
+    CALL tdm_inst
+    JZ r1, tdm_x
+tdm_nx:
+    LD r1, r0, TD_J
+    ADDI r1, 1
+    ST r1, r0, TD_J
+    JMP tdm_j
+tdm_ni:
+    LD r1, r0, TD_I
+    ADDI r1, 1
+    ST r1, r0, TD_I
+    LD r2, r0, TD_NC
+    SLT r1, r2
+    JNZ r1, tdm_i
+    LD r1, r0, TD_PP
+    ADDI r1, 1
+    ST r1, r0, TD_PP
+    SLTI r1, 14
+    JNZ r1, tdm_p
+    LI r1, 1
+tdm_x:
+    POP lr
+    RET
+
+td_mm:                          ; r1 = 12 max / 13 min (sin signo, como el selector), r2 = a, r3 = b -> r1  (usa r1..r4)
+    MOV r4, r2
+    SLT r4, r3                  ; a < b
+    ADDI r1, -12
+    XOR r4, r1                  ; 1 = queda b
+    MOV r1, r2
+    JZ r4, tdmm_f
+    MOV r1, r3
+tdmm_f:
+    RET
+
+tdm_full:                       ; como td_full pero con td_mm: ¿max/min(V[I], V[J]) da la salida en TODOS? -> r1 = 0 si si
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, TD_K
+tmf_k:
+    LD r1, r0, TD_K
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JZ r1, tmf_ok
+    LD r2, r0, TD_I
+    MULI r2, 20
+    LD r4, r0, TD_K
+    ADD r2, r4
+    LD r2, r2, TDT
+    LD r3, r0, TD_J
+    MULI r3, 20
+    ADD r3, r4
+    LD r3, r3, TDT
+    LD r1, r0, TD_PP
+    CALL td_mm
+    ST r1, r0, TD_A
+    LD r1, r0, TD_K
+    CALL td_ex
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r1, r1, 0                ; salida esperada
+    LD r2, r0, TD_A
+    SUB r1, r2
+    JNZ r1, tmf_no
+    LD r1, r0, TD_K
+    ADDI r1, 1
+    ST r1, r0, TD_K
+    JMP tmf_k
+tmf_ok:
+    LI r1, 0
+    POP lr
+    RET
+tmf_no:
+    LI r1, 1
+    POP lr
+    RET
+
+tdm_inst:                       ; c6 = V[J] ; c7 = V[I] ; c7 = max/min(c7, c6) y se comprueba -> r1 = 0 si vale
+    PUSH lr
+    CALL td_limpiar
+    LD r1, r0, TD_J
+    LD r1, r1, TDD
+    LI r2, 0
+    LI r3, 1
+    CALL td_slot
+    LD r1, r0, TD_I
+    LD r1, r1, TDD
+    LI r2, 1
+    LI r3, 0
+    CALL td_slot
+    ST r0, r0, V_ES             ; selector: fuente c7 (0), operando c6 (codigo 7), orientacion 0 max / 1 min
+    LI r1, 7
+    ST r1, r0, V_EO
+    LD r1, r0, TD_PP
+    ADDI r1, -12
+    ST r1, r0, V_EP2
+    CALL cand_selector
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar              ; td_put5 no verifica: se verifica antes
+    JNZ r1, tmi_no
+    LI r2, 2
+    CALL td_put5
+    ST r0, r0, V_DOS
+    CALL evaluar
+    JNZ r1, tmi_no
+    CALL validar_prueba
+    JNZ r1, tmi_no
+    LI r1, 0
+    POP lr
+    RET
+tmi_no:
+    CALL td_limpiar
+    LI r1, 1
+    POP lr
+    RET
+
+; ---- B. tope y piso a la vez
+tt_doble:                       ; -> r1 = 0 si instalo un corte con la E hallada con los ejemplos del medio (lo < y < hi)
+    PUSH lr
+    CALL tk_reloj               ; los mismos guardias que antes de cada busqueda interna del tope (cuidado 2)
+    JNZ r1, ttd_x
+    LD r1, r0, CLOCK
+    LD r2, r0, TK_T0
+    SUB r1, r2
+    LIW r2, 1300000000
+    SLT r1, r2
+    XORI r1, 1
+    JNZ r1, ttd_x
+    LD r6, r0, CZ_MG+2          ; ejemplos de entrenamiento (los reservados no se tocan)
+    LD r7, r0, CL_NE
+    LI r3, CZ_MG+3
+    ADD r3, r7                  ; r3 = &y del ejemplo 0
+    LD r4, r3, 0                ; hi
+    MOV r5, r4                  ; lo
+    MOV r8, r6
+ttd_k:
+    LD r1, r3, 0
+    MOV r2, r4
+    SLT r2, r1                  ; hi < y ?
+    JZ r2, ttd_k1
+    MOV r4, r1
+ttd_k1:
+    MOV r2, r1
+    SLT r2, r5                  ; y < lo ?
+    JZ r2, ttd_k2
+    MOV r5, r1
+ttd_k2:
+    ADD r3, r7
+    ADDI r8, -1
+    JNZ r8, ttd_k
+    ST r4, r0, CL_HI
+    ST r5, r0, CL_LO
+    LI r3, CZ_MG+4              ; los del medio a MGEN (sin reservados); se cuentan los de cada extremo
+    LI r5, MGEN+4
+    LI r8, 0                    ; en el medio
+    LI r10, 0                   ; con y = hi
+    LI r11, 0                   ; con y = lo
+ttd_c:
+    MOV r9, r3
+    ADD r9, r7
+    LD r9, r9, -1               ; y
+    LD r12, r0, CL_HI
+    SEQ r12, r9
+    ADD r10, r12
+    JNZ r12, ttd_cn
+    LD r12, r0, CL_LO
+    SEQ r12, r9
+    ADD r11, r12
+    JNZ r12, ttd_cn
+    LI r1, 0
+ttd_w:
+    MOV r2, r3
+    ADD r2, r1
+    LD r2, r2, 0
+    MOV r12, r5
+    ADD r12, r1
+    ST r2, r12, 0
+    ADDI r1, 1
+    MOV r2, r1
+    SLT r2, r7
+    JNZ r2, ttd_w
+    ADD r5, r7
+    ADDI r8, 1
+ttd_cn:
+    ADD r3, r7
+    ADDI r6, -1
+    JNZ r6, ttd_c
+    MOV r2, r10
+    SLTI r2, 2
+    JNZ r2, ttd_no              ; hi repetido
+    MOV r2, r11
+    SLTI r2, 2
+    JNZ r2, ttd_no              ; lo repetido
+    MOV r2, r8
+    SLTI r2, 5
+    JNZ r2, ttd_no              ; >= 5 en el medio
+    ST r8, r0, CL_NR
+    LI r9, 0                    ; >= 4 salidas distintas en el medio (como el tope de tk46)
+    LI r3, MGEN+4
+    MOV r10, r8
+ttd_d:
+    MOV r11, r3
+    ADD r11, r7
+    LD r11, r11, -1
+    LI r12, MGEN+4
+ttd_d2:
+    MOV r13, r12
+    SUB r13, r3
+    JZ r13, ttd_dv
+    MOV r13, r12
+    ADD r13, r7
+    LD r13, r13, -1
+    SEQ r13, r11
+    JNZ r13, ttd_dn
+    ADD r12, r7
+    JMP ttd_d2
+ttd_dv:
+    ADDI r9, 1
+ttd_dn:
+    ADD r3, r7
+    ADDI r10, -1
+    JNZ r10, ttd_d
+    SLTI r9, 4
+    JNZ r9, ttd_no
+    ST r8, r0, MGEN+2
+    ST r0, r0, MGEN+3           ; la busqueda interna no tiene reservados
+    LI r1, 0                    ; la misma busqueda interna liviana del tope: una pasada (constantes 0..3), sin tk_dos
+    ST r1, r0, TK_KM
+    ST r1, r0, TK_HINT
+    ST r1, r0, PER_SUG
+    ST r1, r0, DR_SHOW
+    LI r1, 2
+    ST r1, r0, SG_NH
+    ST r1, r0, CL_SUB
+    CALL tkb_sub
+    ST r1, r0, CL_R
+    LI r1, CZ_MG                ; vuelve todo ANTES de validar
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, TK_KM
+    LD r1, r0, CL_SNH
+    ST r1, r0, SG_NH
+    ST r0, r0, TK_HINT
+    ST r0, r0, PER_SUG
+    ST r0, r0, CL_SUB
+    LD r1, r0, CL_R
+    JNZ r1, ttd_no              ; no hay E
+    LI r2, NSLOT                ; primer slot libre despues del ultimo activo
+ttd_s:
+    ADDI r2, -1
+    LD r3, r2, P_EST
+    JNZ r3, ttd_s1
+    JNZ r2, ttd_s
+ttd_s1:
+    ADDI r2, 1
+    MOV r3, r2
+    SLTI r3, NSLOT
+    JZ r3, ttd_no               ; sin lugar para el corte
+    ST r2, r0, CL_R
+    LI r1, 1
+    ST r1, r0, CL_V
+ttd_v:                          ; tope solo, piso solo, los dos: gana el mas simple que valida todo
+    CALL ttd_emit
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    JNZ r1, ttd_vn
+    LD r2, r0, CL_R
+    CALL td_put5
+    ST r0, r0, V_DOS
+    CALL evaluar                ; todo el entrenamiento (los del medio y los dos extremos)
+    JNZ r1, ttd_vq
+    CALL validar_prueba         ; y los 2 reservados
+    JNZ r1, ttd_vq
+    LD r1, r0, CL_R
+    SHLI r1, 2
+    LD r2, r0, CL_V
+    OR r1, r2
+    ST r1, r0, CL_ON
+    LI r1, 0
+    JMP ttd_x
+ttd_vq:
+    LD r2, r0, CL_R             ; se quita el corte
+    ST r0, r2, P_EST
+ttd_vn:
+    LD r1, r0, CL_V
+    ADDI r1, 1
+    ST r1, r0, CL_V
+    SLTI r1, 4
+    JNZ r1, ttd_v
+ttd_no:                         ; (MGEN puede tener la mision interna)
+    LI r1, CZ_MG
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    LI r1, 1
+ttd_x:
+    POP lr
+    RET
+
+ttd_emit:                       ; PRO_W = LD r1, c7 [; piso con lo] [; tope con hi] ; ST r1, c7 ; RET   (variante CL_V)
+    PUSH lr
+    ST r0, r0, PRO_N
+    LI r1, ttd_tpl              ; LD r1, c7
+    LI r2, 1
+    LI r3, 0
+    CALL ttd_cp
+    LD r1, r0, CL_V
+    ANDI r1, 2
+    JZ r1, tte_t
+    LI r1, ttd_tpl+1            ; piso con signo (lo >= 0): 8 palabras
+    LI r2, 8
+    LD r3, r0, CL_LO
+    CALL ttd_cp
+tte_t:
+    LD r1, r0, CL_V
+    ANDI r1, 1
+    JZ r1, tte_f
+    LI r1, ttd_tpl+9            ; tope sin signo (despues del piso r1 >= lo >= 0): 5 palabras
+    LI r2, 5
+    LD r3, r0, CL_HI
+    CALL ttd_cp
+tte_f:
+    LI r1, ttd_tpl+14           ; ST r1, c7 ; RET
+    LI r2, 2
+    LI r3, 0
+    CALL ttd_cp
+    LD r1, r0, CL_HI            ; CL_K: tope = hi, piso = lo, los dos = hi + 65536 * lo (los dos <= 59999)
+    LD r2, r0, CL_V
+    SEQI r2, 2
+    JZ r2, tte_k1
+    LD r1, r0, CL_LO
+tte_k1:
+    LD r2, r0, CL_V
+    SEQI r2, 3
+    JZ r2, tte_k2
+    LD r2, r0, CL_LO
+    SHLI r2, 16
+    OR r1, r2
+tte_k2:
+    ST r1, r0, CL_K
+    POP lr
+    RET
+
+ttd_cp:                         ; agrega a PRO_W r2 palabras de la plantilla desde r1; a la primera se le suma r3 (el valor del LI)
+    LD r4, r0, PRO_N
+    LD r5, r1, 0
+    ADD r5, r3
+    ST r5, r4, PRO_W
+ttc_l:
+    ADDI r4, 1
+    ADDI r2, -1
+    JZ r2, ttc_f
+    ADDI r1, 1
+    LD r5, r1, 0
+    ST r5, r4, PRO_W
+    JMP ttc_l
+ttc_f:
+    ST r4, r0, PRO_N
+    RET
+
+ttd_tpl:                        ; plantilla (no se ejecuta): el piso y el tope de tk46 uno detras del otro = 16 palabras
+    LD r1, r0, CH+7
+    LI r2, 0                    ; piso: y = max(y, lo) con signo
+    MOV r3, r1
+    SHRI r3, 31
+    MOV r4, r1
+    SLT r4, r2
+    OR r3, r4
+    JZ r3, ttp_1
+    MOV r1, r2
+ttp_1:
+    LI r2, 0                    ; tope: y = min(y, hi)
+    MOV r3, r1
+    SLT r3, r2
+    JNZ r3, ttp_2
+    MOV r1, r2
+ttp_2:
+    ST r1, r0, CH+7
+    RET
+
+imc_3:                          ; (de im_cl) "tope y piso: y = min(max(y, lo), hi)"
+    LI r1, str_cl4
+    CALL puts
+    CALL cl_lohi
+    LI r1, str_cl3
+    CALL puts
+    POP lr
+    RET
+
+cl_lohi:                        ; "lo), hi" con CL_K = hi + 65536 * lo
+    PUSH lr
+    LD r1, r0, CL_K
+    SHRI r1, 16
+    CALL putn
+    LI r1, 41
+    CALL putc
+    LI r1, str_coma
+    CALL puts
+    LD r1, r0, CL_K
+    ANDI r1, 65535
+    CALL putn
+    POP lr
+    RET
+
+; ---- C. resumen: el canal que se analiza y el selector final
+rz_uno:                         ; -> r1 = 0 si el canal RZ_CH es un polinomio (grado <= 2, o 3 con una entrada) y cierra
+    PUSH lr
+    CALL rz_grado
+    ST r1, r0, RZ_G
+    MOV r2, r1
+    SLTI r2, 3
+    JNZ r2, rzu_p               ; grado <= 2
+    SEQI r1, 3
+    JZ r1, rzu_no
+    LD r1, r0, RZ_N
+    SEQI r1, 1
+    JZ r1, rzu_no               ; grado 3 solo con una entrada
+rzu_p:
+    CALL rz_coef
+    POP lr
+    RET
+rzu_no:
+    LI r1, 1
+    POP lr
+    RET
+
+rz_sel:                         ; si el ultimo modulo activo es un selector max/min(cX, cY) -> c7 identico al que arma
+    PUSH lr                     ; cand_selector: se apaga (RZ_SL, RZ_SE) y quedan RZ_CH = X, RZ_CY = Y, RZ_EP = 0 max / 1 min
+    LI r2, NSLOT                ; (el slot del corte ya esta apagado)
+rzs_l:
+    ADDI r2, -1
+    LD r3, r2, P_EST
+    JNZ r3, rzs_s
+    JNZ r2, rzs_l
+    JMP rzs_x
+rzs_s:
+    ST r2, r0, RZ_S
+    LD r3, r2, P_NC
+    SEQI r3, 8
+    JZ r3, rzs_x
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    ST r2, r0, RZ_W
+    LD r1, r2, 2                ; MOV r3, r(1 + o): o = 0 max, 1 min
+    SHRI r1, 16
+    ANDI r1, 15
+    ADDI r1, -1
+    MOV r3, r1
+    SLTI r3, 2
+    JZ r3, rzs_x
+    ST r1, r0, V_EP2
+    ST r1, r0, RZ_EP
+    LD r1, r2, 0                ; LD r1, cX
+    ANDI r1, 7
+    ST r1, r0, RZ_CH
+    CALL rzs_cod
+    ST r1, r0, V_ES
+    LD r2, r0, RZ_W
+    LD r1, r2, 1                ; LD r2, cY
+    ANDI r1, 7
+    ST r1, r0, RZ_CY
+    CALL rzs_cod
+    ST r1, r0, V_EO
+    CALL cand_selector          ; se arma igual y se comparan las 8 palabras
+    LD r2, r0, RZ_W
+    LI r3, 8
+rzs_c:
+    ADDI r3, -1
+    MOV r4, r2
+    ADD r4, r3
+    LD r4, r4, 0
+    LD r5, r3, PRO_W
+    SUB r4, r5
+    JNZ r4, rzs_no
+    JNZ r3, rzs_c
+    LD r2, r0, RZ_S
+    ST r2, r0, RZ_SL
+    LD r3, r2, P_EST
+    ST r3, r0, RZ_SE
+    ST r0, r2, P_EST
+    JMP rzs_x
+rzs_no:
+    LI r1, 7                    ; no es un selector de esa forma: se analiza c7 como siempre
+    ST r1, r0, RZ_CH
+rzs_x:
+    POP lr
+    RET
+rzs_cod:                        ; canal -> codigo de fuente de cand_selector (c7 = 0, cK = K + 1)
+    MOV r3, r1
+    SEQI r3, 7
+    ADDI r1, 1
+    JZ r3, rzs_cf
+    LI r1, 0
+rzs_cf:
+    RET
+
+rz_poli:                        ; los coeficientes de RZ_B como polinomio ("0" si son todos 0)
+    PUSH lr
     ST r0, r0, RZ_PR
     ST r0, r0, RZ_I
 rzi_l:
     LD r3, r0, RZ_I
-    LD r1, r3, RZ_C
+    LD r1, r0, RZ_B
+    ADD r1, r3
+    LD r1, r1, 0
     JZ r1, rzi_n
     ST r1, r0, RZ_V
     MOV r4, r1
@@ -16421,53 +17103,21 @@ rzi_n:
     SLTI r1, 11
     JNZ r1, rzi_l
     LD r1, r0, RZ_PR
-    JNZ r1, rzi_t
+    JNZ r1, rzp_f
     LI r1, 48
     CALL putc
-rzi_t:
-    LD r1, r0, CL_ON
-    JZ r1, rzi_nl
-    LI r1, str_coma
+rzp_f:
+    POP lr
+    RET
+
+; ---- D. memoria llena
+tks_ll:                         ; (de tks_ok) la regla se podia guardar pero la tabla de reglas aprendidas esta llena
+    LI r1, str_tkp7
     CALL puts
-    LD r1, r0, CL_K
-    CALL putn
-    LI r1, 41
-    CALL putc
-rzi_nl:
-    CALL putnl
-    POP lr
-    RET
+    JMP tks_x
 
-rz_mono:                        ; las variables del termino RZ_I: "a*b"
-    PUSH lr
-    LD r3, r0, RZ_I
-    LD r1, r3, RZ_TT
-    ST r1, r0, RZ_J
-    ANDI r1, 15
-    ST r1, r0, RZ_S
-rzm_l:
-    LD r1, r0, RZ_J
-    SHRI r1, 4
-    ST r1, r0, RZ_J
-    ANDI r1, 15
-    LD r2, r0, SI_VN
-    ADD r1, r2
-    ADDI r1, 97
-    CALL putc
-    LD r1, r0, RZ_S
-    ADDI r1, -1
-    ST r1, r0, RZ_S
-    JZ r1, rzm_f
-    LI r1, 42
-    CALL putc
-    JMP rzm_l
-rzm_f:
-    POP lr
-    RET
-
-str_rz1:    .str "   en resumen: y = "
-str_rzmn:   .str "min("
-str_rzmx:   .str "max("
+str_cl4:    .str "tope y piso: y = min(max(y, "
+str_tkp7:   .str "[esta regla no se guarda: ya recuerdo 6 reglas aprendidas y la memoria esta llena]\n"
 .endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
