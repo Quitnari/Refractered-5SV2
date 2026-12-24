@@ -9224,6 +9224,7 @@ tki_p:
     LI r2, P_RLIB
     LI r3, 224                  ; RL_N * RL_ENT = 18 * 12, y tk51: el historial de metodos (8)
     CALL copiar
+    CALL lg_cargar              ; tk53: las reglas largas
 tki_f:
     CALL tk_contar
     ST r1, r0, TK_MEM
@@ -9267,6 +9268,16 @@ tkq_n:
     MOV r3, r2
     SLTI r3, RL_N
     JNZ r3, tkq_l
+    LI r2, 0                    ; tk53: y las reglas largas
+tkq_g:
+    LD r3, r0, LG
+    SUB r3, r2
+    JZ r3, tkq_f
+    LD r3, r2, LG_D
+    ADD r2, r3
+    ADDI r1, 1
+    JMP tkq_g
+tkq_f:
     RET
 
 tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
@@ -9286,6 +9297,8 @@ tks_ok:
     JNZ r1, tks_n5
     LD r1, r0, CL_ON            ; tk46: el tope / piso tampoco (se guardaría E sin el corte)
     JNZ r1, tks_n5
+    LD r1, r0, LG_HIT           ; tk53: salio de las reglas largas: ya se sabe que no tiene forma corta
+    JNZ r1, tks_lg
     LD r1, r0, DR_SHOW
     MOV r2, r1
     SEQI r2, 5                  ; tk41: la tabla de td_per tambien intenta convertirse en cadena (a mod 5 sigue guardandose)
@@ -9309,6 +9322,9 @@ tks_o2:
     SUB r1, r2
     JNZ r1, tks_g
     CALL rl_avisos              ; tk49: se olvido una para guardarla / ya la recordaba -> r1 = 0 si ya aviso
+    JZ r1, tks_x
+tks_lg:
+    CALL lg_guardar             ; tk53: no entra en P_RLIB: se guarda tal como se encontro
     JZ r1, tks_x
 tks_n5:
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
@@ -14335,7 +14351,7 @@ str_tkp1:   .str "Recuerdo "
 str_tkp2:   .str " regla(s) aprendida(s) en sesiones anteriores.\n"
 str_tkp3:   .str "[guardado: ahora recuerdo "
 str_tkp4:   .str " regla(s)]\n"
-str_tkp5:   .str "[esta regla no se guarda: ya la recordaba, o no es de 1-2 entradas y 1-2 pasos]\n"
+str_tkp5:   .str "[esta regla no se guarda: tiene un tope, es una cruz o es demasiado larga]\n"
 str_tkp6:   .str "[no la guardo: con menos de 6 ejemplos no puedo comprobar que sea la regla correcta]\n"
 str_tkn:    .str "problema dado por el teclado"
 str_tkr:    .str "(ademas acerto 2 ejemplos que reserve y no use para buscarla)\n"
@@ -17549,6 +17565,7 @@ str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no us
 
 tk_memoria:                     ; -> r1 = 0 si una aprendida cumple todos los ejemplos (quedo instalada); r1 = 1 si no (cadena intacta)
     PUSH lr
+    ST r0, r0, LG_HIT           ; tk53
     LD r1, r0, TK_NT
     JZ r1, tkme_no              ; sin reservados (menos de 6 ejemplos): se busca como siempre
     LI r1, P_EST
@@ -17594,6 +17611,7 @@ tkme_e:
     JNZ r1, tkme_n
     CALL validar_prueba         ; ...y los reservados
     JNZ r1, tkme_n
+tkme_si:
     LI r1, 10                   ; tk51: metodo (memoria)
     ST r1, r0, TK_MET
     LI r1, str_mf1
@@ -17607,6 +17625,8 @@ tkme_n:
     ST r1, r0, MF_K
     SLTI r1, 12
     JZ r1, tkme_l
+    CALL lg_memoria             ; tk53: las reglas largas
+    JZ r1, tkme_si
     LI r1, MF_BK                ; ninguna: la cadena vuelve exactamente como estaba
     LI r2, P_EST
     LI r3, 160
@@ -17791,6 +17811,324 @@ tka_l:
     RET
 
 str_mt1:    .str "(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)\n"
+
+; =====================================================================
+;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
+;  pasos), se guardan sus modulos y las variables con que se muestra, en PERS+672..799 (en el modo teclado no se usaba).
+;  LG = palabras usadas (0..127); desde LG_D, las reglas seguidas, de la que hace mas que no se usa a la mas reciente:
+;     [largo total, como se muestra (DR_SHOW) | entradas << 4, largo - 1 de los 8 slots (4 bits cada uno; 0 = apagado),
+;      modulos..., variables...]
+;  Si no hay lugar se olvidan las primeras.  Al buscar, despues de P_RLIB, se prueban de la mas reciente a la mas vieja:
+;  cada modulo pasa por verificar antes de correr y la regla tiene que cumplir todos los ejemplos y los reservados.
+; =====================================================================
+.equ LG,       PERS+672
+.equ LG_D,     PERS+673
+.equ LG_CAP,   127
+.equ LG_B,     0xFA00           ; la regla instalada, armada para guardar (hasta 3 + 8 x 16 + 7 = 138 palabras: 0xFA00..0xFA89)
+.equ LG_HIT,   0xFAA0           ; 1 = la regla instalada salio de aca (al salir no se le busca forma corta)
+.equ LG_LIM,   0xFAA1
+.equ LG_E,     0xFAA2
+.equ LG_S,     0xFAA3
+.equ LG_Q,     0xFAA4
+.equ LG_OLV,   0xFAA5
+
+LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (se muestra por sus modulos)
+            .word DR_M1, 4, DR_MD, 1            ; 1 td_dir (M1, M2, P, C ; MD)
+            .word PC0, 5, 0, 0                  ; 2 td_poly
+            .word 0, 0, 0, 0
+            .word Q3_M0, 7, 0, 0                ; 4 td_q3
+            .word DQ_I, 5, 0, 0                 ; 5 td_per
+
+lg_armar:                       ; la regla instalada -> LG_B ; r1 = largo (0 = no se puede)
+    PUSH lr
+    LI r5, 0
+    LI r6, LG_B+3
+    LI r7, 0
+lga_l:
+    LD r3, r5, P_EST
+    JZ r3, lga_n
+    LD r3, r5, P_NC
+    MOV r2, r5
+    SHLI r2, 2
+    MOV r1, r3
+    ADDI r1, -1
+    SHL r1, r2
+    OR r7, r1
+    MOV r1, r5
+    SHLI r1, 4
+    ADDI r1, P_MODS
+    MOV r2, r6
+    CALL copiar
+    MOV r6, r2
+lga_n:
+    ADDI r5, 1
+    MOV r1, r5
+    SLTI r1, NSLOT
+    JNZ r1, lga_l
+    JZ r7, lga_no
+    ST r7, r0, LG_B+2
+    LD r1, r0, DR_SHOW
+    LD r2, r0, TK_NIN
+    SHLI r2, 4
+    OR r2, r1
+    ST r2, r0, LG_B+1
+    MOV r5, r1
+    SHLI r5, 2
+    LD r1, r5, LG_V
+    LD r3, r5, LG_V+1
+    MOV r2, r6
+    CALL copiar
+    LD r1, r5, LG_V+2
+    LD r3, r5, LG_V+3
+    CALL copiar
+    LI r1, LG_B
+    SUB r2, r1
+    ST r2, r0, LG_B
+    MOV r1, r2
+    SLTI r2, LG_CAP+1
+    JZ r2, lga_no               ; no entra ni sola
+    POP lr
+    RET
+lga_no:
+    LI r1, 0
+    POP lr
+    RET
+
+lg_quitar:                      ; r7 = una regla de LG: se saca y se juntan las que siguen
+    PUSH lr
+    LD r5, r7, 0
+    LD r3, r0, LG
+    LI r1, LG_D
+    ADD r3, r1
+    MOV r1, r7
+    ADD r1, r5
+    SUB r3, r1
+    MOV r2, r7
+    CALL copiar
+    LD r1, r0, LG
+    SUB r1, r5
+    ST r1, r0, LG
+    POP lr
+    RET
+
+lg_poner:                       ; LG_B al final (la mas reciente)
+    PUSH lr
+    LD r2, r0, LG
+    LD r3, r0, LG_B
+    MOV r1, r2
+    ADD r1, r3
+    ST r1, r0, LG
+    LI r1, LG_D
+    ADD r2, r1
+    LI r1, LG_B
+    CALL copiar
+    POP lr
+    RET
+
+lg_guardar:                     ; guarda (o pone como la mas reciente) la regla instalada -> r1 = 0 si lo hizo y aviso
+    PUSH lr
+    CALL lg_armar
+    JZ r1, lgg_no
+    LI r7, LG_D
+lgg_b:                          ; ¿ya estaba?
+    LD r8, r0, LG
+    LI r1, LG_D
+    ADD r8, r1                  ; fin
+    MOV r1, r7
+    SLT r1, r8
+    JZ r1, lgg_l
+    MOV r1, r7
+    LI r2, LG_B
+    LD r3, r0, LG_B
+    LD r4, r7, 0
+    SUB r4, r3
+    JNZ r4, lgg_n
+    CALL iguales
+    JNZ r1, lgg_d
+lgg_n:
+    LD r1, r7, 0
+    ADD r7, r1
+    JMP lgg_b
+lgg_d:
+    LD r1, r7, 0
+    ADD r1, r7
+    SUB r1, r8
+    JZ r1, lgg_a                ; ya era la mas reciente
+    CALL lg_quitar
+    CALL lg_poner
+    CALL tk_escribir
+lgg_a:
+    LI r1, str_rl1
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+lgg_l:
+    ST r0, r0, LG_OLV
+lgg_o:                          ; lugar: se olvidan las que hace mas que no se usan
+    LD r1, r0, LG
+    LD r2, r0, LG_B
+    ADD r1, r2
+    SLTI r1, LG_CAP+1
+    JNZ r1, lgg_p
+    LI r7, LG_D
+    CALL lg_quitar
+    LI r1, 1
+    ST r1, r0, LG_OLV
+    JMP lgg_o
+lgg_p:
+    CALL lg_poner
+    CALL tk_escribir
+    LD r1, r0, LG_OLV
+    JZ r1, lgg_m
+    LI r1, str_rl2
+    CALL puts
+lgg_m:
+    LI r1, str_tkp3
+    CALL puts
+    CALL tk_contar
+    CALL putn
+    LI r1, str_tkp4
+    CALL puts
+    LI r1, 0
+    POP lr
+    RET
+lgg_no:
+    LI r1, 1
+    POP lr
+    RET
+
+lg_cargar:                      ; (tk_iniciar) recupera LG del disco; si los largos no cierran, queda vacia
+    PUSH lr
+    LI r1, TKLD+672
+    LI r2, LG
+    LI r3, 128
+    CALL copiar
+    LD r1, r0, LG
+    LI r2, LG_CAP
+    SLT r2, r1
+    JNZ r2, lgc_no
+    LI r2, 0
+lgc_l:
+    LD r3, r0, LG
+    SUB r3, r2                  ; lo que falta
+    JZ r3, lgc_x
+    LD r1, r2, LG_D
+    ADD r2, r1
+    SLT r3, r1
+    JNZ r3, lgc_no              ; se pasa del final
+    SLTI r1, 4
+    JZ r1, lgc_l
+lgc_no:
+    ST r0, r0, LG
+lgc_x:
+    POP lr
+    RET
+
+lg_memoria:                     ; (de tk_memoria, con la cadena copiada en MF_BK) -> r1 = 0 si quedo instalada una que cumple todo
+    PUSH lr
+    LD r1, r0, LG
+    ST r1, r0, LG_LIM
+lgm_l:                          ; la ultima regla que termina en LG_LIM
+    LD r2, r0, LG_LIM
+    JZ r2, lgm_no
+    LI r1, 0
+lgm_b:
+    MOV r4, r1
+    LD r3, r1, LG_D
+    ADD r1, r3
+    MOV r3, r1
+    SUB r3, r2
+    JNZ r3, lgm_b
+    ST r4, r0, LG_LIM
+    ADDI r4, LG_D
+    ST r4, r0, LG_E
+    LD r1, r4, 1
+    SHRI r1, 4
+    LD r2, r0, TK_NIN
+    SUB r1, r2
+    JNZ r1, lgm_l               ; otra cantidad de entradas
+    LD r1, r4, 1
+    ANDI r1, 15
+    SLTI r1, 6
+    JZ r1, lgm_l
+    LI r3, NSLOT
+lgm_c:
+    ADDI r3, -1
+    ST r0, r3, P_EST
+    ST r0, r3, P_NC
+    JNZ r3, lgm_c
+    ST r0, r0, LG_S
+    ADDI r4, 3
+    ST r4, r0, LG_Q
+lgm_s:                          ; cada modulo: verificar, copiar y activar
+    LD r1, r0, LG_E
+    LD r2, r1, 2
+    LD r1, r0, LG_S
+    SHLI r1, 2
+    SHR r2, r1
+    ANDI r2, 15
+    JZ r2, lgm_n
+    ADDI r2, 1
+    ST r2, r0, MF_W
+    LD r1, r0, LG_Q
+    CALL verificar
+    JNZ r1, lgm_l
+    LD r5, r0, LG_S
+    LD r3, r0, MF_W
+    LI r1, 1
+    ST r1, r5, P_EST
+    ST r3, r5, P_NC
+    MOV r2, r5
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    LD r1, r0, LG_Q
+    CALL copiar
+    ST r1, r0, LG_Q
+lgm_n:
+    LD r1, r0, LG_S
+    ADDI r1, 1
+    ST r1, r0, LG_S
+    SLTI r1, NSLOT
+    JNZ r1, lgm_s
+    LD r4, r0, LG_E             ; el largo tiene que cerrar: modulos + variables
+    LD r5, r4, 1
+    ANDI r5, 15
+    SHLI r5, 2
+    LD r1, r0, LG_Q
+    LD r2, r5, LG_V+1
+    ADD r1, r2
+    LD r2, r5, LG_V+3
+    ADD r1, r2
+    SUB r1, r4
+    LD r2, r4, 0
+    SUB r1, r2
+    JNZ r1, lgm_l
+    CALL evaluar
+    JNZ r1, lgm_l
+    CALL validar_prueba
+    JNZ r1, lgm_l
+    LD r4, r0, LG_E             ; sirve: vuelve tambien lo que hace falta para mostrarla
+    LD r5, r4, 1
+    ANDI r5, 15
+    ST r5, r0, DR_SHOW
+    SHLI r5, 2
+    LD r1, r0, LG_Q
+    LD r2, r5, LG_V
+    LD r3, r5, LG_V+1
+    CALL copiar
+    LD r2, r5, LG_V+2
+    LD r3, r5, LG_V+3
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, LG_HIT
+    LI r1, 0
+    POP lr
+    RET
+lgm_no:
+    LI r1, 1
+    POP lr
+    RET
 
 ; =====================================================================
 ;  tk52: LA FORMA CORTA PARA GUARDAR SE BUSCA ENTERA Y DIRECTA (reemplaza a tk_recadena).  La regla deducida por
