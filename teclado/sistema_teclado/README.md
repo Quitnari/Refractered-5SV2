@@ -620,3 +620,27 @@ Caso, medido antes de implementar: la memoria solo aceptaba reglas de 1-2 entrad
 - Las reglas largas se reconocen enteras; no se usan como piezas de otras.
 
 **Tamaño:** 12532 → 12844 palabras (quedan 3540). NO probado todavía en PC real.
+
+## tk54: rectas que bajan y condicionales de dos rectas (2026-12-23)
+Caso, medido antes de implementar:
+- con reglas que bajan (`1000-3a`), el sistema encajaba un módulo casual: `(989*a + 8) mod 992`. Acertaba todos los ejemplos, pero con a = 0 respondía 8 en vez de 1000. Con `50000-a` no encontraba nada;
+- los condicionales con el corte lejos (`si a < 40: a + 7; si no: 3*a`) no los encontraba, después de unos 400 millones de pasos.
+
+**Qué hace.**
+- `td_linea`: antes de probar módulos, mira si todos los ejemplos están en una recta que baja (o con constantes grandes). Si es así, usa esa recta.
+- `td_rectas`: cuando nada más encontró una regla, prueba "si a < K, una recta; si no, otra". Pide al menos 3 ejemplos de cada lado y que acierte también los reservados. Sirve para `|a-50|`, tarifas con dos tramos, recargos.
+- El corte K: si las rectas se cruzan justo en el hueco, es ese punto. Si no, propone el número más redondo y te pide probar con uno del hueco. Siguiendo las sugerencias (hasta 4) llega al corte exacto.
+- Tras una corrección lo prueba primero, así que esa segunda búsqueda es inmediata. También entra en el historial de métodos (tk51) y en la memoria de reglas largas (tk53).
+
+**Medición.**
+- Banco AH (escrito antes de implementar), 1 entrada: rectas 8 de 8 (tk53: 2), dos rectas 12 de 12 (tk53: 0), cortes no redondos siguiendo las sugerencias 3 de 3 (tk53: 0). Las 7 de control y las 3 sin regla de estas familias salen idénticas.
+- 699 sesiones contra tk53 con disco nuevo: 695 idénticas. Las otras 4: dos módulos casuales que ahora son la recta correcta, y dos reglas que tk53 no encontraba. Ninguna tarda más.
+- Con un historial de reglas deducidas: 672 idénticas y 27 que cambian; en 11 cambia alguna respuesta, casi siempre porque tk53 ponía el corte en otro lugar del hueco.
+- QEMU con BIOS: encuentra `si a < 40...`, asegura el corte con 39 y 40, la guarda y en el arranque siguiente la reconoce.
+
+**Límites:**
+- Solo 1 entrada y un solo corte.
+- La primera vez igual tarda unos 400 millones de pasos, porque va al final.
+- Si confirmás justo el número que te sugirió, vuelve a buscar con ese ejemplo: hay que confirmar una respuesta más para que la guarde (ya era así con las otras sugerencias).
+
+**Tamaño:** 12844 → 13434 palabras (quedan 2950). NO probado todavía en PC real.

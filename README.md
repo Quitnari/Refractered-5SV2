@@ -200,3 +200,9 @@ El sistema mejora con el uso también cuando la regla no se puede guardar:
 Antes solo podía recordar reglas de 1-2 entradas y 1-2 pasos. Ahora, si una regla no entra ahí, la guarda tal como la encontró: polinomios, 3 entradas, tablas que se repiten, módulos, máximos y mínimos. La próxima vez la reconoce enseguida: `4a+7b+2c+90` pasa de 644 millones de pasos a 0,06.
 
 El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo muestra en dos sesiones. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk54 (2026-12-23): rectas que bajan y condicionales con un corte
+- Corrige un error: con reglas como `1000-3a` el sistema mostraba `(989*a + 8) mod 992`, que acertaba los ejemplos pero fallaba con a = 0. Ahora encuentra la recta, y también `50000-a`.
+- Encuentra reglas de dos tramos: `si a < 40: y = a + 7; si no: y = 3*a`, `|a-50|`, tarifas con recargo. Si los ejemplos no fijan el corte, pide probar con un número del medio.
+
+`./probar.sh cortes` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
