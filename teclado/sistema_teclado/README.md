@@ -598,3 +598,25 @@ Caso, medido antes de implementar: al cerrar una sesión con una regla deducida 
 - La igualdad con la regla se comprueba en 32 puntos y en los ejemplos, no con una demostración.
 
 **Tamaño:** 12228 → 12532 palabras (quedan 3852). NO probado todavía en PC real.
+
+## tk53: recuerda también las reglas largas (2026-12-23)
+Caso, medido antes de implementar: la memoria solo aceptaba reglas de 1-2 entradas y 1-2 pasos. En 341 de 699 sesiones de los bancos, una regla confirmada terminaba en `[esta regla no se guarda...]` y la vez siguiente se buscaba de cero, a veces durante 900 millones de pasos.
+
+**Qué hace.**
+- Si la regla no entra en la memoria de siempre, la guarda **tal como la encontró**: sus instrucciones y lo que hace falta para mostrarla. Sirve para polinomios, 3 entradas, tablas, módulos, máximos y mínimos, y cadenas de muchos pasos.
+- Usa 128 palabras de la memoria persistente que el modo teclado no usaba. El tamaño y los sectores del disco no cambian, y los discos viejos sirven.
+- Entran varias reglas largas (entre 5 y 9, según el largo), además de las 6 cortas. Si no hay lugar, olvida la que hace más que no se usa.
+- Antes de correr, cada parte pasa por el verificador, y la regla tiene que cumplir todos tus ejemplos.
+
+**Medición.**
+- Banco AG (escrito antes de implementar): de 15 reglas largas, reconoce las 13 que el sistema sabe encontrar, en 0,05 millones de pasos, y las muestra igual que la primera vez (tk52: 0). `max(2a,b+5)` pasa de 920 millones de pasos a 0,06 y `4a+7b+2c+90` de 644 a 0,06.
+- 699 sesiones contra tk52 con disco nuevo: solo cambian las líneas de memoria. 317 reglas que no se guardaban ahora se guardan; quedan 24 que no. Repetidas, las 444 sesiones que guardaron algo se reconocen todas y responden igual.
+- Las mismas 699 con un disco cargado de reglas: 10 se reconocen de la memoria, con las mismas respuestas; el resto cambia solo en las líneas de memoria.
+- Con el disco alterado a propósito (7 casos y 60 al azar) nunca respondió mal.
+- QEMU con BIOS, 2 arranques: guarda `4a+7b+2c+90` y la reconoce.
+
+**Límites:**
+- No se guardan las reglas con tope o piso ni las de la cruz.
+- Las reglas largas se reconocen enteras; no se usan como piezas de otras.
+
+**Tamaño:** 12532 → 12844 palabras (quedan 3540). NO probado todavía en PC real.

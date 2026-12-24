@@ -195,3 +195,8 @@ El sistema mejora con el uso también cuando la regla no se puede guardar:
 - Como usa también las constantes de la propia regla, ahora puede guardar `a mod 23`, `(3a) mod 17`, `a xor 200` o `(a+b) mod 19`, y la próxima vez las reconoce enseguida.
 
 `./probar.sh modulo` lo muestra en dos sesiones. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk53 (2026-12-23): recuerda también las reglas largas
+Antes solo podía recordar reglas de 1-2 entradas y 1-2 pasos. Ahora, si una regla no entra ahí, la guarda tal como la encontró: polinomios, 3 entradas, tablas que se repiten, módulos, máximos y mínimos. La próxima vez la reconoce enseguida: `4a+7b+2c+90` pasa de 644 millones de pasos a 0,06.
+
+El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo muestra en dos sesiones. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
