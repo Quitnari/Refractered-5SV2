@@ -9807,6 +9807,8 @@ tk_cg:
     ST r1, r0, SG_H1
     LD r1, r0, TK_MET           ; tk51
     ST r1, r0, MT_SVM
+    LD r1, r0, LG_HIT           ; tk54
+    ST r1, r0, LG_SVH
     LD r1, r0, DR_SHOW
     ST r1, r0, SG_H2
     LD r1, r0, DR_M1
@@ -9870,6 +9872,8 @@ q3_sv:
     ST r1, r0, TK_HINT
     LD r1, r0, MT_SVM           ; tk51: y con su metodo
     ST r1, r0, TK_MET
+    LD r1, r0, LG_SVH           ; tk54
+    ST r1, r0, LG_HIT
     LD r1, r0, SG_H2
     ST r1, r0, DR_SHOW
     LD r1, r0, SG_D
@@ -10076,6 +10080,14 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     JNZ r1, tkb_fz
     CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
     JZ r1, tkb_okx
+    LD r1, r0, RE_ON            ; tk54: si en esta sesion la regla era de dos rectas, con el ejemplo nuevo se prueba primero
+    JZ r1, tkb_mt
+    LI r1, 11
+    ST r1, r0, TK_MET
+    CALL td_rectas
+    JZ r1, tkb_okx
+    ST r0, r0, TK_MET
+tkb_mt:
     CALL tk_metodos             ; tk51: si el historial lo pide, primero los metodos deducidos
     JZ r1, tkb_okx
 tkb_t:
@@ -10126,6 +10138,11 @@ tkb_r:
 tkb_rd:
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
+    CALL td_linea               ; tk54: una recta que baja, antes de que td_dir le encaje un modulo casual
+    JNZ r1, tkb_ln
+    LI r1, 3                    ; (cuenta como td_dir en el historial)
+    JMP tkb_met
+tkb_ln:
     CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
     JNZ r1, tkb_r0
     LI r1, 3                    ; tk51: metodo
@@ -10174,8 +10191,13 @@ tkb_cz:
     CALL tk_reloj               ; tk47
     JNZ r1, tkb_fz
     CALL tk_tope                ; tk46: y = min(E, K) o y = max(E, K)
-    JNZ r1, tkb_f
+    JNZ r1, tkb_re
     LI r1, 9                    ; tk51: metodo (tope)
+    JMP tkb_met
+tkb_re:
+    CALL td_rectas              ; tk54: dos rectas con un corte
+    JNZ r1, tkb_f
+    LI r1, 11                   ; metodo (dos rectas)
     JMP tkb_met
 tkb_m8:
     LI r1, 8                    ; tk51: metodo (cruz)
@@ -12410,6 +12432,9 @@ dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1,
     LD r1, r0, DR_SHOW
     SEQI r1, 4
     JNZ r1, dr_q3
+    LD r1, r0, DR_SHOW
+    SEQI r1, 6
+    JNZ r1, dr_rectas           ; tk54
 dp_nopoly:
     PUSH lr
     LI r1, str_dr0
@@ -17702,6 +17727,9 @@ tkmt_c:
     SLTI r6, 4                  ; 2..5
     ADD r2, r6
     MOV r6, r5
+    SEQI r6, 11                 ; tk54: dos rectas tambien es deducido
+    ADD r2, r6
+    MOV r6, r5
     SEQI r6, 1
     ADD r3, r6
     MOV r6, r5
@@ -17720,6 +17748,8 @@ tkmt_c:
     JZ r1, tkmt_si
     LI r1, 3
     ST r1, r0, MT_M
+    CALL td_linea               ; tk54
+    JZ r1, tkmt_si
     CALL td_dir
     JZ r1, tkmt_dir
     LI r1, 4
@@ -17730,11 +17760,24 @@ tkmt_c:
     ST r1, r0, MT_M
     CALL td_q3
     JZ r1, tkmt_si
+    LI r1, 11
+    ST r1, r0, MT_M
+    CALL td_rectas              ; tk54
+    JZ r1, tkmt_re
+tkmt_nv:
     CALL mt_volver              ; ninguno: todo como estaba
 tkmt_no:
     LI r1, 1
     POP lr
     RET
+tkmt_re:                        ; tk54: dos constantes (0,0,0,1,1,1) tambien puede ser a/6: no se acepta antes que la voraz
+    LD r1, r0, RE_V+1
+    LD r2, r0, RE_V+3
+    OR r1, r2
+    JNZ r1, tkmt_si
+    ST r0, r0, RE_ON
+    ST r0, r0, RE_NH
+    JMP tkmt_nv
 tkmt_dir:                       ; td_dir con modulo o con xor puede ser casual (con ejemplos de un solo tipo encaja un
     LD r1, r0, DR_P             ; (19*a) mod 35 donde la voraz encuentra a + a/2): antes que la voraz no se acepta;
     LD r2, r0, DR_MD            ; todo vuelve como estaba y se busca en el orden de siempre (alli td_dir la vuelve a dar
@@ -17813,6 +17856,598 @@ tka_l:
 str_mt1:    .str "(la encontre rapido: probe primero los metodos que mas te sirvieron ultimamente)\n"
 
 ; =====================================================================
+;  tk54: RECTAS Y CONDICIONALES DE DOS RECTAS (1 entrada)
+;  td_linea:  y = m*a + c con m negativo (o con m, c que td_dir no prueba), exacta en todos los ejemplos.  Va antes de
+;     td_dir, que a una recta que baja le encajaba un modulo casual: 1000-3a salia como (989*a + 8) mod 992.
+;  td_rectas: si a < K: y = m1*a + c1 ; si no: y = m2*a + c2.  Con los ejemplos ordenados por a, la primera recta sale de
+;     los dos primeros y llega hasta donde acierta; la segunda, de los dos ultimos, tiene que acertar todos los demas.
+;     Al menos 3 ejemplos de cada lado (uno mas de los que definen la recta) y los reservados.  Va al final, cuando nada
+;     mas encontro una regla.  K: el cruce de las rectas si cae en el hueco; si no, el numero mas redondo del hueco, y se
+;     pide un ejemplo de ahi (hasta 4 por sesion).
+; =====================================================================
+.equ RE_X,    0xFB00            ; ejemplos de entrenamiento ordenados por a (hasta 20)
+.equ RE_Y,    0xFB20
+.equ RE_N,    0xFB40
+.equ RE_I,    0xFB41
+.equ RE_M,    0xFB42            ; recta en curso
+.equ RE_C,    0xFB43
+.equ RE_S,    0xFB44            ; cuantos toma la primera recta
+.equ RE_LO,   0xFB45            ; el corte esta en (LO, HI]
+.equ RE_HI,   0xFB46
+.equ RE_PM1,  0xFB47            ; las dos rectas en curso
+.equ RE_PC1,  0xFB48
+.equ RE_PK,   0xFB49
+.equ RE_PH,   0xFB4A            ; sugerencia X+1 (0 = ninguna)
+.equ RE_J,    0xFB4B
+.equ RE_NH,   0xFB4C            ; sugerencias de este metodo en la sesion
+.equ RE_ON,   0xFB4D            ; 1 = en esta sesion ya sirvio: tras una correccion se prueba primero
+.equ RE_V,    0xFB50            ; la regla instalada (para mostrarla y guardarla): K, m1, c1, m2, c2
+
+re_orden:                       ; r1 = 0 si hay 1 entrada y >= 5 ejemplos de entrenamiento: quedan ordenados en RE_X, RE_Y (sin repetir a)
+    PUSH lr
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r3, r1, 2
+    ST r3, r0, TD_NT
+    ST r0, r0, RE_N
+    ST r0, r0, RE_J
+    SEQI r2, 1
+    JZ r2, reo_no
+    SLTI r3, 5
+    JNZ r3, reo_no
+reo_l:
+    LD r1, r0, RE_J
+    CALL td_ex
+    LD r3, r1, 0                ; a
+    LD r4, r1, 1                ; y
+    LD r5, r0, RE_N
+reo_s:                          ; su lugar
+    JZ r5, reo_p
+    LD r6, r5, RE_X-1
+    MOV r7, r6
+    SUB r7, r3
+    JZ r7, reo_r                ; repetido
+    MOV r7, r3
+    SLT r7, r6
+    JZ r7, reo_p
+    ADDI r5, -1
+    JMP reo_s
+reo_p:                          ; va en r5: se corre [r5, RE_N) un lugar
+    LD r6, r0, RE_N
+reo_c:
+    MOV r7, r6
+    SUB r7, r5
+    JZ r7, reo_g
+    LD r7, r6, RE_X-1
+    ST r7, r6, RE_X
+    LD r7, r6, RE_Y-1
+    ST r7, r6, RE_Y
+    ADDI r6, -1
+    JMP reo_c
+reo_g:
+    ST r3, r5, RE_X
+    ST r4, r5, RE_Y
+    LD r1, r0, RE_N
+    ADDI r1, 1
+    ST r1, r0, RE_N
+reo_r:
+    LD r1, r0, RE_J
+    ADDI r1, 1
+    ST r1, r0, RE_J
+    LD r2, r0, TD_NT
+    SLT r1, r2
+    JNZ r1, reo_l
+    LI r1, 0
+    POP lr
+    RET
+reo_no:
+    LI r1, 1
+    POP lr
+    RET
+
+re_abs:                         ; r1 -> r1 = |r1|, r2 = signo
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, rea_x
+    LI r2, 0
+    SUB r2, r1
+    MOV r1, r2
+    LI r2, 1
+rea_x:
+    RET
+
+re_recta:                       ; r1 = i: la recta entera por los puntos i, i+1 -> RE_M, RE_C ; r1 = 0 si existe y cabe en un modulo
+    PUSH lr
+    ST r1, r0, RE_I
+    MOV r3, r1
+    LD r2, r3, RE_X+1
+    LD r4, r3, RE_X
+    SUB r2, r4
+    LD r1, r3, RE_Y+1
+    LD r4, r3, RE_Y
+    SUB r1, r4
+    CALL pd_sdiv
+    JNZ r4, rer_no
+    ST r1, r0, RE_M
+    LD r3, r0, RE_I
+    LD r2, r3, RE_X
+    MUL r2, r1
+    LD r4, r3, RE_Y
+    SUB r4, r2
+    ST r4, r0, RE_C
+    CALL re_abs                 ; |m| <= 65535
+    MOV r5, r2
+    SHRI r1, 16
+    JNZ r1, rer_no
+    LD r1, r0, RE_C             ; |c| <= 65535 ; si m < 0, c >= 0
+    CALL re_abs
+    AND r5, r2
+    JNZ r5, rer_no
+    SHRI r1, 16
+    JNZ r1, rer_no
+    LD r3, r0, RE_M             ; m = 0: c es la constante y no puede ser negativa
+    JNZ r3, rer_si
+    JNZ r2, rer_no
+rer_si:
+    LI r1, 0
+    POP lr
+    RET
+rer_no:
+    LI r1, 1
+    POP lr
+    RET
+
+re_en:                          ; r1 = i -> r1 = 0 si el punto i esta en la recta RE_M, RE_C (no toca r3 en adelante salvo r4)
+    LD r2, r1, RE_X
+    LD r4, r0, RE_M
+    MUL r2, r4
+    LD r4, r0, RE_C
+    ADD r2, r4
+    LD r1, r1, RE_Y
+    SUB r1, r2
+    RET
+
+re_emite:                       ; r1 = m, r2 = c: agrega al modulo  r1 = m*r1 + c  (hasta 4 palabras)
+    PUSH lr
+    ST r2, r0, RE_C
+    JNZ r1, ree_m
+    MOV r4, r2                  ; m = 0: la constante
+    LI r1, OP_LI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    JMP ree_x
+ree_m:
+    CALL re_abs
+    ST r2, r0, RE_J
+    MOV r4, r1
+    SEQI r1, 1
+    JNZ r1, ree_c
+    LI r1, OP_MULI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+ree_c:
+    LD r1, r0, RE_J
+    JZ r1, ree_p
+    LD r4, r0, RE_C             ; m < 0:  c - |m|*r1
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_SUB
+    LI r2, 2
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    JMP ree_x
+ree_p:
+    LD r4, r0, RE_C
+    JZ r4, ree_x
+    LI r1, 32768
+    ADD r1, r4
+    SHRI r1, 16
+    JNZ r1, ree_g
+    LI r1, OP_ADDI              ; entra con signo en 16 bits
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    JMP ree_x
+ree_g:
+    MOV r1, r4
+    CALL re_abs
+    ST r2, r0, RE_J
+    MOV r4, r1
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_ADD
+    LD r2, r0, RE_J
+    ADD r1, r2                  ; OP_SUB = OP_ADD + 1
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+ree_x:
+    POP lr
+    RET
+
+re_ld:                          ; r1 = registro: agrega  LD reg, c0
+    PUSH lr
+    MOV r2, r1
+    LI r1, OP_LD
+    LI r3, 0
+    LI r4, CH
+    CALL emit_i
+    POP lr
+    RET
+
+td_linea:                       ; -> r1 = 0 si instalo la recta
+    PUSH lr
+    CALL re_orden
+    JNZ r1, rln_no
+    LD r1, r0, RE_N
+    SLTI r1, 4
+    JNZ r1, rln_no
+    LI r1, 0
+    CALL re_recta
+    JNZ r1, rln_no
+    LD r3, r0, RE_N
+rln_l:
+    ADDI r3, -1
+    MOV r1, r3
+    CALL re_en
+    JNZ r1, rln_no
+    JNZ r3, rln_l
+    LD r1, r0, RE_M
+    JZ r1, rln_no               ; constante: la encuentran otras etapas
+    SLTI r1, 1024               ; 1..1023 con c de 16 bits con signo: es de td_dir (y se ve como siempre)
+    JZ r1, rln_si
+    LD r1, r0, RE_C
+    LI r2, 32768
+    ADD r1, r2
+    SHRI r1, 16
+    JZ r1, rln_no
+rln_si:
+    LD r1, r0, RE_M             ; se muestra como td_q3 con un solo termino (a)
+    ST r1, r0, Q3_M0
+    ST r0, r0, Q3_M1
+    ST r0, r0, Q3_M2
+    ST r0, r0, Q3_T0
+    LD r1, r0, RE_C
+    ST r1, r0, Q3_C
+    LI r1, 4
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    ST r0, r0, PRO_N
+    LI r1, 1
+    CALL re_ld
+    LD r1, r0, RE_M
+    LD r2, r0, RE_C
+    CALL re_emite
+    JMP di_f                    ; verificar, instalar, evaluar y validar_prueba (como todos los deducidos)
+rln_no:
+    LI r1, 1
+    POP lr
+    RET
+
+re_inst:                        ; instala  si a < RE_PK: PM1, PC1 ; si no: RE_M, RE_C  -> r1 = 0 si vale
+    PUSH lr
+    LD r1, r0, RE_PK            ; RE_V se escribe solo si vale: aca se arma en RE_X (ya no hace falta)
+    ST r1, r0, RE_X
+    LD r1, r0, RE_PM1
+    ST r1, r0, RE_X+1
+    LD r1, r0, RE_PC1
+    ST r1, r0, RE_X+2
+    LD r1, r0, RE_M
+    ST r1, r0, RE_X+3
+    LD r1, r0, RE_C
+    ST r1, r0, RE_X+4
+    LI r1, 6
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    ST r0, r0, PRO_N
+    LI r1, 1
+    CALL re_ld
+    LI r1, 3
+    CALL re_ld
+    LD r4, r0, RE_PK
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_SLT
+    LI r2, 3
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LD r1, r0, PRO_N
+    ST r1, r0, RE_LO            ; lugar del JZ
+    LI r1, 0
+    CALL emit_w
+    LD r1, r0, RE_X+1
+    LD r2, r0, RE_X+2
+    CALL re_emite
+    LD r1, r0, PRO_N
+    ST r1, r0, RE_HI            ; lugar del JMP
+    LI r1, 0
+    CALL emit_w
+    LD r4, r0, RE_HI            ; JZ r3, segunda recta
+    LD r5, r0, RE_LO
+    SUB r4, r5
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    CALL armar
+    LD r5, r0, RE_LO
+    ST r1, r5, PRO_W
+    LD r1, r0, RE_X+3
+    LD r2, r0, RE_X+4
+    CALL re_emite
+    LD r4, r0, PRO_N            ; JMP al final
+    LD r5, r0, RE_HI
+    SUB r4, r5
+    ADDI r4, -1
+    LI r1, OP_JMP
+    LI r2, 0
+    LI r3, 0
+    CALL armar
+    LD r5, r0, RE_HI
+    ST r1, r5, PRO_W
+    JMP di_f
+
+td_rectas:                      ; -> r1 = 0 si instalo un condicional de dos rectas
+    PUSH lr
+    CALL re_orden
+    JNZ r1, rct_no
+    LD r1, r0, RE_N
+    SLTI r1, 6
+    JNZ r1, rct_no
+    LI r1, 0
+    CALL re_recta
+    JNZ r1, rct_no
+    LI r3, 2
+rct_a:                          ; hasta donde llega la primera
+    MOV r1, r3
+    LD r2, r0, RE_N
+    SUB r1, r2
+    JZ r1, rct_no               ; acierta todo: es una sola recta
+    MOV r1, r3
+    CALL re_en
+    JNZ r1, rct_b
+    ADDI r3, 1
+    JMP rct_a
+rct_b:
+    MOV r1, r3
+    SLTI r1, 3
+    JNZ r1, rct_no
+    LD r1, r0, RE_N
+    SUB r1, r3
+    SLTI r1, 3
+    JNZ r1, rct_no
+    ST r3, r0, RE_S
+    LD r1, r0, RE_M
+    ST r1, r0, RE_PM1
+    LD r1, r0, RE_C
+    ST r1, r0, RE_PC1
+    LD r1, r0, RE_N
+    ADDI r1, -2
+    CALL re_recta
+    JNZ r1, rct_no
+    LD r3, r0, RE_S
+rct_c:
+    MOV r1, r3
+    CALL re_en
+    JNZ r1, rct_no
+    ADDI r3, 1
+    MOV r1, r3
+    LD r2, r0, RE_N
+    SUB r1, r2
+    JNZ r1, rct_c
+    LD r3, r0, RE_S             ; el hueco: (LO, HI]
+    LD r1, r3, RE_X-1
+    ST r1, r0, RE_LO
+    LD r1, r3, RE_X
+    ST r1, r0, RE_HI
+    LD r1, r0, TD_NT            ; los reservados que caen en el hueco lo achican
+    ST r1, r0, RE_J
+rct_r:
+    LD r1, r0, TD_B
+    LD r2, r1, 2
+    LD r3, r1, 3
+    ADD r2, r3
+    LD r1, r0, RE_J
+    SUB r2, r1
+    JZ r2, rct_k
+    CALL td_ex
+    LD r3, r1, 0
+    LD r4, r1, 1
+    LD r1, r0, RE_LO
+    MOV r2, r1
+    SLT r2, r3
+    JZ r2, rct_rn
+    LD r1, r0, RE_HI
+    MOV r2, r3
+    SLT r2, r1
+    JZ r2, rct_rn
+    LD r1, r0, RE_PM1
+    MUL r1, r3
+    LD r2, r0, RE_PC1
+    ADD r1, r2
+    SUB r1, r4
+    JNZ r1, rct_rh
+    ST r3, r0, RE_LO
+    JMP rct_rn
+rct_rh:
+    ST r3, r0, RE_HI
+rct_rn:
+    LD r1, r0, RE_J
+    ADDI r1, 1
+    ST r1, r0, RE_J
+    JMP rct_r
+rct_k:                          ; el cruce: (c2 - c1) / (m1 - m2), si es entero y esta en [LO, HI]
+    ST r0, r0, RE_PH
+    LD r2, r0, RE_PM1
+    LD r1, r0, RE_M
+    SUB r2, r1
+    LD r1, r0, RE_C
+    LD r3, r0, RE_PC1
+    SUB r1, r3
+    MOV r3, r2
+    SHRI r3, 31
+    JZ r3, rct_k1
+    LI r3, 0                    ; divisor positivo
+    SUB r3, r2
+    MOV r2, r3
+    LI r3, 0
+    SUB r3, r1
+    MOV r1, r3
+rct_k1:
+    JZ r2, rct_k2               ; paralelas: no se cruzan
+    CALL pd_sdiv
+    JNZ r4, rct_k2
+    LD r2, r0, RE_LO
+    MOV r3, r1
+    SLT r3, r2
+    JNZ r3, rct_k2
+    LD r2, r0, RE_HI
+    SLT r2, r1
+    JNZ r2, rct_k2
+    ST r1, r0, RE_PK
+    JMP rct_i
+rct_k2:                         ; el mas redondo del hueco
+    LI r5, 0
+rct_u:
+    LD r2, r5, RE_RED
+    JZ r2, rct_u0
+    LD r1, r0, RE_HI
+    DIV r1, r2
+    MUL r1, r2
+    LD r3, r0, RE_LO
+    SLT r3, r1
+    JNZ r3, rct_u1
+    ADDI r5, 1
+    JMP rct_u
+rct_u0:
+    LD r1, r0, RE_HI
+rct_u1:
+    ST r1, r0, RE_PK
+    LD r2, r0, RE_HI            ; que ejemplo del hueco pedir
+    LD r3, r0, RE_LO
+    MOV r4, r2
+    SUB r4, r3
+    SLTI r4, 2
+    JNZ r4, rct_i               ; vecinos: el corte es seguro
+    MOV r4, r1
+    SUB r4, r2
+    JZ r4, rct_m
+    ADDI r1, -1                 ; redondo adentro: K-1 y despues K
+    MOV r4, r3
+    SLT r4, r1
+    JNZ r4, rct_h
+    ADDI r1, 1
+    JMP rct_h
+rct_m:
+    MOV r1, r2                  ; si no, el del medio
+    ADD r1, r3
+    SHRI r1, 1
+rct_h:
+    ADDI r1, 1
+    ST r1, r0, RE_PH
+rct_i:
+    CALL re_inst
+    JNZ r1, rct_no
+    LI r1, RE_X                 ; vale: lo que hace falta para mostrarla
+    LI r2, RE_V
+    LI r3, 5
+    CALL copiar
+    LI r1, 1
+    ST r1, r0, RE_ON
+    LD r1, r0, RE_PH
+    JZ r1, rct_si
+    LD r2, r0, RE_NH
+    MOV r3, r2
+    SLTI r3, 4
+    JZ r3, rct_si
+    ADDI r2, 1
+    ST r2, r0, RE_NH
+    ST r1, r0, TK_HINT
+rct_si:
+    LI r1, 0
+    POP lr
+    RET
+rct_no:
+    LI r1, 1
+    POP lr
+    RET
+RE_RED:     .word 1000, 500, 100, 50, 10, 5, 0
+
+re_ver:                         ; r1 = m, r2 = c: imprime  m*a + c  |  c - m*a  |  c
+    PUSH lr
+    ST r2, r0, RE_C
+    JZ r1, rev_k
+    CALL re_abs
+    ST r1, r0, RE_M
+    ST r2, r0, RE_J
+    JZ r2, rev_m
+    LD r1, r0, RE_C
+    CALL putn
+    LI r1, str_drn
+    CALL puts
+    ST r0, r0, RE_C
+rev_m:
+    LD r1, r0, RE_M
+    SEQI r1, 1
+    JNZ r1, rev_a
+    LD r1, r0, RE_M
+    CALL putn
+    LI r1, str_drt
+    CALL puts
+rev_a:
+    LI r1, str_dra
+    CALL puts
+    LD r1, r0, RE_C
+    CALL dpp_s
+    POP lr
+    RET
+rev_k:
+    LD r1, r0, RE_C
+    CALL putn
+    POP lr
+    RET
+
+dr_rectas:                      ; (dr_imprimir, DR_SHOW = 6)
+    PUSH lr
+    LI r1, str_re1
+    CALL puts
+    LD r1, r0, RE_V
+    CALL putn
+    LI r1, str_re2
+    CALL puts
+    LD r1, r0, RE_V+1
+    LD r2, r0, RE_V+2
+    CALL re_ver
+    LI r1, str_re3
+    CALL puts
+    LD r1, r0, RE_V+3
+    LD r2, r0, RE_V+4
+    CALL re_ver
+    CALL putnl
+    POP lr
+    RET
+str_re1:    .str "   slot 0: deducida de los datos: si a < "
+str_re2:    .str ": y = "
+str_re3:    .str "; si no: y = "
+
+; =====================================================================
 ;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
 ;  pasos), se guardan sus modulos y las variables con que se muestra, en PERS+672..799 (en el modo teclado no se usaba).
 ;  LG = palabras usadas (0..127); desde LG_D, las reglas seguidas, de la que hace mas que no se usa a la mas reciente:
@@ -17831,6 +18466,7 @@ str_mt1:    .str "(la encontre rapido: probe primero los metodos que mas te sirv
 .equ LG_S,     0xFAA3
 .equ LG_Q,     0xFAA4
 .equ LG_OLV,   0xFAA5
+.equ LG_SVH,   0xFAA6           ; tk54: copia de LG_HIT durante una correccion que puede fallar
 
 LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (se muestra por sus modulos)
             .word DR_M1, 4, DR_MD, 1            ; 1 td_dir (M1, M2, P, C ; MD)
@@ -17838,6 +18474,7 @@ LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (
             .word 0, 0, 0, 0
             .word Q3_M0, 7, 0, 0                ; 4 td_q3
             .word DQ_I, 5, 0, 0                 ; 5 td_per
+            .word RE_V, 5, 0, 0                 ; 6 td_rectas (tk54)
 
 lg_armar:                       ; la regla instalada -> LG_B ; r1 = largo (0 = no se puede)
     PUSH lr
@@ -17868,6 +18505,9 @@ lga_n:
     JZ r7, lga_no
     ST r7, r0, LG_B+2
     LD r1, r0, DR_SHOW
+    MOV r2, r1
+    SLTI r2, 7
+    JZ r2, lga_no               ; tk54: una forma de mostrarse que LG_V no tiene
     LD r2, r0, TK_NIN
     SHLI r2, 4
     OR r2, r1
@@ -18050,7 +18690,7 @@ lgm_b:
     JNZ r1, lgm_l               ; otra cantidad de entradas
     LD r1, r4, 1
     ANDI r1, 15
-    SLTI r1, 6
+    SLTI r1, 7
     JZ r1, lgm_l
     LI r3, NSLOT
 lgm_c:
