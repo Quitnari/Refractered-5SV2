@@ -667,3 +667,29 @@ Caso, medido antes de implementar: "a con 22% de IVA", `9a/5 + 32`, el 15% redon
 - Con 2 o 3 entradas no pide ejemplos.
 
 **Tamaño:** 13434 → 14375 palabras (quedan 2009). NO probado todavía en PC real.
+
+## tk56: condicionales con cuentas de los dos lados (2026-12-24)
+Caso, medido antes de implementar: "si a es mayor que 100, a con b% de descuento; si no, a", "si a*b llega a 500, sin envío", impuestos por tramos. De 15 reglas así, tk55 no encontraba ninguna.
+
+**Qué hace.** `td_si` busca `si C < K: y = E1; si no: y = E2`:
+- C es una entrada, `a*b`, `a + b`, o la condición `a < b`. E1 y E2 son lo que ya sabe armar tk55 (porcentajes, divisiones), más cuentas exactas y constantes.
+- Ordena los ejemplos por C, estira E1 desde los más chicos todo lo que puede y con los que quedan arma E2.
+- El corte es el punto donde las dos coinciden (1 entrada) o el número más redondo del hueco. Si hace falta, pide probar con un ejemplo, ahora también con 2 entradas: "Probame con 99 20".
+- Si el mayor (o el menor) de E1 y E2 ya cumple todo, la regla es `max(E1, E2)` (o `min`) y no hay corte que adivinar.
+
+También:
+- Las sugerencias prueban primero "a > 100" cuando 100 ya quedó del lado de los chicos.
+- Con reglas de dos rectas, porcentajes o condicionales dice `(cumple todos tus ejemplos)`. Antes decía que no había usado los 2 ejemplos reservados, y esos métodos sí los miran.
+
+**Medición.**
+- Banco AJ (escrito antes de implementar): 13 de 15 (tk55: 0).
+- Condicionales al azar, con reglas que no se usaron para ajustar: 48 de 60 bien del todo (tk55: 6). En 11 no encuentra regla y en 1 le erra al corte.
+- 699 sesiones contra tk55, con disco nuevo y con historial: ninguna respuesta cambia.
+- QEMU con BIOS: encuentra la del descuento, asegura el corte con 3 preguntas, la guarda y en el arranque siguiente la reconoce.
+
+**Límites:**
+- Hace falta tener 3 ejemplos o más de cada lado (2 si es una constante); para porcentajes, 4 distintos o más.
+- Con C = `a*b` o `a + b`, y con 3 entradas, no pide ejemplos para asegurar el corte.
+- Con 1 entrada sigue tardando unos 400 millones de pasos la primera vez.
+
+**Tamaño:** 14375 → 15251 palabras (quedan 1133). NO probado todavía en PC real.

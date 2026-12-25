@@ -9746,6 +9746,13 @@ tk_conf:                        ; la persona vio que la regla acierta: cuenta co
     LD r2, r0, TKS
     SUB r1, r2
     JNZ r1, tk_pr
+    LD r1, r0, TK_H2            ; tk56: la sugerencia puede ser de 2 entradas
+    JZ r1, tk_cfh
+    ADDI r1, -1
+    LD r2, r0, TKS+1
+    SUB r1, r2
+    JNZ r1, tk_pr
+tk_cfh:
     LD r1, r0, CH+7
     ST r1, r0, TKN
     JMP tk_cx2
@@ -9811,8 +9818,10 @@ tk_cg:
     ST r1, r0, LG_SVH
     LI r1, FR_V                 ; tk55
     LI r2, FR_SV
-    LI r3, 7
+    LI r3, 16
     CALL copiar
+    LD r1, r0, TK_H2            ; tk56
+    ST r1, r0, SG_H3
     LD r1, r0, DR_SHOW
     ST r1, r0, SG_H2
     LD r1, r0, DR_M1
@@ -9880,8 +9889,10 @@ q3_sv:
     ST r1, r0, LG_HIT
     LI r1, FR_SV                ; tk55
     LI r2, FR_V
-    LI r3, 7
+    LI r3, 16
     CALL copiar
+    LD r1, r0, SG_H3            ; tk56
+    ST r1, r0, TK_H2
     LD r1, r0, SG_H2
     ST r1, r0, DR_SHOW
     LD r1, r0, SG_D
@@ -10073,6 +10084,7 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     LI r1, 0
     ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
     ST r1, r0, TK_HINT
+    ST r1, r0, TK_H2            ; tk56
     ST r1, r0, PER_SUG          ; tk42
     ST r1, r0, DR_SHOW
     ST r1, r0, CZ_ON            ; tk43
@@ -10091,9 +10103,15 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     LD r1, r0, RE_ON            ; tk54, tk55: el metodo (11 dos rectas, 12 proporcion) que ya sirvio en esta sesion se prueba primero
     JZ r1, tkb_mt
     ST r1, r0, TK_MET
+    MOV r2, r1
+    SEQI r2, 13
+    JNZ r2, td_si_re
     SEQI r1, 12
     JNZ r1, tkb_fr
     CALL td_rectas
+    JMP tkb_fr2
+td_si_re:                       ; tk56: (r1 = 13: admite constantes)
+    CALL td_si
     JMP tkb_fr2
 tkb_fr:
     CALL td_frac
@@ -10182,6 +10200,17 @@ tkb_rq3:                        ; tk40: td_q2 se elimino (sus 9 parejas estan en
     LI r1, 5                    ; tk51: metodo
     JMP tkb_met
 tkb_r1:
+    LD r1, r0, CL_SUB           ; tk56: con 2 o 3 entradas, un condicional de dos expresiones (antes que tk_dos, lo mas caro)
+    LD r2, r0, TK_KM
+    OR r1, r2
+    JNZ r1, tkb_s1
+    LD r1, r0, TK_NIN
+    SEQI r1, 1
+    JNZ r1, tkb_s1
+    LI r1, 0
+    CALL td_si
+    JZ r1, tkb_s13
+tkb_s1:
     LD r1, r0, CL_SUB           ; tk46: la búsqueda interna del tope no usa tk_dos (es lo más caro)
     SEQI r1, 2
     JNZ r1, tkb_r2
@@ -10215,8 +10244,15 @@ tkb_cz:
     JMP tkb_met
 tkb_re:
     CALL td_rectas              ; tk54: dos rectas con un corte
-    JNZ r1, tkb_f
+    JNZ r1, tkb_s2
     LI r1, 11                   ; metodo (dos rectas)
+    JMP tkb_met
+tkb_s2:
+    LI r1, 1                    ; tk56: ahora tambien con constantes y con 1 entrada
+    CALL td_si
+    JNZ r1, tkb_f
+tkb_s13:
+    LI r1, 13
     JMP tkb_met
 tkb_m8:
     LI r1, 8                    ; tk51: metodo (cruz)
@@ -12457,6 +12493,9 @@ dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1,
     LD r1, r0, DR_SHOW
     SEQI r1, 7
     JNZ r1, dr_frac             ; tk55
+    LD r1, r0, DR_SHOW
+    SEQI r1, 8
+    JNZ r1, dr_si               ; tk56
 dp_nopoly:
     PUSH lr
     LI r1, str_dr0
@@ -14366,6 +14405,11 @@ tk_mostrar:
     LD r1, r0, TK_NT
     JZ r1, tkm_f
     LI r1, str_tkr
+    LD r2, r0, DR_SHOW          ; tk56: td_rectas, td_frac y td_si si miran los reservados: no se dice que no se usaron
+    SLTI r2, 6
+    JNZ r2, tkm_r
+    LI r1, str_tkr2
+tkm_r:
     CALL puts
 tkm_f:
     LD r1, r0, TK_HINT
@@ -14375,6 +14419,14 @@ tkm_f:
     LD r1, r0, TK_HINT
     ADDI r1, -1
     CALL putn
+    LD r1, r0, TK_H2            ; tk56
+    JZ r1, tkm_h
+    LI r1, 32
+    CALL putc
+    LD r1, r0, TK_H2
+    ADDI r1, -1
+    CALL putn
+tkm_h:
     LI r1, str_drh2
     CALL puts
 tkm_g:
@@ -14402,6 +14454,7 @@ str_tkp5:   .str "[esta regla no se guarda: tiene un tope, es una cruz o es dema
 str_tkp6:   .str "[no la guardo: con menos de 6 ejemplos no puedo comprobar que sea la regla correcta]\n"
 str_tkn:    .str "problema dado por el teclado"
 str_tkr:    .str "(ademas acerto 2 ejemplos que reserve y no use para buscarla)\n"
+str_tkr2:   .str "(cumple todos tus ejemplos)\n"
 str_tkq:    .str "(2 ejemplos quedaron reservados para comprobar: las reglas que no los cumplian se descartaron)\n"
 str_tkw:    .str "(ojo: los bucles solo cuentan hasta 15; con numeros mayores el resultado puede estar mal)\n"
 str_tkm:    .str "Escribi un solo numero: 1, 2 o 3.\n"
@@ -17750,7 +17803,7 @@ tkmt_c:
     ADD r2, r6
     MOV r6, r5
     ADDI r6, -11                ; tk54, tk55: dos rectas y proporcion tambien son deducidos
-    SLTI r6, 2
+    SLTI r6, 3                  ; (tk56: y el condicional)
     ADD r2, r6
     MOV r6, r5
     SEQI r6, 1
@@ -17793,6 +17846,11 @@ tkmt_c:
     ST r1, r0, MT_M
     CALL td_rectas              ; tk54
     JZ r1, tkmt_re
+    LI r1, 13
+    ST r1, r0, MT_M
+    LI r1, 0
+    CALL td_si                  ; tk56
+    JZ r1, tkmt_si
 tkmt_nv:
     CALL mt_volver              ; ninguno: todo como estaba
 tkmt_no:
@@ -18352,45 +18410,8 @@ rct_k1:
     JNZ r2, rct_k2
     ST r1, r0, RE_PK
     JMP rct_i
-rct_k2:                         ; el mas redondo del hueco
-    LI r5, 0
-rct_u:
-    LD r2, r5, RE_RED
-    JZ r2, rct_u0
-    LD r1, r0, RE_HI
-    DIV r1, r2
-    MUL r1, r2
-    LD r3, r0, RE_LO
-    SLT r3, r1
-    JNZ r3, rct_u1
-    ADDI r5, 1
-    JMP rct_u
-rct_u0:
-    LD r1, r0, RE_HI
-rct_u1:
-    ST r1, r0, RE_PK
-    LD r2, r0, RE_HI            ; que ejemplo del hueco pedir
-    LD r3, r0, RE_LO
-    MOV r4, r2
-    SUB r4, r3
-    SLTI r4, 2
-    JNZ r4, rct_i               ; vecinos: el corte es seguro
-    MOV r4, r1
-    SUB r4, r2
-    JZ r4, rct_m
-    ADDI r1, -1                 ; redondo adentro: K-1 y despues K
-    MOV r4, r3
-    SLT r4, r1
-    JNZ r4, rct_h
-    ADDI r1, 1
-    JMP rct_h
-rct_m:
-    MOV r1, r2                  ; si no, el del medio
-    ADD r1, r3
-    SHRI r1, 1
-rct_h:
-    ADDI r1, 1
-    ST r1, r0, RE_PH
+rct_k2:
+    CALL re_corte
 rct_i:
     CALL re_inst
     JNZ r1, rct_no
@@ -18418,6 +18439,57 @@ rct_no:
     POP lr
     RET
 RE_RED:     .word 1000, 500, 100, 50, 10, 5, 0
+
+re_corte:                       ; hueco (RE_LO, RE_HI] -> RE_PK = el corte mas redondo ; RE_PH = ejemplo a pedir + 1 (si hace falta)
+    LI r5, 0
+rct_u:
+    LD r2, r5, RE_RED
+    JZ r2, rct_u0
+    LD r1, r0, RE_HI
+    DIV r1, r2
+    MUL r1, r2
+    LD r3, r0, RE_LO
+    MOV r4, r3
+    SLT r3, r1
+    JNZ r3, rct_u1
+    SUB r4, r1                  ; tk56: si ya hubo sugerencias y lo redondo es el ultimo de la izquierda: "a > 100", K = 101
+    JNZ r4, rct_u2
+    JZ r1, rct_u2
+    LD r4, r0, RE_NH
+    JZ r4, rct_u2
+    ADDI r1, 1
+    JMP rct_u1
+rct_u2:
+    ADDI r5, 1
+    JMP rct_u
+rct_u0:
+    LD r1, r0, RE_HI
+rct_u1:
+    ST r1, r0, RE_PK
+    LD r2, r0, RE_HI            ; que ejemplo del hueco pedir
+    LD r3, r0, RE_LO
+    MOV r4, r2
+    SUB r4, r3
+    SLTI r4, 2
+    JNZ r4, rct_x               ; vecinos: el corte es seguro
+    MOV r4, r1
+    SUB r4, r2
+    JZ r4, rct_m
+    ADDI r1, -1                 ; redondo adentro: K-1 y despues K
+    MOV r4, r3
+    SLT r4, r1
+    JNZ r4, rct_h
+    ADDI r1, 1
+    JMP rct_h
+rct_m:
+    MOV r1, r2                  ; si no, el del medio
+    ADD r1, r3
+    SHRI r1, 1
+rct_h:
+    ADDI r1, 1
+    ST r1, r0, RE_PH
+rct_x:
+    RET
 
 re_ver:                         ; r1 = m, r2 = c: imprime  m*a + c  |  c - m*a  |  c
     PUSH lr
@@ -18509,13 +18581,17 @@ str_re3:    .str "; si no: y = "
 .equ FR_Y,    0xFBB3
 .equ FR_B,    0xFBB8            ; la mejor:   T, S, signo, m, d, c, K
 .equ FR_Q,    0xFBC0            ; otra
-.equ FR_V,    0xFBC8            ; la instalada (para mostrarla y guardarla)
-.equ FR_SV,   0xFBD0            ; copia durante una correccion que puede fallar
+.equ FR_PA,   0xFBC8            ; (fr_pre2)
+.equ FR_PS,   0xFBC9
+.equ FR_V,    0xFC00            ; la instalada (para mostrarla y guardarla): 7 palabras ; en td_si 16: parte 1, parte 2, condicion, K
+.equ FR_SV,   0xFC10            ; copia durante una correccion que puede fallar
 .equ FR_A,    0xFBD8            ; (fr_term, fr_emite)
 
 ; cuentas: i0 | op1<<2 | i1<<4 | op2<<6 | i2<<8   (op: 0 nada, 1 suma, 2 producto ; i: 0..2 = a, b, c ; 3 = no hay)
 fr_tab:     .word 0, 3,  8, 3,  0xFFFF
+fr_tab2:    .word 0, 3,  1, 3                   ; (tk56: solo en una parte de un condicional)
             .word 24, 3,  20, 3,  24, 0,  24, 1,  1, 0,  0, 1,  0xFFFF
+fr_tab3:    .word 0, 3,  1, 3,  2, 3
             .word 664, 3,  596, 3,  24, 2,  41, 0,  664, 24,  660, 3,  0xFFFF
 
 fr_val:                         ; r1 = cuenta, r2 = direccion de las entradas -> r1 = valor (usa r3, r4, r5)
@@ -18558,7 +18634,7 @@ fr_fila:                        ; arma FR_U, FR_W de la fila FR_R -> r1 = 0 sirv
     ST r0, r0, FR_SG
 frf_l:
     LD r1, r0, FR_K
-    CALL td_ex
+    CALL fr_ex
     ST r1, r0, FR_X
     MOV r2, r1
     LD r6, r0, FR_R
@@ -18623,6 +18699,9 @@ frf_n:
     ST r1, r3, FR_W
     JNZ r3, frf_n
 frf_d:                          ; al menos 4 valores distintos de w
+    LD r1, r0, SI_ON            ; tk56: en una parte de un condicional, primero si es exacta
+    JNZ r1, frf_x
+frf_d0:
     LI r6, 0
     LI r3, 0
 frf_e:
@@ -18645,6 +18724,9 @@ frf_h:
     JNZ r1, frf_e
     SLTI r6, 4
     JNZ r6, frf_no
+    LD r1, r0, SI_ON
+    JNZ r1, frf_si
+frf_x:
     LD r1, r0, FR_DW            ; w = m*T + C exacta?
     LD r2, r0, FR_D
     MOV r5, r1
@@ -18652,7 +18734,7 @@ frf_h:
     MOV r4, r1
     MUL r4, r2
     SUB r4, r5
-    JNZ r4, frf_si
+    JNZ r4, frf_ne
     LD r3, r0, FR_U
     MUL r3, r1
     LD r5, r0, FR_W
@@ -18665,11 +18747,16 @@ frf_i:
     ADD r3, r5
     LD r4, r6, FR_W
     SUB r3, r4
-    JNZ r3, frf_si
+    JNZ r3, frf_ne
     JNZ r6, frf_i
+    ST r1, r0, FR_M             ; tk56
+    ST r5, r0, FR_X
     LI r1, 2
     POP lr
     RET
+frf_ne:
+    LD r1, r0, SI_ON
+    JNZ r1, frf_d0
 frf_si:
     LI r1, 0
     POP lr
@@ -18678,6 +18765,14 @@ frf_no:
     LI r1, 1
     POP lr
     RET
+
+fr_ex:                          ; r1 = k -> r1 = direccion ; en td_si, el k-esimo de la parte (orden SI_P desde SI_A)
+    LD r2, r0, SI_ON
+    JZ r2, td_ex
+    LD r2, r0, SI_A
+    ADD r1, r2
+    LD r1, r1, SI_P
+    JMP td_ex
 
 fr_den:                         ; prueba el denominador FR_DD con todos sus m
     PUSH lr
@@ -18702,10 +18797,21 @@ fr_den:                         ; prueba el denominador FR_DD con todos sus m
     MOV r1, r5
     SEQI r1, 100
     JNZ r1, frd_c
+    LD r2, r0, SI_ON            ; tk56: en un condicional, solo d comunes
+    JNZ r2, frd_fin
     LI r2, 32
 frd_c:
+    LD r1, r0, SI_ON            ; y T tiene que recorrer al menos d (con a de 0 a 9 encajaba 93a/50)
+    JZ r1, frd_c2
+    LD r1, r0, FR_D
+    SLT r1, r5
+    JNZ r1, frd_fin
+frd_c2:
     MOV r1, r5
     SHRI r1, 3
+    ADD r2, r1
+    LD r1, r0, SI_ON            ; tk56: en un condicional se prefieren las partes exactas
+    MULI r1, 10
     ADD r2, r1
     ST r2, r0, FR_G
     LD r1, r0, FR_DW            ; m entre (d*dw - (d-1)) / D (hacia arriba) y (d*dw + d-1) / D
@@ -18887,9 +18993,36 @@ frc_tx:
 fr_cand:                        ; r1 = C, r2 = costo de C
     PUSH lr
     JZ r1, frn_0
+    LD r3, r0, FR_DD
+    SEQI r3, 1
+    JNZ r3, frn_0
+    LD r3, r0, SI_ON            ; tk56: en un condicional, algo sumado solo si d divide a 100 (6a/7 - 1 era casual)
+    JZ r3, frn_c
+    LI r3, 100
+    LD r4, r0, FR_DD
+    MOD r3, r4
+    JNZ r3, frn_x
+                                ; (y antes del final, con K no: 11a/5 - 2 le ganaba a un tope)
+    LD r4, r0, SI_CT
+    JNZ r4, frn_c
+    MOV r4, r2
+    SEQI r4, 8
+    JNZ r4, frn_x
+frn_c:
     LD r3, r0, FR_NE            ; con menos de 8 ejemplos, solo m*T/d sin nada sumado
     SLTI r3, 8
+    JZ r3, frn_0
+    LD r3, r0, SI_CT            ; tk56: en un condicional, al final y con 5 o mas, tambien + K entero si d es 2..10
+    JZ r3, frn_x
+    LD r3, r0, FR_NE
+    SLTI r3, 5
     JNZ r3, frn_x
+    LD r3, r0, FR_G
+    SLTI r3, 12
+    JZ r3, frn_x
+    MOV r3, r2
+    SEQI r3, 8                  ; (el costo de C = K*d)
+    JZ r3, frn_x
 frn_0:
     LD r3, r0, FR_G
     ADD r2, r3
@@ -18974,9 +19107,17 @@ fra_p:
     RET
 
 fr_pred:                        ; r7 = regla (1 entrada, en FR_IN) -> r1 = lo que responde
-    PUSH lr
-    LD r1, r7, 0
     LI r2, FR_IN
+fr_pre2:                        ; r7 = regla, r2 = direccion de las entradas -> r1
+    PUSH lr
+    ST r2, r0, FR_PA
+    LD r1, r7, 1
+    CALL fr_val
+    LD r2, r7, 6
+    ADD r1, r2
+    ST r1, r0, FR_PS
+    LD r1, r7, 0
+    LD r2, r0, FR_PA
     CALL fr_val
     LD r2, r7, 3
     MUL r1, r2
@@ -18984,14 +19125,13 @@ fr_pred:                        ; r7 = regla (1 entrada, en FR_IN) -> r1 = lo qu
     ADD r1, r2
     LD r2, r7, 4
     DIV r1, r2
-    LD r2, r7, 6
-    LD r3, r7, 2
-    JZ r3, frp_s
-    SUB r2, r1
-    MOV r1, r2
-    POP lr
-    RET
+    LD r2, r7, 2
+    JZ r2, frp_s
+    MOV r2, r1
+    LI r1, 0
+    SUB r1, r2
 frp_s:
+    LD r2, r0, FR_PS
     ADD r1, r2
     POP lr
     RET
@@ -19002,10 +19142,16 @@ fr_todas:                       ; recorre filas y denominadores -> r1 = 0 ; 2 = 
     LD r2, r0, TD_N
     ADDI r2, -1
     JZ r2, frt_f0
-    ADDI r1, 5
+    LI r1, fr_tab2
+    LI r3, 4
     ADDI r2, -1
-    JZ r2, frt_f0
-    ADDI r1, 13
+    JZ r2, frt_f1
+    LI r1, fr_tab3
+    LI r3, 6
+frt_f1:
+    LD r2, r0, SI_ON
+    JNZ r2, frt_f0
+    ADD r1, r3
 frt_f0:
     ST r1, r0, FR_R
 frt_f:
@@ -19017,8 +19163,19 @@ frt_f:
     CALL fr_fila
     MOV r2, r1
     SEQI r2, 2
-    JNZ r2, frt_x
+    JZ r2, frt_e
+    LD r2, r0, SI_ON
+    JZ r2, frt_x
+    CALL si_exa
+    JMP frt_n
+frt_e:
     JNZ r1, frt_n
+    LD r1, r0, SI_ON            ; tk56: con una parte exacta no hacen falta fracciones
+    JZ r1, frt_e2
+    LD r1, r0, FR_BC
+    SLTI r1, 10
+    JNZ r1, frt_n
+frt_e2:
     LI r1, 2
 frt_d:
     ST r1, r0, FR_DD
@@ -19096,7 +19253,31 @@ fr_inst:                        ; instala FR_B -> r1 = 0 si vale
     LI r1, 7
     ST r1, r0, DR_NEXT
     CALL td_limpiar
+    CALL fr_code
+    JZ r1, di_f
+    POP lr
+    RET
+fr_code:                        ; tk56: el modulo de FR_B hasta dejar el resultado en r1 -> r1 = 0 ; 1 si no entra
+    PUSH lr
     ST r0, r0, PRO_N
+    LD r1, r0, FR_B+3
+    JNZ r1, fri_t
+    LD r1, r0, FR_B+1           ; m = 0:  K  o  S + K
+    SEQI r1, 3
+    JZ r1, fri_z
+    LD r2, r0, FR_B+6
+    MOV r3, r2
+    SHRI r3, 16
+    JNZ r3, fri_no
+    LI r1, 0
+    CALL re_emite
+    JMP fri_si
+fri_z:
+    LD r1, r0, FR_B+1
+    LI r2, 1
+    CALL fr_carga
+    JMP fri_k
+fri_t:
     LD r1, r0, FR_B
     LI r2, 1
     CALL fr_carga               ; r1 = T
@@ -19117,6 +19298,9 @@ fri_c:
     CALL emit_i
 fri_d:
     LD r4, r0, FR_B+4
+    MOV r1, r4
+    SEQI r1, 1
+    JNZ r1, fri_d1
     LI r1, OP_LI
     LI r2, 2
     LI r3, 0
@@ -19126,6 +19310,7 @@ fri_d:
     LI r3, 2
     LI r4, 0
     CALL emit_i
+fri_d1:
     LD r1, r0, FR_B+2
     JNZ r1, fri_r
     LD r1, r0, FR_B+1           ; + : r1 = r1 + S + K
@@ -19140,15 +19325,14 @@ fri_d:
     LI r4, 0
     CALL emit_i
 fri_k:
+    LD r1, r0, FR_B+6           ; |K| entra en 16 bits?
+    CALL re_abs
+    SHRI r1, 16
+    JNZ r1, fri_no
     LI r1, 1
     LD r2, r0, FR_B+6
-    MOV r3, r2                  ; |K| entra en 16 bits?
-    LI r4, 65535
-    ADD r3, r4
-    SHRI r3, 17
-    JNZ r3, fri_no
     CALL re_emite
-    JMP di_f
+    JMP fri_si
 fri_r:                          ; - : r3 = S + K ; r1 = r3 - r1
     LD r4, r0, FR_B+6
     LD r1, r0, FR_B+1
@@ -19185,7 +19369,10 @@ fri_u:
     LI r3, 3
     LI r4, 0
     CALL emit_i
-    JMP di_f
+fri_si:
+    LI r1, 0
+    POP lr
+    RET
 fri_no:
     LI r1, 1
     POP lr
@@ -19316,11 +19503,11 @@ fr_mt:                          ; r5 = c total: imprime  m*T/d  o  (m*T + c)/d
     LI r1, 40
     CALL putc
 frm_1:
-    LD r1, r0, FR_V+3
+    LD r1, r0, FR_B+3
     ST r0, r0, FR_Y
     SEQI r1, 1
     JNZ r1, frm_2
-    LD r1, r0, FR_V+3
+    LD r1, r0, FR_B+3
     CALL putn
     LI r1, 42
     CALL putc
@@ -19328,10 +19515,14 @@ frm_1:
     ST r1, r0, FR_Y
 frm_2:                          ; T entre parentesis si es una suma y se multiplica o se divide
     LD r1, r0, FR_X
+    LD r2, r0, FR_B+4
+    SEQ r1, r0
+    SLTI r2, 2
+    SLT r2, r1                  ; c = 0 y d > 1
+    MOV r1, r2
     LD r2, r0, FR_Y
-    SEQI r1, 0
     OR r1, r2
-    LD r2, r0, FR_V
+    LD r2, r0, FR_B
     MOV r3, r2
     SEQI r2, 20
     SEQI r3, 596
@@ -19342,7 +19533,7 @@ frm_2:                          ; T entre parentesis si es una suma y se multipl
     LI r1, 40
     CALL putc
 frm_3:
-    LD r1, r0, FR_V
+    LD r1, r0, FR_B
     CALL fr_ver
     LD r1, r0, FR_Y
     JZ r1, frm_4
@@ -19355,75 +19546,91 @@ frm_4:
     LI r1, 41
     CALL putc
 frm_5:
+    LD r1, r0, FR_B+4
+    SEQI r1, 1
+    JNZ r1, frm_6
     LI r1, 47
     CALL putc
-    LD r1, r0, FR_V+4
+    LD r1, r0, FR_B+4
     CALL putn
+frm_6:
     POP lr
     RET
 
 dr_frac:                        ; (dr_imprimir, DR_SHOW = 7)
     PUSH lr
+    LI r1, FR_V
+    CALL si_cb
     LI r1, str_dr0
     CALL puts
-    LD r1, r0, FR_V+2
+    CALL fr_most
+    CALL putnl
+    POP lr
+    RET
+fr_most:                        ; imprime la expresion FR_B
+    PUSH lr
+    LD r1, r0, FR_B+2
     JNZ r1, frs_s
-    LD r1, r0, FR_V+1
+    LD r1, r0, FR_B+1
     SEQI r1, 3
     JZ r1, frs_s
-    LD r5, r0, FR_V+5           ; sin S y sumando:  m*T/d + K  o  (m*T + C)/d
+    LD r1, r0, FR_B+3
+    JZ r1, frs_s                ; una constante
+    LD r5, r0, FR_B+5           ; sin S y sumando:  m*T/d + K  o  (m*T + C)/d
     JZ r5, frs_k
-    LD r1, r0, FR_V+6
-    LD r2, r0, FR_V+4
+    LD r1, r0, FR_B+6
+    LD r2, r0, FR_B+4
     MUL r1, r2
     ADD r5, r1
     CALL fr_mt
     JMP frs_p
 frs_k:
     CALL fr_mt
-    LD r1, r0, FR_V+6
+    LD r1, r0, FR_B+6
     CALL dpp_s
     JMP frs_p
 frs_s:                          ; S + K +/- fraccion
-    LD r1, r0, FR_V+1
+    LD r1, r0, FR_B+1
     SEQI r1, 3
     JNZ r1, frs_n
-    LD r1, r0, FR_V+1
+    LD r1, r0, FR_B+1
     CALL fr_ver
-    LD r1, r0, FR_V+6
+    LD r1, r0, FR_B+6
     CALL dpp_s
     JMP frs_g
 frs_n:
-    LD r1, r0, FR_V+6
+    LD r1, r0, FR_B+6
     CALL putn
 frs_g:
+    LD r1, r0, FR_B+3
+    JZ r1, frs_x
     LI r1, str_drp
-    LD r2, r0, FR_V+2
+    LD r2, r0, FR_B+2
     JZ r2, frs_h
     LI r1, str_drn
 frs_h:
     CALL puts
-    LD r5, r0, FR_V+5
+    LD r5, r0, FR_B+5
     CALL fr_mt
 frs_p:                          ; si es un porcentaje de una entrada (justo o redondeado), se dice
-    LD r1, r0, FR_V
+    LD r1, r0, FR_B
     SLTI r1, 3
     JZ r1, frs_x
-    LD r1, r0, FR_V+6           ; sin nada sumado
-    LD r2, r0, FR_V+1
+    LD r1, r0, FR_B+6           ; sin nada sumado
+    LD r2, r0, FR_B+1
     ADDI r2, -3
     OR r1, r2
-    LD r2, r0, FR_V+2
+    LD r2, r0, FR_B+2
     OR r1, r2
     JNZ r1, frs_x
-    LD r2, r0, FR_V+4
+    LD r2, r0, FR_B+4
     MOV r1, r2
     SLTI r1, 4
     JNZ r1, frs_x
     LI r1, 100
     MOD r1, r2
     JNZ r1, frs_x
-    LD r1, r0, FR_V+5           ; c = 0, d/2 o d-1
+    LD r1, r0, FR_B+5           ; c = 0, d/2 o d-1
     JZ r1, frs_q
     MOV r3, r1
     ADDI r3, 1
@@ -19436,20 +19643,20 @@ frs_q:
     LI r1, str_fr1
     CALL puts
     LI r1, 100
-    LD r2, r0, FR_V+4
+    LD r2, r0, FR_B+4
     DIV r1, r2
-    LD r2, r0, FR_V+3
+    LD r2, r0, FR_B+3
     MUL r1, r2
     CALL putn
     LI r1, str_fr2
     CALL puts
-    LD r1, r0, FR_V
+    LD r1, r0, FR_B
     CALL fr_let
-    LD r2, r0, FR_V+5
+    LD r2, r0, FR_B+5
     JZ r2, frs_c
     LI r1, str_fr3
     ADDI r2, 1
-    LD r3, r0, FR_V+4
+    LD r3, r0, FR_B+4
     SUB r2, r3
     JZ r2, frs_r                ; c = d-1: para arriba
     LI r1, str_fr4
@@ -19459,13 +19666,744 @@ frs_c:
     LI r1, 41
     CALL putc
 frs_x:
-    CALL putnl
     POP lr
     RET
 str_fr1:    .str "   ("
 str_fr2:    .str "% de "
 str_fr3:    .str ", redondeado para arriba"
 str_fr4:    .str ", redondeado"
+
+; =====================================================================
+;  tk56: CONDICIONALES DE DOS EXPRESIONES
+;  td_si:  si C < K: y = E1 ; si no: y = E2.   C = a, b, c, a*b, a+b  (o la condicion a < b).  E1 y E2 = lo que sabe armar
+;     td_frac (S + K +/- (m*T + c)/d), y tambien las exactas (d = 1) y las constantes (m = 0).
+;  Los ejemplos se ordenan por C. E1 sale de los primeros y se extiende mientras se pueda; E2, de todos los que quedan (3 o mas
+;     de cada lado). Entre las C que sirven gana la de partes mas sencillas. K: donde las dos dan lo mismo (1 entrada) o el
+;     numero mas redondo del hueco, y se pide un ejemplo del hueco donde E1 y E2 den distinto.
+;  Si el maximo (o el minimo) de E1 y E2 ya cumple todos los ejemplos, la regla es esa: no hay corte que adivinar.
+;  r1 = 0: sin partes constantes (antes de tk_dos) ; 1: tambien constantes, y un lado puede ser una constante con 2 ejemplos (al final).
+; =====================================================================
+.equ SI_ON,   0xFC20            ; 1 mientras td_si usa fr_* con una parte de los ejemplos
+.equ SI_A,    0xFC21            ; primera posicion de la parte
+.equ SI_CT,   0xFC22
+.equ SI_R,    0xFC23            ; fila de si_tab
+.equ SI_M,    0xFC24            ; ejemplos (con los reservados)
+.equ SI_S,    0xFC25            ; largo de E1 ; primera posicion de E2
+.equ SI_BC,   0xFC26            ; costo de la mejor
+.equ SI_C1,   0xFC27            ; costo de E1
+.equ SI_J,    0xFC28
+.equ SI_LO,   0xFC29
+.equ SI_HI,   0xFC2A
+.equ SI_IN,   0xFC2C            ; entradas para la sugerencia
+.equ SI_P1,   0xFC30            ; E1, E2, condicion, K
+.equ SI_P2,   0xFC37
+.equ SI_CO,   0xFC3E
+.equ SI_B,    0xFC40            ; la mejor (16) y su hueco
+.equ SI_BL,   0xFC50
+.equ SI_BH,   0xFC51
+.equ SI_V,    0xFC60            ; C de cada ejemplo
+.equ SI_P,    0xFC80            ; orden
+.equ TK_H2,   0xFC98            ; segunda entrada de la sugerencia + 1 (0 = la sugerencia es de 1 entrada)
+.equ SG_H3,   0xFC99
+.equ SI_AB,   0xFFFE            ; condicion a < b
+.equ SI_MX,   0xFFFD            ; sin condicion: y = max(E1, E2)
+.equ SI_MN,   0xFFFC            ;                y = min(E1, E2)
+
+si_tab:     .word 0, 0, 0xFFFF
+            .word 0, 0,  1, 0,  SI_AB, 2,  20, 6,  24, 6,  0xFFFF
+            .word 0, 0,  1, 0,  2, 0,  0xFFFF
+
+si_cb:                          ; r1 = expresion -> FR_B
+    LI r2, FR_B
+    LI r3, 7
+    JMP copiar
+
+si_exa:                         ; la fila es exacta: y = S +/- (FR_M*T + FR_X)
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, FR_DD
+    LD r1, r0, FR_M
+    MOV r2, r1
+    SHRI r2, 16
+    JNZ r2, sie_x
+    LI r2, 1
+    SLT r2, r1                  ; m > 1
+    LD r1, r0, FR_X
+    MOV r3, r1
+    SLTI r3, 1
+    XORI r3, 1                  ; C <> 0
+    MOV r4, r2
+    AND r4, r3
+    JZ r4, sie_c
+    LD r4, r0, FR_NE            ; dos numeros por deducir: 4 ejemplos
+    SLTI r4, 4
+    JNZ r4, sie_x
+sie_c:
+    LD r4, r0, FR_NE            ; con 2 ejemplos, solo una constante
+    SLTI r4, 3
+    JZ r4, sie_d
+    LD r4, r0, FR_M
+    JNZ r4, sie_x
+    LD r4, r0, FR_R
+    LD r4, r4, 1
+    SEQI r4, 3
+    JZ r4, sie_x
+sie_d:
+    SHLI r2, 1
+    SHLI r3, 2
+    ADD r2, r3
+    ST r0, r0, FR_G
+    CALL fr_cand
+sie_x:
+    POP lr
+    RET
+
+si_fit:                         ; r1 = primera posicion, r2 = cuantos -> r1 = 0: FR_B, FR_BC
+    PUSH lr
+    ST r1, r0, SI_A
+    ST r2, r0, FR_NE
+    LD r3, r0, SI_CT            ; 3 ejemplos ; al final, 2 (si del otro lado hay 8 o mas)
+    ADD r2, r3
+    SLTI r2, 3
+    JNZ r2, sif_no
+    ST r0, r0, FR_P
+    LI r1, 9999
+    ST r1, r0, FR_BC
+    CALL fr_todas
+    LD r1, r0, FR_BC
+    SLTI r1, 9999
+    JZ r1, sif_no
+    LD r1, r0, SI_CT
+    JNZ r1, sif_si
+    LD r1, r0, FR_B+3           ; constante: solo al final
+    JNZ r1, sif_si
+    LD r1, r0, FR_B+1
+    SEQI r1, 3
+    JNZ r1, sif_no
+sif_si:
+    LI r1, 0
+    POP lr
+    RET
+sif_no:
+    LI r1, 1
+    POP lr
+    RET
+
+si_ok:                          ; r7 = expresion, r1 = posicion -> r1 = 0 si acierta ese ejemplo
+    PUSH lr
+    LD r1, r1, SI_P
+    CALL td_ex
+    ST r1, r0, FR_X
+    MOV r2, r1
+    CALL fr_pre2
+    LD r2, r0, FR_X
+    LD r3, r0, TD_N
+    ADD r2, r3
+    LD r2, r2, 0
+    SUB r1, r2
+    POP lr
+    RET
+
+si_orden:                       ; SI_V, SI_P para la condicion SI_CO
+    PUSH lr
+    LI r9, 0
+srt_k:
+    MOV r1, r9
+    CALL td_ex
+    MOV r2, r1
+    LD r1, r0, SI_CO
+    MOV r3, r1
+    LI r4, SI_AB
+    SUB r3, r4
+    JNZ r3, srt_v
+    LD r1, r2, 0                ; a - b, corrido
+    LD r2, r2, 1
+    SUB r1, r2
+    LI r2, 1
+    SHLI r2, 16
+    ADD r1, r2
+    JMP srt_g
+srt_v:
+    CALL fr_val
+srt_g:
+    ST r1, r9, SI_V
+    MOV r3, r9
+srt_j:
+    JZ r3, srt_p
+    LD r4, r3, SI_P-1
+    LD r5, r4, SI_V
+    MOV r2, r1
+    SLT r2, r5
+    JZ r2, srt_p
+    ST r4, r3, SI_P
+    ADDI r3, -1
+    JMP srt_j
+srt_p:
+    ST r9, r3, SI_P
+    ADDI r9, 1
+    MOV r1, r9
+    LD r2, r0, SI_M
+    SLT r1, r2
+    JNZ r1, srt_k
+    POP lr
+    RET
+
+si_vp:                          ; r1 = posicion -> r1 = C de ese ejemplo
+    LD r1, r1, SI_P
+    LD r1, r1, SI_V
+    RET
+
+si_una:                         ; la condicion de la fila SI_R: si sirve y es mas sencilla que la mejor, queda en SI_B
+    PUSH lr
+    LD r1, r0, SI_R
+    LD r1, r1, 0
+    ST r1, r0, SI_CO
+    CALL si_orden
+    LI r2, 3
+    LD r1, r0, SI_CT
+    SUB r2, r1
+siu_1:
+    ST r2, r0, SI_S
+    LI r1, 0
+    CALL si_fit
+    JZ r1, siu_2
+    LD r2, r0, SI_S
+    ADDI r2, 1
+    MOV r1, r2
+    SLTI r1, 5
+    JNZ r1, siu_1
+    JMP siu_x
+siu_2:                          ; E1 llega hasta donde se pueda
+    LD r1, r0, FR_BC
+    ST r1, r0, SI_C1
+    LI r1, FR_B
+    LI r2, SI_P1
+    LI r3, 7
+    CALL copiar
+siu_3:
+    LD r1, r0, SI_S
+    LD r2, r0, SI_M
+    SUB r2, r1
+    JZ r2, siu_x                ; acierta todo: no es un condicional
+    LI r7, SI_P1
+    CALL si_ok
+    MOV r3, r1
+    LD r2, r0, SI_S
+    ADDI r2, 1
+    JNZ r3, siu_4
+    ST r2, r0, SI_S
+    JMP siu_3
+siu_4:
+    LI r1, 0
+    CALL si_fit
+    JNZ r1, siu_5
+    LD r2, r0, SI_S
+    ADDI r2, 1
+    ST r2, r0, SI_S
+    JMP siu_2
+siu_5:                          ; el corte va entre dos C distintas
+    LD r1, r0, SI_S
+    CALL si_vp
+    MOV r3, r1
+    LD r1, r0, SI_S
+    ADDI r1, -1
+    MOV r4, r1
+    CALL si_vp
+    SUB r1, r3
+    JNZ r1, siu_6
+    ST r4, r0, SI_S
+    MOV r1, r4
+    SLTI r1, 2
+    JZ r1, siu_5
+    JMP siu_x
+siu_6:
+    LD r1, r0, SI_S
+    LD r2, r0, SI_M
+    SUB r2, r1
+    MOV r3, r1                  ; un lado de 2: el otro, 8 o mas
+    MOV r4, r2
+    SLTI r3, 3
+    SLTI r4, 8
+    AND r3, r4
+    JNZ r3, siu_x
+    MOV r3, r1
+    MOV r4, r2
+    SLTI r3, 8
+    SLTI r4, 3
+    AND r3, r4
+    JNZ r3, siu_x
+    CALL si_fit
+    JNZ r1, siu_x
+    LI r1, FR_B
+    LI r2, SI_P2
+    LI r3, 7
+    CALL copiar
+    LD r1, r0, SI_S
+    CALL si_vp
+    ST r1, r0, SI_HI
+    LD r1, r0, SI_S
+siu_7:                          ; el hueco: hasta el ultimo que E2 no acierta
+    ADDI r1, -1
+    ST r1, r0, SI_J
+    JZ r1, siu_x
+    LD r1, r0, SI_J
+    LI r7, SI_P2
+    CALL si_ok
+    MOV r2, r1
+    LD r1, r0, SI_J
+    JZ r2, siu_7
+    CALL si_vp
+    ST r1, r0, SI_LO
+    LD r1, r0, SI_CO            ; a < b: el corte es 0 (corrido, 65536)
+    LI r2, SI_AB
+    SUB r1, r2
+    JNZ r1, siu_8
+    LI r2, 1
+    SHLI r2, 16
+    LD r1, r0, SI_LO
+    SLT r1, r2
+    JZ r1, siu_x
+    LD r1, r0, SI_HI
+    SLT r1, r2
+    JNZ r1, siu_x
+siu_8:
+    LD r1, r0, FR_BC
+    LD r2, r0, SI_C1
+    ADD r1, r2
+    LD r2, r0, SI_R
+    LD r2, r2, 1
+    ADD r1, r2
+    MOV r2, r1
+    LD r3, r0, SI_BC
+    SLT r2, r3
+    JZ r2, siu_x
+    ST r1, r0, SI_BC
+    LI r1, SI_P1
+    LI r2, SI_B
+    LI r3, 16
+    CALL copiar
+    LD r1, r0, SI_LO
+    ST r1, r0, SI_BL
+    LD r1, r0, SI_HI
+    ST r1, r0, SI_BH
+siu_x:
+    POP lr
+    RET
+
+si_dos:                         ; entradas SI_IN: r1 <> 0 si E1 y E2 dan distinto (y las dos son respuestas posibles)
+    PUSH lr
+    LI r7, SI_B
+    LI r2, SI_IN
+    CALL fr_pre2
+    ST r1, r0, SI_J
+    LI r7, SI_B+7
+    LI r2, SI_IN
+    CALL fr_pre2
+    LD r2, r0, SI_J
+    MOV r3, r1
+    SUB r3, r2
+    JZ r3, sid_n
+    LI r3, 60000
+    SLT r1, r3
+    SLT r2, r3
+    AND r1, r2
+    POP lr
+    RET
+sid_n:
+    LI r1, 0
+    POP lr
+    RET
+
+si_mm:                          ; r1 = SI_MX o SI_MN si el maximo o el minimo cumple todos los ejemplos ; 0 si no
+    PUSH lr
+    LI r9, 0
+    LI r10, 3                   ; bit 0: maximo ; bit 1: minimo
+smm_l:
+    MOV r1, r9
+    CALL td_ex
+    MOV r11, r1
+    MOV r2, r1
+    LI r7, SI_B
+    CALL fr_pre2
+    MOV r12, r1
+    MOV r2, r11
+    LI r7, SI_B+7
+    CALL fr_pre2
+    LD r2, r0, TD_N
+    ADD r2, r11
+    LD r2, r2, 0                ; y
+    MOV r3, r1
+    SLT r3, r12                 ; r1 = E2, r12 = E1: el menor en r1, el mayor en r12
+    JNZ r3, smm_o
+    MOV r3, r1
+    MOV r1, r12
+    MOV r12, r3
+smm_o:
+    SUB r12, r2
+    JZ r12, smm_1
+    ANDI r10, 2
+smm_1:
+    SUB r1, r2
+    JZ r1, smm_2
+    ANDI r10, 1
+smm_2:
+    ADDI r9, 1
+    MOV r1, r9
+    LD r2, r0, SI_M
+    SLT r1, r2
+    JNZ r1, smm_l
+    LI r1, 0
+    JZ r10, smm_x
+    ANDI r10, 1
+    LI r1, SI_MN
+    ADD r1, r10
+smm_x:
+    POP lr
+    RET
+
+si_cie:                         ; r1 = canal, r2 = slot: termina el modulo PRO y lo instala -> r1 = 0 si vale
+    PUSH lr
+    PUSH r2
+    MOV r4, r1
+    LI r1, OP_ST
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_RET
+    LI r2, 0
+    LI r3, 0
+    LI r4, 0
+    CALL emit_i
+    LI r1, PRO_W
+    LD r2, r0, PRO_N
+    CALL verificar
+    POP r2
+    JNZ r1, sic_x
+    CALL td_put5
+    LI r1, 0
+sic_x:
+    POP lr
+    RET
+
+si_inst:                        ; instala SI_B -> r1 = 0 si vale
+    PUSH lr
+    LI r1, 8
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    LI r1, SI_B
+    CALL si_cb
+    CALL fr_code
+    JNZ r1, di_no
+    LI r1, CH+6
+    LI r2, 0
+    CALL si_cie
+    JNZ r1, di_no
+    LI r1, SI_B+7
+    CALL si_cb
+    CALL fr_code
+    JNZ r1, di_no
+    LI r1, CH+7
+    LI r2, 1
+    CALL si_cie
+    JNZ r1, di_no
+    ST r0, r0, PRO_N            ; c7 = si C < K: c6 ; si no: c7
+    LD r1, r0, SI_B+14
+    LI r2, SI_AB
+    SUB r1, r2
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, sii_ab
+    ADDI r1, 2                  ; 0: minimo ; 1: maximo
+    MOV r2, r1
+    SHRI r2, 31
+    JNZ r2, sii_c
+    LI r5, 3                    ; r3 = c6 y r2 = c7 (maximo: c7 < c6 -> c6)  o al reves en r3 < r2
+    LI r6, 2
+    JZ r1, sii_m
+    LI r5, 2
+    LI r6, 3
+sii_m:
+    ST r6, r0, SI_J
+    MOV r2, r5
+    LI r4, CH+6
+    CALL sii_ld
+    LD r2, r0, SI_J
+    LI r4, CH+7
+    CALL sii_ld
+    JMP sii_s
+sii_ld:
+    LI r1, OP_LD
+    LI r3, 0
+    JMP emit_i
+sii_ab:
+    LI r1, 0
+    LI r2, 3
+    CALL fr_carga
+    LI r1, 1
+    LI r2, 2
+    CALL fr_carga
+    JMP sii_s
+sii_c:
+    LD r1, r0, SI_B+15
+    SHRI r1, 16
+    JNZ r1, di_no
+    LD r1, r0, SI_B+14
+    LI r2, 3
+    CALL fr_carga
+    LD r4, r0, SI_B+15
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+sii_s:
+    LI r1, OP_SLT
+    LI r2, 3
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_LD
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH+7
+    CALL emit_i
+    LI r1, OP_JZ
+    LI r2, 3
+    LI r3, 0
+    LI r4, 1
+    CALL emit_i
+    LI r1, OP_LD
+    LI r2, 1
+    LI r3, 0
+    LI r4, CH+6
+    CALL emit_i
+    LI r1, CH+7
+    LI r2, 2
+    CALL si_cie
+    JNZ r1, di_no
+    ST r0, r0, V_DOS
+    CALL evaluar
+    JNZ r1, di_no
+    CALL validar_prueba
+    JNZ r1, di_no
+    LD r1, r0, DR_NEXT
+    ST r1, r0, DR_SHOW
+    LI r1, 0
+    POP lr
+    RET
+
+td_si:                          ; r1: ver arriba -> r1 = 0 si instalo un condicional
+    PUSH lr
+    LI r2, 0
+    SLT r2, r1
+    ST r2, r0, SI_CT
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    LD r3, r1, 2
+    ST r3, r0, TD_NT
+    LD r4, r1, 3
+    ADD r3, r4
+    ST r3, r0, SI_M
+    SLTI r3, 6
+    JNZ r3, tsi_no
+    LI r1, si_tab
+    ADDI r2, -1
+    JZ r2, tsi_f
+    ADDI r1, 3
+    ADDI r2, -1
+    JZ r2, tsi_f
+    ADDI r1, 11
+tsi_f:
+    ST r1, r0, SI_R
+    LI r1, 1
+    ST r1, r0, SI_ON
+    LI r1, 9999
+    ST r1, r0, SI_BC
+tsi_l:
+    CALL tk_reloj
+    JNZ r1, tsi_e
+    CALL si_una
+    LD r1, r0, SI_R
+    ADDI r1, 2
+    ST r1, r0, SI_R
+    LD r1, r1, 0
+    LI r2, 0xFFFF
+    SUB r1, r2
+    JNZ r1, tsi_l
+tsi_e:
+    ST r0, r0, SI_ON
+    ST r0, r0, SI_CT
+    LD r1, r0, SI_BC
+    SLTI r1, 9999
+    JZ r1, tsi_no
+    ST r0, r0, RE_PH
+    CALL si_mm
+    JZ r1, tsi_c
+    ST r1, r0, SI_B+14
+    JMP tsi_i
+tsi_c:
+    LD r1, r0, SI_BL
+    ST r1, r0, RE_LO
+    LD r1, r0, SI_BH
+    ST r1, r0, RE_HI
+    LD r1, r0, SI_B+14
+    LI r2, SI_AB
+    SUB r1, r2
+    JZ r1, tsi_i
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JZ r1, tsi_r
+    LD r9, r0, RE_LO            ; 1 entrada: si las dos partes se cruzan en el hueco, ahi va el corte
+    LI r10, 2000
+tsi_x:
+    ADDI r9, 1
+    ADDI r10, -1
+    JZ r10, tsi_r
+    LD r1, r0, RE_HI
+    SLT r1, r9
+    JNZ r1, tsi_r
+    ST r9, r0, SI_IN
+    CALL si_dos
+    JNZ r1, tsi_x
+    ST r9, r0, RE_PK
+    JMP tsi_k
+tsi_r:
+    CALL re_corte
+tsi_k:
+    LD r1, r0, RE_PK
+    ST r1, r0, SI_B+15
+tsi_i:
+    CALL si_inst
+    JNZ r1, tsi_no
+    LI r1, SI_B
+    LI r2, FR_V
+    LI r3, 16
+    CALL copiar
+    LI r1, 13
+    ST r1, r0, RE_ON
+    LD r9, r0, RE_PH            ; un ejemplo del hueco: solo si C es una entrada, con 1 o 2 entradas
+    JZ r9, tsi_si
+    LD r8, r0, SI_B+14
+    MOV r1, r8
+    SLTI r1, 2
+    JZ r1, tsi_si
+    LD r1, r0, TD_N
+    SLTI r1, 3
+    JZ r1, tsi_si
+    LD r1, r0, RE_NH
+    SLTI r1, 4
+    JZ r1, tsi_si
+    ADDI r9, -1
+    LI r10, 0
+tsi_h:                          ; la otra entrada, de un ejemplo donde E1 y E2 den distinto
+    MOV r1, r10
+    CALL td_ex
+    LD r2, r1, 0
+    ST r2, r0, SI_IN
+    LD r2, r1, 1
+    ST r2, r0, SI_IN+1
+    ST r9, r8, SI_IN
+    CALL si_dos
+    JNZ r1, tsi_h1
+    ADDI r10, 1
+    MOV r1, r10
+    LD r2, r0, SI_M
+    SLT r1, r2
+    JNZ r1, tsi_h
+    JMP tsi_si
+tsi_h1:
+    LD r1, r0, RE_NH
+    ADDI r1, 1
+    ST r1, r0, RE_NH
+    LD r1, r0, SI_IN
+    ADDI r1, 1
+    ST r1, r0, TK_HINT
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JNZ r1, tsi_si
+    LD r1, r0, SI_IN+1
+    ADDI r1, 1
+    ST r1, r0, TK_H2
+tsi_si:
+    LI r1, 0
+    POP lr
+    RET
+tsi_no:
+    LI r1, 1
+    POP lr
+    RET
+
+dr_si:                          ; (dr_imprimir, DR_SHOW = 8)
+    PUSH lr
+    LI r2, str_si4
+    LD r1, r0, FR_V+14
+    LI r3, SI_MN
+    SUB r1, r3
+    JZ r1, drs_m
+    LI r2, str_si3
+    SEQI r1, 1
+    JNZ r1, drs_m
+    LI r1, str_si1
+    CALL puts
+    LD r1, r0, FR_V+14
+    LI r2, SI_AB
+    SUB r2, r1
+    JNZ r2, drs_c
+    LI r1, 0
+drs_c:
+    CALL fr_ver
+    LI r1, str_si2
+    CALL puts
+    LD r1, r0, FR_V+14
+    LI r2, SI_AB
+    SUB r1, r2
+    JNZ r1, drs_k
+    LI r1, 1
+    CALL fr_let
+    JMP drs_y
+drs_k:
+    LD r1, r0, FR_V+15
+    CALL putn
+drs_y:
+    LI r1, str_re2
+    CALL puts
+    LI r1, FR_V
+    CALL si_cb
+    CALL fr_most
+    LI r1, str_re3
+    CALL puts
+    LI r1, FR_V+7
+    CALL si_cb
+    CALL fr_most
+    CALL putnl
+    POP lr
+    RET
+drs_m:                          ; max(E1, E2)
+    MOV r1, r2
+    PUSH r1
+    LI r1, str_dr0
+    CALL puts
+    POP r1
+    CALL puts
+    LI r1, FR_V
+    CALL si_cb
+    CALL fr_most
+    LI r1, str_si5
+    CALL puts
+    LI r1, FR_V+7
+    CALL si_cb
+    CALL fr_most
+    LI r1, 41
+    CALL putc
+    CALL putnl
+    POP lr
+    RET
+str_si3:    .str "max("
+str_si4:    .str "min("
+str_si5:    .str ", "
+str_si1:    .str "   deducida de los datos: si "
+str_si2:    .str " < "
 
 ; =====================================================================
 ;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
@@ -19496,6 +20434,7 @@ LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (
             .word DQ_I, 5, 0, 0                 ; 5 td_per
             .word RE_V, 5, 0, 0                 ; 6 td_rectas (tk54)
             .word FR_V, 7, 0, 0                 ; 7 td_frac (tk55)
+            .word FR_V, 16, 0, 0                ; 8 td_si (tk56)
 
 lg_armar:                       ; la regla instalada -> LG_B ; r1 = largo (0 = no se puede)
     PUSH lr
@@ -19527,7 +20466,7 @@ lga_n:
     ST r7, r0, LG_B+2
     LD r1, r0, DR_SHOW
     MOV r2, r1
-    SLTI r2, 8
+    SLTI r2, 9
     JZ r2, lga_no               ; tk54: una forma de mostrarse que LG_V no tiene
     LD r2, r0, TK_NIN
     SHLI r2, 4
@@ -19711,7 +20650,7 @@ lgm_b:
     JNZ r1, lgm_l               ; otra cantidad de entradas
     LD r1, r4, 1
     ANDI r1, 15
-    SLTI r1, 8
+    SLTI r1, 9
     JZ r1, lgm_l
     LI r3, NSLOT
 lgm_c:
