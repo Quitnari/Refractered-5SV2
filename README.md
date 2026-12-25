@@ -231,3 +231,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - La muestra con su pieza: `uso una regla que ya sabia (x = ...)` y después `y = x - x*c/100`.
 
 `./probar.sh pieza` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk59 (2026-12-25): la misma memoria, más reglas
+- Las reglas largas se guardan compactas (la cuenta, sin sus módulos): entran unas 10 donde entraban 2 a 4, sin cambiar el tamaño del disco.
+- Las que ya estaban guardadas se convierten solas al arrancar.
+
+`./probar.sh muchas` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

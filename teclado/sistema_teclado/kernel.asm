@@ -343,6 +343,7 @@ boot_l:
     SLTI r4, KSECT
     JNZ r4, boot_l
     JMP main
+boot_fin:                       ; tk59: el resto del sector 0 (que ya esta en memoria) lo usa el autotest
 
 ; =====================================================================
 ;  PROGRAMA PRINCIPAL
@@ -946,6 +947,10 @@ at_fin:
     RET
 
 .equ N_TESTS, 22
+.if TECLADO                     ; tk59: en el modo teclado, en el lugar libre del sector 0
+at_volver:
+.org boot_fin
+.endif
 TESTS:                          ; dirección, nº instr., código esperado, nombre
     .word t_ok, t_ok_f-t_ok, 0, n_ok
     .word t_disco, t_disco_f-t_disco, 4, n_disco
@@ -1171,6 +1176,10 @@ t_bguarda2_m:
     ST r1, r0, CH+7
     RET
 t_bguarda2_f:
+.if TECLADO
+at_final:                       ; (tiene que ser 256 o menos)
+.org at_volver
+.endif
 
 ; =====================================================================
 ;  EVALUADOR: error total de la cadena de módulos en la misión actual
@@ -19967,6 +19976,20 @@ si_inst:                        ; instala SI_B -> r1 = 0 si vale
     PUSH lr
     LI r1, 8
     ST r1, r0, DR_NEXT
+    CALL si_armar
+    JNZ r1, di_no
+    ST r0, r0, V_DOS
+    CALL evaluar
+    JNZ r1, di_no
+    CALL validar_prueba
+    JNZ r1, di_no
+    LD r1, r0, DR_NEXT
+    ST r1, r0, DR_SHOW
+    LI r1, 0
+    POP lr
+    RET
+si_armar:                       ; tk59: los tres modulos de SI_B -> r1 = 0 si vale
+    PUSH lr
     CALL td_limpiar
     LI r1, SI_B
     CALL si_cb
@@ -20077,14 +20100,6 @@ sii_s:
     LI r2, 2
     CALL si_cie
     JNZ r1, di_no
-    ST r0, r0, V_DOS
-    CALL evaluar
-    JNZ r1, di_no
-    CALL validar_prueba
-    JNZ r1, di_no
-    LD r1, r0, DR_NEXT
-    ST r1, r0, DR_SHOW
-    LI r1, 0
     POP lr
     RET
 
@@ -20337,6 +20352,8 @@ lpb_i:
     ST r3, r3, SI_P
     JNZ r3, lpb_i
 lpb_l:
+    CALL tk_reloj               ; tk59: ahora puede haber muchas mas
+    JNZ r1, lpb_f
     CALL lg_prev
     JNZ r1, lpb_f
     LD r1, r0, LG_E
@@ -20346,6 +20363,7 @@ lpb_l:
     SEQI r2, 9
     JNZ r2, lpb_l               ; una pieza que ya tiene otra adentro: no
     SHRI r1, 4
+    ANDI r1, 15
     LD r2, r0, TK_NIN
     SLT r2, r1
     JNZ r2, lpb_l
@@ -20462,19 +20480,7 @@ lpb_f:
     LI r2, LP_V+17
     LI r3, 7
     CALL copiar
-    CALL fr_code
-    JNZ r1, lpb_no
-    LI r2, NSLOT                ; el slot que sigue al ultimo usado
-lpb_s:
-    ADDI r2, -1
-    LD r1, r2, P_EST
-    JZ r1, lpb_s
-    ADDI r2, 1
-    MOV r1, r2
-    SEQI r1, NSLOT
-    JNZ r1, lpb_no
-    LI r1, CH+7
-    CALL si_cie
+    CALL lp_ultimo
     JNZ r1, lpb_no
     ST r0, r0, V_DOS
     CALL evaluar
@@ -20547,6 +20553,7 @@ str_lp2:    .str "   y con eso: y = "
 ;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
 ;  pasos), se guardan sus modulos y las variables con que se muestra, en PERS+672..799 (en el modo teclado no se usaba).
 ;  LG = palabras usadas (0..127); desde LG_D, las reglas seguidas, de la que hace mas que no se usa a la mas reciente:
+;     (tk59: o compacta, ver lg_compacta)
 ;     [largo total, como se muestra (DR_SHOW) | entradas << 4, largo - 1 de los 8 slots (4 bits cada uno; 0 = apagado),
 ;      modulos..., variables...]
 ;  Si no hay lugar se olvidan las primeras.  Al buscar, despues de P_RLIB, se prueban de la mas reciente a la mas vieja:
@@ -20574,6 +20581,199 @@ LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (
             .word FR_V, 7, 0, 0                 ; 7 td_frac (tk55)
             .word FR_V, 16, 0, 0                ; 8 td_si (tk56)
             .word LP_V, 24, 0, 0                ; 9 una regla aprendida como pieza (tk58)
+
+; =====================================================================
+;  tk59: LA MISMA MEMORIA, MAS REGLAS.  Las reglas que salen de una cuenta (DR_SHOW 7 y 8, y 9 si su pieza es 7 u 8) se
+;  guardan sin sus modulos: los modulos se arman otra vez con la cuenta (las mismas rutinas que la instalaron), y pasan por
+;  verificar y por todos los ejemplos como siempre.  Tampoco se guardan los ceros:
+;     [largo total, DR_SHOW | entradas << 4 | mapa << 8 (bit i: la variable i no es 0), variables que no son 0...]
+;  Sin mapa (0) es la forma de siempre.  tk58 lee estas reglas como de otra cantidad de entradas: no las usa y no se pierden.
+; =====================================================================
+.equ LG_U,     0xFD70           ; las 24 variables de una compacta, abiertas
+.equ LG_T,     0xFD88           ; copia de FR_B (7) y LP_ON mientras se arma
+
+lg_compacta:                    ; LG_B: si se puede, queda compacta
+    PUSH lr
+    LD r5, r0, LG_B+1
+    MOV r1, r5
+    SHRI r1, 8
+    JNZ r1, lgk_x               ; ya lo es
+    ANDI r5, 15
+    MOV r7, r5
+    MOV r2, r5
+    SHLI r2, 2
+    LD r3, r2, LG_V+1           ; cuantas variables, al final
+    LD r6, r0, LG_B
+    ADDI r6, LG_B
+    SUB r6, r3
+    MOV r1, r5
+    SEQI r1, 9
+    JZ r1, lgk_1
+    LD r5, r6, 0                ; la pieza
+lgk_1:
+    MOV r1, r5
+    ADDI r1, -7
+    SLTI r1, 2
+    JZ r1, lgk_x
+    SUB r7, r5
+    SEQI r7, 2
+    JZ r7, lgk_2                ; 9 con pieza 7: sus variables son 7, lo que sigue hasta 16 no es nada
+    LI r2, 9
+lgk_z:
+    ADDI r2, -1
+    MOV r1, r6
+    ADD r1, r2
+    ST r0, r1, 8
+    JNZ r2, lgk_z
+lgk_2:
+    LI r2, LG_B+2
+    LI r4, 256
+    LI r5, 0
+lgk_l:
+    LD r1, r6, 0
+    JZ r1, lgk_n
+    ST r1, r2, 0
+    ADDI r2, 1
+    OR r5, r4
+lgk_n:
+    SHLI r4, 1
+    ADDI r6, 1
+    ADDI r3, -1
+    JNZ r3, lgk_l
+    ST r0, r2, 0
+    LD r1, r0, LG_B+1
+    OR r1, r5
+    ST r1, r0, LG_B+1
+    LI r1, LG_B
+    SUB r2, r1
+    MOV r1, r2
+    SLTI r1, 4                  ; (lg_cargar pide 4 o mas)
+    JZ r1, lgk_4
+    LI r2, 4
+lgk_4:
+    ST r2, r0, LG_B
+lgk_x:
+    POP lr
+    RET
+
+lg_regen:                       ; LG_E compacta: LG_Q = sus variables (LG_U) y los modulos, armados con la cuenta -> r1 = 0 si vale
+    PUSH lr
+    LD r4, r0, LG_E
+    LD r5, r4, 1
+    SHRI r5, 8
+    LI r2, LG_U
+    ST r2, r0, LG_Q
+    LI r3, 24
+lgr_l:
+    ST r0, r2, 0
+    MOV r1, r5
+    ANDI r1, 1
+    JZ r1, lgr_n
+    LD r1, r4, 2
+    ST r1, r2, 0
+    ADDI r4, 1
+lgr_n:
+    SHRI r5, 1
+    ADDI r2, 1
+    ADDI r3, -1
+    JNZ r3, lgr_l
+    LI r1, FR_B                 ; lp_buscar tiene ahi su mejor cuenta
+    LI r2, LG_T
+    LI r3, 7
+    CALL copiar
+    LD r1, r0, LP_ON
+    ST r1, r0, LG_T+7
+    ST r0, r0, LP_ON
+    LD r4, r0, LG_E
+    LD r5, r4, 1
+    ANDI r5, 15
+    LI r1, LG_U
+    MOV r2, r5
+    SEQI r2, 9
+    JZ r2, lgr_1
+    LD r5, r0, LG_U
+    ADDI r1, 1
+lgr_1:
+    SEQI r5, 8
+    JNZ r5, lgr_8
+    CALL si_cb
+    CALL td_limpiar
+    CALL lp_ultimo              ; (en el slot 0)
+    JMP lgr_2
+lgr_8:
+    LI r2, SI_B
+    LI r3, 16
+    CALL copiar
+    CALL si_armar
+lgr_2:
+    JNZ r1, lgr_x
+    LD r4, r0, LG_E
+    LD r1, r4, 1
+    ANDI r1, 15
+    SEQI r1, 9
+    XORI r1, 1
+    JNZ r1, lgr_s
+    LI r1, 1
+    ST r1, r0, LP_ON
+    LI r1, LG_U+17
+    CALL si_cb
+    CALL lp_ultimo
+lgr_x:
+    PUSH r1
+    LI r1, LG_T
+    CALL si_cb
+    LD r1, r0, LG_T+7
+    ST r1, r0, LP_ON
+    POP r1
+    POP lr
+    RET
+lgr_s:
+    LI r1, 0
+    JMP lgr_x
+
+lp_ultimo:                      ; el modulo de FR_B, en el slot que sigue al ultimo usado -> r1 = 0 si vale
+    PUSH lr
+    CALL fr_code
+    JNZ r1, lpu_x
+    LI r2, NSLOT
+lpu_s:
+    ADDI r2, -1
+    MOV r1, r2
+    ADDI r1, 1
+    JZ r1, lpu_0
+    LD r1, r2, P_EST
+    JZ r1, lpu_s
+lpu_0:
+    ADDI r2, 1
+    MOV r1, r2
+    SEQI r1, NSLOT
+    JNZ r1, lpu_x
+    LI r1, CH+7
+    CALL si_cie
+lpu_x:
+    POP lr
+    RET
+
+lg_convertir:                   ; las reglas que tk53..tk58 guardaron con sus modulos, a la forma compacta (en el mismo orden)
+    PUSH lr
+    LD r1, r0, LG
+lgx_l:
+    JZ r1, lgx_x
+    LD r3, r0, LG_D
+    SUB r1, r3
+    ST r1, r0, LG_S
+    LI r1, LG_D
+    LI r2, LG_B
+    CALL copiar
+    CALL lg_compacta
+    LI r7, LG_D
+    CALL lg_quitar
+    CALL lg_poner
+    LD r1, r0, LG_S
+    JMP lgx_l
+lgx_x:
+    POP lr
+    RET
 
 lg_armar:                       ; la regla instalada -> LG_B ; r1 = largo (0 = no se puede)
     PUSH lr
@@ -20623,7 +20823,9 @@ lga_n:
     LI r1, LG_B
     SUB r2, r1
     ST r2, r0, LG_B
-    MOV r1, r2
+    CALL lg_compacta            ; tk59
+    LD r1, r0, LG_B
+    MOV r2, r1
     SLTI r2, LG_CAP+1
     JZ r2, lga_no               ; no entra ni sola
     POP lr
@@ -20761,6 +20963,7 @@ lgc_l:
 lgc_no:
     ST r0, r0, LG
 lgc_x:
+    CALL lg_convertir           ; tk59
     POP lr
     RET
 
@@ -20774,6 +20977,7 @@ lgm_l:
     LD r1, r0, LG_E
     LD r1, r1, 1
     SHRI r1, 4
+    ANDI r1, 15
     LD r2, r0, TK_NIN
     SUB r1, r2
     JNZ r1, lgm_l               ; otra cantidad de entradas
@@ -20831,8 +21035,11 @@ lgv_x:
     RET
 
 lg_pon:                         ; instala los modulos de LG_E (LG_Q queda en sus variables) -> r1 = 0 si todo cierra
-    PUSH lr
     LD r4, r0, LG_E
+    LD r1, r4, 1
+    SHRI r1, 8
+    JNZ r1, lg_regen            ; tk59
+    PUSH lr
     LD r1, r4, 1
     ANDI r1, 15
     SLTI r1, 10

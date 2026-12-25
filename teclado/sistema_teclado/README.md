@@ -742,3 +742,30 @@ Caso, medido antes de implementar: después de aprender las horas extra, "horas 
 - La memoria larga es de 127 palabras: con reglas así entran unas 2 a 4.
 
 **Tamaño:** 15080 → 15436 palabras (quedan 948). NO probado todavía en PC real.
+
+## tk59: la misma memoria, más reglas (2026-12-25)
+Caso, medido antes de implementar: enseñando 8 reglas largas seguidas en el mismo disco, tk58 recuerda las últimas 4. Con reglas que usan una pieza, 2 de 8. Al olvidar la pieza, tampoco salen las reglas que la necesitan.
+
+**Qué hace.** Las reglas que salen de una cuenta (porcentajes, condicionales, tarifas y las que usan una de esas como pieza) se guardan sin sus módulos. Al leerlas, los módulos se arman otra vez con la cuenta, usando las mismas rutinas que los instalaron la primera vez, y pasan por `verificar` y por todos los ejemplos, como siempre. Tampoco se guardan los ceros: una regla que ocupaba 40 a 60 palabras ocupa 6 a 16.
+- Mismo lugar en el disco (127 palabras) y mismos sectores: entran unas 10 reglas.
+- Las que tk53 a tk58 ya habían guardado se pasan solas a la forma compacta al arrancar, en el mismo orden.
+- Si se vuelve a tk58, arranca bien y no pierde las compactas, pero no las usa.
+- Las reglas que se muestran por sus módulos se guardan como antes.
+
+**Lugar en el código.** La tabla y los módulos del autotest (225 palabras) pasan al espacio libre del sector 0, que ya se carga en memoria. Los 22 casos son los mismos.
+
+**Medición.**
+- Banco AM (escrito antes de implementar): recuerda 8 de 8 largas (tk58: 4) y 7 de 8 con piezas (tk58: 2); respuestas bien 16 de 16 (tk58: 13). La que falta se había aprendido con otra condición (`a + b < 45` en vez de `a*b < 500`) y no cumple los ejemplos nuevos.
+- Los módulos armados de nuevo son iguales, palabra por palabra, a los de la primera vez, en las 16.
+- 699 sesiones contra tk58: con disco nuevo, idénticas; con cuatro reglas ya aprendidas, mismas reglas y respuestas (en 337, tk58 tuvo que olvidar una regla y tk59 no).
+- Con la memoria llena (10 reglas) contra un disco nuevo: las mismas respuestas en las 699.
+- QEMU con BIOS, 8 arranques: aprende 6 reglas, reconoce la primera y la usa como pieza.
+
+**Límites:**
+- Se reconoce la misma regla, no una parecida que se aprendió con otro corte.
+- Con más reglas guardadas hay más piezas para probar, y con pocos números distintos alguna puede acertar de casualidad: 1 de las 699 sesiones con la memoria llena (a de 0 a 6) salió con una pieza rebuscada, `a - 15 + x/2`, que cumple los ejemplos y las consultas.
+- Con mucha memoria cada búsqueda prueba más piezas; si se acaba el tiempo, avisa como siempre.
+
+**Tamaño:** 15436 → 15383 palabras (quedan 1001). NO probado todavía en PC real.
+
+`./probar.sh muchas` lo muestra.
