@@ -693,3 +693,25 @@ También:
 - Con 1 entrada sigue tardando unos 400 millones de pasos la primera vez.
 
 **Tamaño:** 14375 → 15251 palabras (quedan 1133). NO probado todavía en PC real.
+
+## tk57: tarifas que cambian en lo que pasa de un corte, y más lugar (2026-12-25)
+Caso, medido antes de implementar: horas extra ("a horas a b pesos; lo que pasa de 40, al 50% más"), "desde 10 unidades, a mitad de precio". tk56 no encontraba ninguna de las 6 del banco.
+
+**Qué hace.**
+- `si_exc`: si del lado de los números grandes no sale una cuenta común, prueba `m*a*b/d + h*b` (h de -200 a 200) y exige que las dos partes den lo mismo en algún punto del hueco. Ese punto es el corte: no hace falta preguntarlo. Ejemplo: `si a < 40: y = a*b; si no: y = 3*a*b/2 - 20*b`.
+- Con 1 entrada, los condicionales se prueban antes de lo más caro: en promedio 150 millones de pasos en vez de 393. También salen por ahí los topes (`min(3*a + 2, 40)`), que ahora se pueden guardar en la memoria.
+- El primer lado puede empezar con más ejemplos, y así salen porcentajes de números chicos ("si a < 50: a/4").
+- Se sacó `td_rectas` (tk54), que `td_si` cubre, y `td_linea` usa el motor de los porcentajes.
+- `max` y `min` de dos cuentas comparan con signo: `2ab - 20b` es negativa si a < 10 y antes se tomaba como enorme.
+
+**Medición.**
+- Banco AK (escrito antes de la parte de las tarifas): 11 de 11 (tk56: 4).
+- Tarifas al azar: 38 de 40 (tk56: 0). Condicionales al azar no usados para ajustar: 56 de 60 (tk56: 49 de las mismas 60).
+- 699 sesiones contra tk56: con disco nuevo cambian respuestas en 9, y en las 9 la regla nueva es más sencilla o pone el corte donde las dos partes se cruzan. Con historial no cambia ninguna.
+- QEMU con BIOS: encuentra las horas extra, las guarda y en el arranque siguiente las reconoce.
+
+**Límites:**
+- La tarifa necesita 4 ejemplos o más que pasen del corte, y que corte × recargo sea entero (con corte 25 y 50% no sale: serían 12,5·b).
+- Las reglas de dos rectas guardadas con tk54 a tk56 se vuelven a buscar una vez.
+
+**Tamaño:** 15251 → 15080 palabras (quedan 1304). NO probado todavía en PC real.
