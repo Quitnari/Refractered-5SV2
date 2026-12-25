@@ -212,3 +212,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Con 1 entrada, si los ejemplos no alcanzan para elegir entre dos reglas parecidas, pide probar con un número que las distingue.
 
 `./probar.sh porcentaje` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk56 (2026-12-24): condicionales con cuentas de los dos lados
+- Encuentra reglas como "si a es mayor que 100, a con b% de descuento; si no, a", "envío gratis desde 500" o impuestos por tramos, con 1, 2 o 3 entradas.
+- Para asegurar el corte pide probar con un ejemplo, ahora también con 2 entradas. Si la regla es el mayor o el menor de dos cuentas, la muestra como `max(...)` o `min(...)`.
+
+`./probar.sh tramos` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
