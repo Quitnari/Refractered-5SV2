@@ -25,6 +25,10 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  orden) # tk60: aprende las horas extra (horas, precio) y las reconoce en (precio, horas) (= 1650 para 30 50) y adentro de (c, horas, precio) menos c% (= 1320 para 20 50 30)
+     for t in $'2\n56 30 1920\n22 14 308\n47 76 3838\n50 72 3960\n60 51 3570\n20 19 380\n33 41 1353\n49 56 2996\n51 15 847\n37 63 2331\n40 27 1080\n45 87 4132\n\n50 30\n\n\n' $'2\n69 51 3898\n84 47 4242\n42 58 2814\n58 31 1798\n23 39 897\n83 65 6432\n21 19 399\n35 39 1365\n39 43 1735\n47 21 987\n18 38 684\n67 57 4388\n49 41 2033\n\n30 50\n\n\n' $'3\n13 27 55 1292\n15 42 49 1791\n11 59 12 732\n5 45 25 1128\n4 20 81 1556\n32 44 14 438\n8 59 76 4790\n26 47 86 3214\n29 48 45 1662\n29 59 46 2238\n34 26 43 738\n24 22 65 1087\n17 51 65 3048\n\n20 50 30\n\n\n'; do
+       echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
+     done; exit 0 ;;
   muchas) # tk59: ensena 6 reglas largas seguidas (en tk58 entraban unas 4) y vuelve a la primera (horas extra) con otros ejemplos: la reconoce (= 1650 para 50 30)
      for t in $'2\n56 30 1920\n22 14 308\n47 76 3838\n50 72 3960\n60 51 3570\n20 19 380\n33 41 1353\n49 56 2996\n51 15 847\n37 63 2331\n40 27 1080\n45 87 4132\n\n50 30\n\n\n' $'2\n535 44 300\n325 54 150\n723 32 492\n591 47 314\n732 58 308\n408 41 241\n196 17 163\n440 38 273\n61 3 60\n433 45 239\n544 42 316\n330 12 291\n\n300 25\n\n\n' $'2\n21 37 777\n23 16 418\n16 33 528\n19 19 411\n26 10 310\n9 23 257\n32 14 498\n12 36 482\n25 31 775\n28 29 812\n10 10 150\n34 18 612\n7 36 302\n22 14 358\n\n5 20\n\n\n' $'1\n27 80\n2 35\n67 152\n95 203\n5 41\n21 69\n31 87\n3 37\n8 46\n88 190\n19 66\n89 192\n\n7\n\n\n' $'1\n16 100\n20 100\n27 100\n14 100\n18 100\n12 100\n63 199\n56 178\n81 253\n49 157\n53 169\n48 154\n\n12\n\n\n' $'2\n18 58 812\n15 62 775\n11 42 441\n7 74 518\n6 50 300\n4 60 240\n13 26 299\n10 80 800\n19 16 232\n3 26 78\n2 34 68\n12 28 308\n\n5 30\n\n\n' $'2\n44 24 1104\n58 75 5025\n35 20 700\n46 29 1421\n50 66 3630\n37 11 407\n54 77 4697\n24 64 1536\n57 85 5567\n40 39 1560\n43 45 2002\n21 46 966\n\n50 30\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
@@ -61,6 +65,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

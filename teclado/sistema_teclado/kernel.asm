@@ -18649,6 +18649,8 @@ frn_c:
     LD r3, r0, FR_NE            ; con menos de 8 ejemplos, solo m*T/d sin nada sumado
     SLTI r3, 8
     JZ r3, frn_0
+    LD r3, r0, LP_ON            ; tk60: con una pieza, no (2a salia a - 15 + x/2)
+    JNZ r3, frn_x
     LD r3, r0, SI_CT            ; tk56: en un condicional, al final y con 5 o mas, tambien + K entero si d es 2..10
     JZ r3, frn_x
     LD r3, r0, FR_NE
@@ -18911,11 +18913,10 @@ lp_map:                         ; r4 = 1..3 -> entrada 0..2: con 3 entradas, 1 =
     LD r1, r0, TK_NIN
     ADDI r4, -1
     SLTI r1, 3
-    JNZ r1, lpm_x
+    JNZ r1, lp_pi
     ADDI r4, 2
     MODI r4, 3
-lpm_x:
-    RET
+    JMP lp_pi                   ; tk60: y en el orden de la pieza
 
 fr_inst:                        ; instala FR_B -> r1 = 0 si vale
     PUSH lr
@@ -19142,17 +19143,23 @@ frz_no:
     RET
 
 fr_let:                         ; r1 = 0..2: imprime a, b o c ; (tk58) con una pieza, 0 = x
-    LD r2, r0, LP_ON
-    JZ r2, frl_c
     MOV r4, r1
-    LI r1, 120
-    JZ r4, putc
+    LD r2, r0, LP_ON
     PUSH lr
+    JZ r2, frl_c
+    LI r1, 120
+    JZ r4, frl_x
     CALL lp_map
-    POP lr
-    MOV r1, r4
+    JMP frl_a
 frl_c:
+    CALL lp_pi                  ; tk60: la pieza se muestra con las entradas del problema
+frl_a:
+    MOV r1, r4
+    POP lr
     ADDI r1, 97
+    JMP putc
+frl_x:
+    POP lr
     JMP putc
 
 fr_ver:                         ; r1 = cuenta: la imprime
@@ -20321,6 +20328,204 @@ lp_tab:     .word 0, 3,  24, 0,  0, 1,  24, 3,  1, 0                    ; con 1 
             .word 56, 0,  56, 3                                         ; con 3, tambien
 lp_nf:      .word lp_tab, lp_tab+10, lp_tab+18, lp_tab+22
 
+; =====================================================================
+;  tk60: LA PIEZA, CON LAS ENTRADAS EN OTRO ORDEN
+;  LP_P dice que entrada del problema va en cada lugar de la pieza (y de las filas de lp_tab): 2 bits por lugar, con un xor
+;  del lugar, asi 0 = el mismo orden (lo que guardaban tk58 y tk59).  Con la regla ya elegida se cambian los canales que
+;  leen los modulos de la pieza; en LP_V queda  DR_SHOW de la pieza | LP_P << 4.
+; =====================================================================
+.equ LP_P,     0xFD91
+.equ LP_PI,    0xFD92           ; el orden que se prueba
+.equ LP_PC,    0xFD93           ; cuantos
+.equ LP_BP,    0xFD94           ; el de la mejor
+.equ LP_Q,     0xFD95           ; las variables de la pieza
+.equ LP_MN,    0xFD97           ; la fraccion de la pieza (x - S) en los ejemplos, + 2^31: la menor y la mayor
+.equ LP_MX,    0xFD98
+.equ LP_SOLO,  0xFD96           ; 1: lg_regen arma solo la pieza
+
+lp_ps:      .word 0, 5, 34, 60, 45, 54      ; abc, bac, cba, acb, bca, cab
+lp_pn:      .word 0, 1, 2, 6
+
+lp_pi:                          ; r4 = lugar (0..2) -> r4 = entrada ; usa r1
+    LD r1, r0, LP_P
+    JZ r1, lpi_x
+    PUSH r3
+    MOV r3, r4
+    SHLI r3, 1
+    SHR r1, r3
+    ANDI r1, 3
+    XOR r4, r1
+    POP r3
+lpi_x:
+    RET
+
+lp_permutar:                    ; los modulos instalados leen las entradas en el orden LP_P -> r1 = 0 ; 1 si alguno las usa de otra forma
+    PUSH lr
+    LI r5, 0
+lpq_s:
+    LD r1, r5, P_EST
+    JZ r1, lpq_n
+    LD r6, r5, P_NC
+    MOV r7, r5
+    SHLI r7, 4
+    ADDI r7, P_MODS
+lpq_w:
+    LD r2, r7, 0
+    MOV r1, r2
+    SHRI r1, 24
+    MOV r3, r1
+    SEQI r3, OP_ST
+    JNZ r3, lpq_t
+    SEQI r1, OP_LD
+    JZ r1, lpq_k
+    MOV r1, r2
+    SHRI r1, 16
+    ANDI r1, 15
+    JNZ r1, lpq_no              ; lee con un registro: una vuelta de un bucle
+    MOV r4, r2
+    ANDI r4, 65535
+    ADDI r4, -CH
+    MOV r1, r4
+    SLTI r1, 3
+    JZ r1, lpq_k
+    SUB r2, r4
+    CALL lp_pi
+    ADD r2, r4
+    ST r2, r7, 0
+    JMP lpq_k
+lpq_t:
+    ANDI r2, 65535
+    ADDI r2, -CH
+    SLTI r2, 3
+    JNZ r2, lpq_no              ; escribe donde esta una entrada
+lpq_k:
+    ADDI r7, 1
+    ADDI r6, -1
+    JNZ r6, lpq_w
+lpq_n:
+    ADDI r5, 1
+    MOV r1, r5
+    SLTI r1, NSLOT
+    JNZ r1, lpq_s
+    LI r1, 0
+    POP lr
+    RET
+lpq_no:
+    LI r1, 1
+    POP lr
+    RET
+
+lp_ej:                          ; r1 = k: el ejemplo k por la pieza instalada (sin permutar) -> r1 = x ; en LP_F, que parte no alcanza sola
+    PUSH lr
+    CALL td_ex
+    MOV r5, r1
+    LD r6, r0, TK_NIN
+lpj_l:
+    ADDI r6, -1
+    MOV r4, r6
+    CALL lp_pi
+    ADD r4, r5
+    LD r1, r4, 0
+    ST r1, r6, RZ_X
+    JNZ r6, lpj_l
+    CALL rz_run
+    MOV r9, r1
+    LD r1, r0, LP_Q
+    LD r1, r1, 1
+    LI r2, RZ_X
+    CALL fr_vs
+    LUI r2, 32768
+    ADD r2, r9
+    SUB r2, r1
+    LD r1, r0, LP_MN
+    SLT r1, r2
+    JNZ r1, lpj_a
+    ST r2, r0, LP_MN
+lpj_a:
+    LD r1, r0, LP_MX
+    SLT r1, r2
+    JZ r1, lpj_b
+    ST r2, r0, LP_MX
+lpj_b:
+    LI r10, 1
+lpj_p:
+    LD r7, r0, LP_Q
+    MOV r1, r10
+    SEQI r1, 2
+    MULI r1, 7
+    ADD r7, r1
+    LI r2, RZ_X
+    CALL fr_pre2
+    SUB r1, r9
+    JZ r1, lpj_1
+    LD r1, r0, LP_F
+    OR r1, r10
+    ST r1, r0, LP_F
+lpj_1:
+    ADDI r10, 1
+    MOV r1, r10
+    SEQI r1, 3
+    JZ r1, lpj_p
+    MOV r1, r9
+    POP lr
+    RET
+
+lg_partes:                      ; la regla LG_E, instalada, cumple todo: si tiene un condicional, ?los ejemplos usan sus dos partes? -> r1 = 0 si
+    PUSH lr
+    LD r1, r0, LG_E
+    LD r2, r1, 1
+    ANDI r2, 15
+    LD r7, r0, LG_Q
+    SEQI r2, 9
+    ST r2, r0, LP_SOLO
+    LD r1, r1, 1
+    ANDI r1, 15
+    JZ r2, lgq_1
+    LD r1, r7, 0
+    ADDI r7, 1
+    MOV r2, r1
+    SHRI r2, 4
+    ST r2, r0, LP_P
+    ANDI r1, 15
+lgq_1:
+    ST r7, r0, LP_Q
+    SEQI r1, 8
+    JZ r1, lgq_si
+    CALL fr_ini                 ; (con pocos ejemplos tambien: solo hacen falta TD_B, TD_N y FR_NE)
+    LD r1, r0, LP_SOLO
+    JZ r1, lgq_2
+    CALL lg_pon
+    JNZ r1, lgq_x
+lgq_2:
+    LD r1, r0, TK_NIN
+    ST r1, r0, RZ_N
+    LI r1, 7
+    ST r1, r0, RZ_CH
+    ST r0, r0, LP_F
+    LD r1, r0, FR_NE
+lgq_l:
+    ADDI r1, -1
+    ST r1, r0, LP_K
+    CALL lp_ej
+    LD r1, r0, LP_K
+    JNZ r1, lgq_l
+    LD r1, r0, LP_F
+    SEQI r1, 3
+    XORI r1, 1
+    JNZ r1, lgq_x
+    LD r1, r0, LP_SOLO
+    ST r0, r0, LP_SOLO
+    JZ r1, lgq_x
+    CALL lg_pon                 ; otra vez entera
+    JMP lgq_x
+lgq_si:
+    LI r1, 0
+lgq_x:
+    ST r0, r0, LP_SOLO
+    ST r0, r0, LP_P
+    POP lr
+    RET
+
 lp_buscar:                      ; -> r1 = 0 si instalo una regla con una pieza
     PUSH lr
     LD r1, r0, LG
@@ -20369,41 +20574,49 @@ lpb_l:
     JNZ r2, lpb_l
     CALL lg_pon
     JNZ r1, lpb_l
+    LD r1, r0, LG_Q
+    ST r1, r0, LP_Q
+    ST r0, r0, LP_P
+    ST r0, r0, LP_PI
+    LI r1, 1
+    ST r1, r0, LP_PC
+    LD r1, r0, LG_E             ; tk60: en otro orden, solo las que se saben mostrar asi: 0 (sus modulos), 7 y 8
+    LD r1, r1, 1
+    ANDI r1, 15
+    JZ r1, lpb_o
+    ADDI r1, -7
+    SLTI r1, 2
+    JZ r1, lpb_p
+lpb_o:
+    CALL lp_permutar            ; (con LP_P = 0 no cambia nada: solo mira si se puede)
+    JNZ r1, lpb_p
+    LD r1, r0, TK_NIN
+    LD r1, r1, lp_pn
+    ST r1, r0, LP_PC
+lpb_p:
+    LD r1, r0, LP_PI
+    LD r1, r1, lp_ps
+    ST r1, r0, LP_P
     ST r0, r0, LP_K             ; x en cada ejemplo
     ST r0, r0, LP_F
+    ST r0, r0, LP_MX
+    LI r1, 0
+    ADDI r1, -1
+    ST r1, r0, LP_MN
 lpb_k:
     LD r1, r0, LP_BS
     ST r1, r0, TD_B
     LD r1, r0, TK_NIN
     ST r1, r0, TD_N
     LD r1, r0, LP_K
+    CALL lp_ej
+    PUSH r1
+    LD r1, r0, LP_K
     CALL td_ex
     LI r2, RZ_X
     LD r3, r0, TK_NIN
     ADDI r3, 1
-    CALL copiar                 ; (la salida cae en la palabra que sigue: rz_run no la mira)
-    CALL rz_run
-    PUSH r1
-    MOV r9, r1
-    LD r7, r0, LG_Q
-    LI r2, RZ_X
-    CALL fr_pre2
-    SUB r1, r9
-    JZ r1, lpb_1
-    LD r1, r0, LP_F
-    ORI r1, 1
-    ST r1, r0, LP_F
-lpb_1:
-    LD r7, r0, LG_Q
-    ADDI r7, 7
-    LI r2, RZ_X
-    CALL fr_pre2
-    SUB r1, r9
-    JZ r1, lpb_2
-    LD r1, r0, LP_F
-    ORI r1, 2
-    ST r1, r0, LP_F
-lpb_2:
+    CALL copiar                 ; (la salida cae en la palabra que sigue)
     LI r1, LP_M
     ST r1, r0, TD_B
     LD r1, r0, TK_NIN
@@ -20441,17 +20654,39 @@ lpb_e:
     JZ r1, lpb_3
     LD r1, r0, LP_F
     SEQI r1, 3
-    JZ r1, lpb_l
+    JZ r1, lpb_n
 lpb_3:
+    LD r1, r0, LG_E             ; tk60: una proporcion, solo si su fraccion se nota (b - b*a/100 con numeros chicos es casi b)
+    LD r1, r1, 1
+    ANDI r1, 15
+    SEQI r1, 7
+    JZ r1, lpb_4
+    LD r1, r0, LP_MX
+    LD r2, r0, LP_MN
+    SUB r1, r2
+    SLTI r1, 5
+    JNZ r1, lpb_n
+lpb_4:
     LD r1, r0, FR_BC
     ST r1, r0, LP_BC
     CALL fr_todas
     LD r1, r0, FR_BC
     LD r2, r0, LP_BC
     SLT r1, r2
-    JZ r1, lpb_l
+    JZ r1, lpb_n
     LD r1, r0, LG_E
     ST r1, r0, LP_BE
+    LD r1, r0, LP_P
+    ST r1, r0, LP_BP
+lpb_n:                          ; tk60: el orden que sigue
+    CALL tk_reloj
+    JNZ r1, lpb_f
+    LD r1, r0, LP_PI
+    ADDI r1, 1
+    ST r1, r0, LP_PI
+    LD r2, r0, LP_PC
+    SLT r1, r2
+    JNZ r1, lpb_p
     JMP lpb_l
 lpb_f:
     ST r0, r0, SI_ON
@@ -20471,7 +20706,13 @@ lpb_f:
     LD r1, r0, LG_E
     LD r5, r1, 1
     ANDI r5, 15
+    LD r1, r0, LP_BP            ; tk60
+    ST r1, r0, LP_P
+    SHLI r1, 4
+    OR r5, r1
     ST r5, r0, LP_V
+    CALL lp_permutar
+    JNZ r1, lpb_no
     LD r1, r0, LG_Q
     LI r2, LP_V+1
     LI r3, 16
@@ -20495,6 +20736,7 @@ lpb_f:
     CALL lg_quitar
     CALL lg_poner
     ST r0, r0, LP_ON
+    ST r0, r0, LP_P
     LI r1, 9
     ST r1, r0, DR_SHOW
     LI r1, 14
@@ -20504,6 +20746,7 @@ lpb_f:
     RET
 lpb_no:
     ST r0, r0, LP_ON
+    ST r0, r0, LP_P
     CALL td_limpiar
 lpb_no0:
     LI r1, 1
@@ -20515,6 +20758,10 @@ dr_pieza:                       ; (dr_imprimir, DR_SHOW = 9)
     LI r1, str_lp1
     CALL puts
     LD r5, r0, LP_V
+    MOV r1, r5
+    SHRI r1, 4
+    ST r1, r0, LP_P
+    ANDI r5, 15
     ST r5, r0, DR_SHOW
     JZ r5, drz_m
     LI r1, LP_V+1
@@ -20542,6 +20789,7 @@ drz_y:
     ST r1, r0, LP_ON
     CALL fr_most
     ST r0, r0, LP_ON
+    ST r0, r0, LP_P
     CALL putnl
     POP lr
     RET
@@ -20590,7 +20838,7 @@ LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (
 ;  Sin mapa (0) es la forma de siempre.  tk58 lee estas reglas como de otra cantidad de entradas: no las usa y no se pierden.
 ; =====================================================================
 .equ LG_U,     0xFD70           ; las 24 variables de una compacta, abiertas
-.equ LG_T,     0xFD88           ; copia de FR_B (7) y LP_ON mientras se arma
+.equ LG_T,     0xFD88           ; copia de FR_B (7), LP_ON y LP_P mientras se arma
 
 lg_compacta:                    ; LG_B: si se puede, queda compacta
     PUSH lr
@@ -20610,6 +20858,7 @@ lg_compacta:                    ; LG_B: si se puede, queda compacta
     SEQI r1, 9
     JZ r1, lgk_1
     LD r5, r6, 0                ; la pieza
+    ANDI r5, 15
 lgk_1:
     MOV r1, r5
     ADDI r1, -7
@@ -20683,6 +20932,8 @@ lgr_n:
     CALL copiar
     LD r1, r0, LP_ON
     ST r1, r0, LG_T+7
+    LD r1, r0, LP_P
+    ST r1, r0, LG_T+8
     ST r0, r0, LP_ON
     LD r4, r0, LG_E
     LD r5, r4, 1
@@ -20692,6 +20943,7 @@ lgr_n:
     SEQI r2, 9
     JZ r2, lgr_1
     LD r5, r0, LG_U
+    ANDI r5, 15
     ADDI r1, 1
 lgr_1:
     SEQI r5, 8
@@ -20711,8 +20963,14 @@ lgr_2:
     LD r1, r4, 1
     ANDI r1, 15
     SEQI r1, 9
-    XORI r1, 1
+    JZ r1, lgr_s
+    LD r1, r0, LP_SOLO          ; tk60
     JNZ r1, lgr_s
+    LD r1, r0, LG_U
+    SHRI r1, 4
+    ST r1, r0, LP_P
+    CALL lp_permutar
+    JNZ r1, lgr_x
     LI r1, 1
     ST r1, r0, LP_ON
     LI r1, LG_U+17
@@ -20724,6 +20982,8 @@ lgr_x:
     CALL si_cb
     LD r1, r0, LG_T+7
     ST r1, r0, LP_ON
+    LD r1, r0, LG_T+8
+    ST r1, r0, LP_P
     POP r1
     POP lr
     RET
@@ -20986,6 +21246,8 @@ lgm_l:
     CALL evaluar
     JNZ r1, lgm_l
     CALL validar_prueba
+    JNZ r1, lgm_l
+    CALL lg_partes              ; tk60
     JNZ r1, lgm_l
     LD r4, r0, LG_E             ; sirve: vuelve tambien lo que hace falta para mostrarla
     LD r5, r4, 1

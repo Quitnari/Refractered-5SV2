@@ -237,3 +237,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Las que ya estaban guardadas se convierten solas al arrancar.
 
 `./probar.sh muchas` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk60 (2026-12-25): lo aprendido, con las entradas en otro orden
+- Una regla aprendida como (horas, precio) sirve también con los datos como (precio, horas) o adentro de un problema de 3 entradas.
+- Frenos a las reglas casuales que aparecían con la memoria llena y números chicos.
+
+`./probar.sh orden` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
