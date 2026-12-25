@@ -25,6 +25,10 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  porcentaje) # tk55: el 15% de a (= 150 para 1000) y "a con b% de descuento" (= 225 para 300 25; tk54 no la encontraba)
+     for t in $'1\n30 4\n85 12\n140 21\n215 32\n270 40\n360 54\n455 68\n520 78\n600 90\n710 106\n880 132\n975 146\n\n1000\n\n\n' $'2\n120 15 102\n250 10 225\n80 35 52\n430 22 336\n615 5 585\n900 40 540\n340 18 279\n75 60 30\n510 27 373\n205 12 181\n760 33 510\n990 8 911\n\n300 25\n\n\n'; do
+       echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
+     done; exit 0 ;;
   cortes) # tk54: 1000-3a (tk53 daba (989*a + 8) mod 992) y "si a < 40: a+7, si no 3a"; pide 39 y 40 para asegurar el corte
      for t in $'1\n3 991\n8 976\n14 958\n21 937\n27 919\n36 892\n45 865\n52 844\n60 820\n71 787\n88 736\n97 709\n\n0\n\n\n' $'1\n3 10\n8 15\n14 21\n21 28\n27 34\n36 43\n45 135\n52 156\n60 180\n71 213\n88 264\n97 291\n\n39\n\n40\n\n300\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
@@ -41,6 +45,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

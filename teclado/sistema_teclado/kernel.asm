@@ -9809,6 +9809,10 @@ tk_cg:
     ST r1, r0, MT_SVM
     LD r1, r0, LG_HIT           ; tk54
     ST r1, r0, LG_SVH
+    LI r1, FR_V                 ; tk55
+    LI r2, FR_SV
+    LI r3, 7
+    CALL copiar
     LD r1, r0, DR_SHOW
     ST r1, r0, SG_H2
     LD r1, r0, DR_M1
@@ -9874,6 +9878,10 @@ q3_sv:
     ST r1, r0, TK_MET
     LD r1, r0, LG_SVH           ; tk54
     ST r1, r0, LG_HIT
+    LI r1, FR_SV                ; tk55
+    LI r2, FR_V
+    LI r3, 7
+    CALL copiar
     LD r1, r0, SG_H2
     ST r1, r0, DR_SHOW
     LD r1, r0, SG_D
@@ -10080,13 +10088,19 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     JNZ r1, tkb_fz
     CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
     JZ r1, tkb_okx
-    LD r1, r0, RE_ON            ; tk54: si en esta sesion la regla era de dos rectas, con el ejemplo nuevo se prueba primero
+    LD r1, r0, RE_ON            ; tk54, tk55: el metodo (11 dos rectas, 12 proporcion) que ya sirvio en esta sesion se prueba primero
     JZ r1, tkb_mt
-    LI r1, 11
     ST r1, r0, TK_MET
+    SEQI r1, 12
+    JNZ r1, tkb_fr
     CALL td_rectas
+    JMP tkb_fr2
+tkb_fr:
+    CALL td_frac
+tkb_fr2:
     JZ r1, tkb_okx
     ST r0, r0, TK_MET
+    ST r0, r0, RE_ON            ; ya no cumple: no se insiste
 tkb_mt:
     CALL tk_metodos             ; tk51: si el historial lo pide, primero los metodos deducidos
     JZ r1, tkb_okx
@@ -10143,6 +10157,11 @@ tkb_rd:
     LI r1, 3                    ; (cuenta como td_dir en el historial)
     JMP tkb_met
 tkb_ln:
+    CALL td_frac                ; tk55: porcentajes y proporciones, tambien antes de los modulos
+    JNZ r1, tkb_lf
+    LI r1, 12
+    JMP tkb_met
+tkb_lf:
     CALL td_dir                 ; tk30: constantes y modulo deducidos de los datos
     JNZ r1, tkb_r0
     LI r1, 3                    ; tk51: metodo
@@ -12435,6 +12454,9 @@ dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1,
     LD r1, r0, DR_SHOW
     SEQI r1, 6
     JNZ r1, dr_rectas           ; tk54
+    LD r1, r0, DR_SHOW
+    SEQI r1, 7
+    JNZ r1, dr_frac             ; tk55
 dp_nopoly:
     PUSH lr
     LI r1, str_dr0
@@ -17727,7 +17749,8 @@ tkmt_c:
     SLTI r6, 4                  ; 2..5
     ADD r2, r6
     MOV r6, r5
-    SEQI r6, 11                 ; tk54: dos rectas tambien es deducido
+    ADDI r6, -11                ; tk54, tk55: dos rectas y proporcion tambien son deducidos
+    SLTI r6, 2
     ADD r2, r6
     MOV r6, r5
     SEQI r6, 1
@@ -17750,6 +17773,12 @@ tkmt_c:
     ST r1, r0, MT_M
     CALL td_linea               ; tk54
     JZ r1, tkmt_si
+    LI r1, 12
+    ST r1, r0, MT_M
+    CALL td_frac                ; tk55
+    JZ r1, tkmt_si
+    LI r1, 3
+    ST r1, r0, MT_M
     CALL td_dir
     JZ r1, tkmt_dir
     LI r1, 4
@@ -18369,7 +18398,7 @@ rct_i:
     LI r2, RE_V
     LI r3, 5
     CALL copiar
-    LI r1, 1
+    LI r1, 11
     ST r1, r0, RE_ON
     LD r1, r0, RE_PH
     JZ r1, rct_si
@@ -18448,6 +18477,997 @@ str_re2:    .str ": y = "
 str_re3:    .str "; si no: y = "
 
 ; =====================================================================
+;  tk55: PORCENTAJES Y PROPORCIONES
+;  td_frac:  y = S + K +/- (m*T + c) / d   (division entera), 0 <= c < d, m > 0.  T y S son cuentas simples de las entradas
+;     (a, a*b, a+b, ...; S puede faltar): a*15/100, 9a/5 + 32, 500 - a/3, a + a*b/100, (a+b+c)/3.
+;  Para cada pareja (T, S) y cada d (2..100, 200, 1000): la pendiente entre los dos extremos deja pocos m posibles; para cada m,
+;     cada ejemplo da un intervalo para C:  d*w - m*u <= C <= d*w - m*u + d-1.  Si la interseccion no es vacia, hay regla.
+;  Entre todas gana la mas sencilla (costo: denominador comun, y C = 0, K entero, redondeo o cualquiera).
+;  Con 1 entrada, si otra casi igual de sencilla tambien cumple todo, se pide un ejemplo donde las dos dan distinto.
+; =====================================================================
+.equ FR_U,    0xFB60            ; T de cada ejemplo (hasta 21)
+.equ FR_W,    0xFB80            ; y - S (o S - y)
+.equ FR_NE,   0xFBA0            ; ejemplos (con los reservados)
+.equ FR_R,    0xFBA1            ; fila de fr_tab
+.equ FR_K,    0xFBA2
+.equ FR_LO,   0xFBA3            ; ejemplo con T minimo / maximo
+.equ FR_HI,   0xFBA4
+.equ FR_D,    0xFBA5            ; ancho de T entre extremos ; subida de w
+.equ FR_DW,   0xFBA6
+.equ FR_SG,   0xFBA7
+.equ FR_DD,   0xFBA8            ; d y m en curso
+.equ FR_M,    0xFBA9
+.equ FR_MX,   0xFBAA
+.equ FR_L,    0xFBAB            ; intervalo de C
+.equ FR_H,    0xFBAC
+.equ FR_G,    0xFBAD            ; costo del denominador
+.equ FR_BC,   0xFBAE            ; costo de la mejor
+.equ FR_P,    0xFBAF            ; pasada: 0 busca la mejor ; 1 busca con que ejemplo asegurarla
+.equ FR_SUG,  0xFBB0            ; X+1
+.equ FR_IN,   0xFBB1            ; entrada de fr_pred
+.equ FR_X,    0xFBB2
+.equ FR_Y,    0xFBB3
+.equ FR_B,    0xFBB8            ; la mejor:   T, S, signo, m, d, c, K
+.equ FR_Q,    0xFBC0            ; otra
+.equ FR_V,    0xFBC8            ; la instalada (para mostrarla y guardarla)
+.equ FR_SV,   0xFBD0            ; copia durante una correccion que puede fallar
+.equ FR_A,    0xFBD8            ; (fr_term, fr_emite)
+
+; cuentas: i0 | op1<<2 | i1<<4 | op2<<6 | i2<<8   (op: 0 nada, 1 suma, 2 producto ; i: 0..2 = a, b, c ; 3 = no hay)
+fr_tab:     .word 0, 3,  8, 3,  0xFFFF
+            .word 24, 3,  20, 3,  24, 0,  24, 1,  1, 0,  0, 1,  0xFFFF
+            .word 664, 3,  596, 3,  24, 2,  41, 0,  664, 24,  660, 3,  0xFFFF
+
+fr_val:                         ; r1 = cuenta, r2 = direccion de las entradas -> r1 = valor (usa r3, r4, r5)
+    MOV r3, r1
+    MOV r4, r1
+    ANDI r4, 3
+    LI r1, 0
+    SEQI r4, 3
+    JNZ r4, frv_x
+    MOV r4, r3
+    ANDI r4, 3
+    ADD r4, r2
+    LD r1, r4, 0
+frv_l:
+    SHRI r3, 2
+    MOV r4, r3
+    ANDI r4, 3
+    JZ r4, frv_x
+    MOV r5, r3
+    SHRI r5, 2
+    ANDI r5, 3
+    ADD r5, r2
+    LD r5, r5, 0
+    SHRI r3, 2
+    SEQI r4, 1
+    JNZ r4, frv_s
+    MUL r1, r5
+    JMP frv_l
+frv_s:
+    ADD r1, r5
+    JMP frv_l
+frv_x:
+    RET
+
+fr_fila:                        ; arma FR_U, FR_W de la fila FR_R -> r1 = 0 sirve ; 1 no ; 2 es exacta (una recta en T): la buscan otros
+    PUSH lr
+    ST r0, r0, FR_K
+    ST r0, r0, FR_LO
+    ST r0, r0, FR_HI
+    ST r0, r0, FR_SG
+frf_l:
+    LD r1, r0, FR_K
+    CALL td_ex
+    ST r1, r0, FR_X
+    MOV r2, r1
+    LD r6, r0, FR_R
+    LD r1, r6, 0
+    CALL fr_val
+    LD r7, r0, FR_K
+    ST r1, r7, FR_U
+    MOV r3, r1
+    SHRI r3, 20
+    JNZ r3, frf_no              ; T demasiado grande para no desbordar
+    LD r3, r0, FR_LO
+    LD r3, r3, FR_U
+    MOV r4, r1
+    SLT r4, r3
+    JZ r4, frf_a
+    ST r7, r0, FR_LO
+frf_a:
+    LD r3, r0, FR_HI
+    LD r3, r3, FR_U
+    SLT r3, r1
+    JZ r3, frf_b
+    ST r7, r0, FR_HI
+frf_b:
+    LD r1, r6, 1
+    LD r2, r0, FR_X
+    CALL fr_val
+    LD r2, r0, FR_X
+    LD r3, r0, TD_N
+    ADD r2, r3
+    LD r2, r2, 0
+    SUB r2, r1
+    ST r2, r7, FR_W
+    ADDI r7, 1
+    ST r7, r0, FR_K
+    LD r1, r0, FR_NE
+    SLT r7, r1
+    JNZ r7, frf_l
+    LD r3, r0, FR_LO
+    LD r4, r0, FR_HI
+    LD r1, r4, FR_U
+    LD r2, r3, FR_U
+    SUB r1, r2
+    ST r1, r0, FR_D
+    JZ r1, frf_no
+    LD r1, r4, FR_W
+    LD r2, r3, FR_W
+    SUB r1, r2
+    ST r1, r0, FR_DW
+    SHRI r1, 31
+    JZ r1, frf_d
+    ST r1, r0, FR_SG            ; baja: se trabaja con S - y
+    LD r2, r0, FR_DW
+    LI r1, 0
+    SUB r1, r2
+    ST r1, r0, FR_DW
+    LD r3, r0, FR_NE
+frf_n:
+    ADDI r3, -1
+    LD r2, r3, FR_W
+    LI r1, 0
+    SUB r1, r2
+    ST r1, r3, FR_W
+    JNZ r3, frf_n
+frf_d:                          ; al menos 4 valores distintos de w
+    LI r6, 0
+    LI r3, 0
+frf_e:
+    MOV r4, r3
+    LD r1, r3, FR_W
+frf_f:
+    JZ r4, frf_g
+    ADDI r4, -1
+    LD r2, r4, FR_W
+    SUB r2, r1
+    JZ r2, frf_h
+    JMP frf_f
+frf_g:
+    ADDI r6, 1
+frf_h:
+    ADDI r3, 1
+    MOV r1, r3
+    LD r2, r0, FR_NE
+    SLT r1, r2
+    JNZ r1, frf_e
+    SLTI r6, 4
+    JNZ r6, frf_no
+    LD r1, r0, FR_DW            ; w = m*T + C exacta?
+    LD r2, r0, FR_D
+    MOV r5, r1
+    DIV r1, r2
+    MOV r4, r1
+    MUL r4, r2
+    SUB r4, r5
+    JNZ r4, frf_si
+    LD r3, r0, FR_U
+    MUL r3, r1
+    LD r5, r0, FR_W
+    SUB r5, r3                  ; C
+    LD r6, r0, FR_NE
+frf_i:
+    ADDI r6, -1
+    LD r3, r6, FR_U
+    MUL r3, r1
+    ADD r3, r5
+    LD r4, r6, FR_W
+    SUB r3, r4
+    JNZ r3, frf_si
+    JNZ r6, frf_i
+    LI r1, 2
+    POP lr
+    RET
+frf_si:
+    LI r1, 0
+    POP lr
+    RET
+frf_no:
+    LI r1, 1
+    POP lr
+    RET
+
+fr_den:                         ; prueba el denominador FR_DD con todos sus m
+    PUSH lr
+    LD r5, r0, FR_DD            ; costo: 0 (2..10, 12), 8 (20, 25, 50, 100), 32 (los demas)  + d/8
+    MOV r1, r5
+    SLTI r1, 11
+    MOV r2, r5
+    SEQI r2, 12
+    OR r1, r2
+    LI r2, 0
+    JNZ r1, frd_c
+    LI r2, 8
+    MOV r1, r5
+    SEQI r1, 20
+    JNZ r1, frd_c
+    MOV r1, r5
+    SEQI r1, 25
+    JNZ r1, frd_c
+    MOV r1, r5
+    SEQI r1, 50
+    JNZ r1, frd_c
+    MOV r1, r5
+    SEQI r1, 100
+    JNZ r1, frd_c
+    LI r2, 32
+frd_c:
+    MOV r1, r5
+    SHRI r1, 3
+    ADD r2, r1
+    ST r2, r0, FR_G
+    LD r1, r0, FR_DW            ; m entre (d*dw - (d-1)) / D (hacia arriba) y (d*dw + d-1) / D
+    MUL r1, r5
+    MOV r2, r1
+    ADD r1, r5
+    ADDI r1, -1
+    LD r3, r0, FR_D
+    DIV r1, r3
+    MOV r4, r1
+    SLTI r4, 1024
+    JNZ r4, frd_x
+    LI r1, 1023
+frd_x:
+    ST r1, r0, FR_MX
+    LI r1, 1
+    MOV r4, r5                  ; d*dw <= d-1: desde 1
+    ADDI r4, -1
+    MOV r6, r4
+    SLT r6, r2
+    JZ r6, frd_m0
+    SUB r2, r4
+    ADD r2, r3
+    ADDI r2, -1
+    DIV r2, r3
+    MOV r1, r2
+frd_m0:
+    ST r1, r0, FR_M
+frd_m:
+    LD r1, r0, FR_M
+    LD r2, r0, FR_MX
+    SLT r2, r1
+    JNZ r2, frd_fin
+    LD r5, r0, FR_DD
+    MOV r2, r1
+    MOD r2, r5
+    JZ r2, frd_nx               ; m/d entero: no es una fraccion
+    LI r6, 0                    ; L, H corridos 2^31 para comparar con signo
+    LI r7, 0
+    ADDI r7, -1
+    LI r8, 32768
+    SHLI r8, 16
+    LD r9, r0, FR_NE
+frd_k:
+    ADDI r9, -1
+    LD r2, r9, FR_W
+    MUL r2, r5
+    LD r3, r9, FR_U
+    MUL r3, r1
+    SUB r2, r3
+    ADD r2, r8
+    MOV r3, r6
+    SLT r3, r2
+    JZ r3, frd_k1
+    MOV r6, r2
+frd_k1:
+    ADD r2, r5
+    ADDI r2, -1
+    MOV r3, r2
+    SLT r3, r7
+    JZ r3, frd_k2
+    MOV r7, r2
+frd_k2:
+    MOV r3, r7
+    SLT r3, r6
+    JNZ r3, frd_nx              ; interseccion vacia
+    JNZ r9, frd_k
+    SUB r6, r8
+    SUB r7, r8
+    ST r6, r0, FR_L
+    ST r7, r0, FR_H
+    CALL fr_ces
+frd_nx:
+    LD r1, r0, FR_M
+    ADDI r1, 1
+    ST r1, r0, FR_M
+    JMP frd_m
+frd_fin:
+    POP lr
+    RET
+
+fr_fdiv:                        ; r1 = C (con signo) -> r1 = C div d hacia abajo, r2 = resto 0..d-1   (d = FR_DD)
+    LD r2, r0, FR_DD
+    LI r3, 32768
+    SHLI r3, 16
+    DIV r3, r2                  ; B: C + d*B no es negativo
+    MOV r4, r3
+    MUL r4, r2
+    ADD r4, r1
+    MOV r1, r4
+    DIV r1, r2
+    MOD r4, r2
+    SUB r1, r3
+    MOV r2, r4
+    RET
+
+fr_ces:                         ; los C sencillos del intervalo [FR_L, FR_H]
+    PUSH lr
+    ST r0, r0, FR_Y             ; 1 = ya hubo alguno sencillo
+    LD r1, r0, FR_H
+    CALL fr_fdiv
+    LD r3, r0, FR_H
+    LD r4, r0, FR_L
+    SUB r3, r4
+    SLT r3, r2
+    JNZ r3, frc_r               ; no hay multiplo de d
+    LI r3, 1
+    ST r3, r0, FR_Y
+    LI r2, 0
+    JZ r1, frc_1                ; C = 0
+    MOV r3, r1
+    SEQI r3, 1
+    JZ r3, frc_2
+    LD r3, r0, FR_DD            ; C = d y tambien C = d-1: antes el redondeo para arriba
+    LD r4, r0, FR_L
+    SUB r3, r4
+    LI r2, 8
+    JZ r3, frc_1
+    LI r2, 20
+    JMP frc_1
+frc_2:
+    LI r2, 8
+frc_1:
+    LD r3, r0, FR_DD
+    MUL r1, r3
+    CALL fr_cand
+frc_r:                          ; C = d/2 (redondeo al mas cercano) y C = d-1 (para arriba)
+    LD r1, r0, FR_DD
+    SHRI r1, 1
+    CALL frc_t
+    LD r1, r0, FR_DD
+    ADDI r1, -1
+    CALL frc_t
+    LD r1, r0, FR_Y
+    JNZ r1, frc_x
+    LD r1, r0, FR_G             ; cualquier C: solo con d = 2..10 y 12 (con mas, encajaba (41*a + 6)/50 donde era a/2 + a/3)
+    SLTI r1, 8
+    JZ r1, frc_x
+    LD r1, r0, FR_L             ; el mas cercano a 0, y el otro extremo un poco mas caro
+    LD r3, r0, FR_H
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, frc_p
+    MOV r2, r1
+    MOV r1, r3
+    MOV r3, r2
+frc_p:
+    ST r3, r0, FR_X
+    LI r2, 32
+    CALL fr_cand
+    LD r1, r0, FR_X
+    LI r2, 36
+    CALL fr_cand
+frc_x:
+    POP lr
+    RET
+frc_t:                          ; r1 = C >= 0: si esta en el intervalo, candidato
+    LD r2, r0, FR_H
+    MOV r3, r2
+    SHRI r3, 31
+    JNZ r3, frc_tx
+    SLT r2, r1
+    JNZ r2, frc_tx
+    LD r2, r0, FR_L
+    MOV r3, r2
+    SHRI r3, 31
+    JNZ r3, frc_ts
+    MOV r3, r1
+    SLT r3, r2
+    JNZ r3, frc_tx
+frc_ts:
+    LI r2, 1
+    ST r2, r0, FR_Y
+    LI r2, 16
+    JMP fr_cand
+frc_tx:
+    RET
+
+fr_cand:                        ; r1 = C, r2 = costo de C
+    PUSH lr
+    JZ r1, frn_0
+    LD r3, r0, FR_NE            ; con menos de 8 ejemplos, solo m*T/d sin nada sumado
+    SLTI r3, 8
+    JNZ r3, frn_x
+frn_0:
+    LD r3, r0, FR_G
+    ADD r2, r3
+    LD r3, r0, FR_BC
+    LD r4, r0, FR_P
+    JNZ r4, frn_2
+    MOV r4, r2
+    SLT r4, r3
+    JZ r4, frn_x
+    ST r2, r0, FR_BC
+    LI r7, FR_B
+    CALL fr_arma
+    JMP frn_x
+frn_2:                          ; 2a pasada: otra casi igual de sencilla: ?donde da distinto?
+    LD r4, r0, FR_SUG
+    JNZ r4, frn_x
+    ADDI r3, 21
+    SLT r2, r3
+    JZ r2, frn_x
+    LI r7, FR_Q
+    CALL fr_arma
+    LI r9, 0
+frn_l:
+    LD r1, r9, fr_xs            ; 100, 1000, 10000 y despues 1..255
+    MOV r2, r9
+    SLTI r2, 3
+    JNZ r2, frn_p
+    MOV r1, r9
+    ADDI r1, -2
+frn_p:
+    ST r1, r0, FR_IN
+    LI r7, FR_B
+    CALL fr_pred
+    ST r1, r0, FR_K
+    LI r7, FR_Q
+    CALL fr_pred
+    LD r2, r0, FR_K
+    MOV r3, r1
+    SUB r3, r2
+    JZ r3, frn_n
+    LI r3, 60000                ; las dos tienen que ser respuestas que se puedan escribir
+    SLT r1, r3
+    SLT r2, r3
+    AND r1, r2
+    JZ r1, frn_n
+    LD r1, r0, FR_IN
+    ADDI r1, 1
+    ST r1, r0, FR_SUG
+    JMP frn_x
+frn_n:
+    ADDI r9, 1
+    MOV r1, r9
+    SLTI r1, 258
+    JNZ r1, frn_l
+frn_x:
+    POP lr
+    RET
+fr_xs:      .word 100, 1000, 10000
+
+fr_arma:                        ; r1 = C, r7 = destino: T, S, signo, m, d, c, K
+    PUSH lr
+    CALL fr_fdiv
+    ST r2, r7, 5
+    LD r3, r0, FR_SG
+    ST r3, r7, 2
+    JZ r3, fra_p
+    LI r3, 0
+    SUB r3, r1
+    MOV r1, r3
+fra_p:
+    ST r1, r7, 6
+    LD r3, r0, FR_R
+    LD r1, r3, 0
+    ST r1, r7, 0
+    LD r1, r3, 1
+    ST r1, r7, 1
+    LD r1, r0, FR_M
+    ST r1, r7, 3
+    LD r1, r0, FR_DD
+    ST r1, r7, 4
+    POP lr
+    RET
+
+fr_pred:                        ; r7 = regla (1 entrada, en FR_IN) -> r1 = lo que responde
+    PUSH lr
+    LD r1, r7, 0
+    LI r2, FR_IN
+    CALL fr_val
+    LD r2, r7, 3
+    MUL r1, r2
+    LD r2, r7, 5
+    ADD r1, r2
+    LD r2, r7, 4
+    DIV r1, r2
+    LD r2, r7, 6
+    LD r3, r7, 2
+    JZ r3, frp_s
+    SUB r2, r1
+    MOV r1, r2
+    POP lr
+    RET
+frp_s:
+    ADD r1, r2
+    POP lr
+    RET
+
+fr_todas:                       ; recorre filas y denominadores -> r1 = 0 ; 2 = hay una exacta
+    PUSH lr
+    LI r1, fr_tab
+    LD r2, r0, TD_N
+    ADDI r2, -1
+    JZ r2, frt_f0
+    ADDI r1, 5
+    ADDI r2, -1
+    JZ r2, frt_f0
+    ADDI r1, 13
+frt_f0:
+    ST r1, r0, FR_R
+frt_f:
+    LD r1, r0, FR_R
+    LD r1, r1, 0
+    LI r2, 65535
+    SUB r1, r2
+    JZ r1, frt_ok
+    CALL fr_fila
+    MOV r2, r1
+    SEQI r2, 2
+    JNZ r2, frt_x
+    JNZ r1, frt_n
+    LI r1, 2
+frt_d:
+    ST r1, r0, FR_DD
+    CALL fr_den
+    LD r1, r0, FR_DD
+    ADDI r1, 1
+    MOV r2, r1
+    SLTI r2, 101
+    JNZ r2, frt_d
+    MOV r2, r1                  ; despues de 100: 200 y 1000
+    SEQI r2, 101
+    LI r1, 200
+    JNZ r2, frt_d
+    LD r2, r0, FR_DD
+    SEQI r2, 200
+    LI r1, 1000
+    JNZ r2, frt_d
+frt_n:
+    LD r1, r0, FR_R
+    ADDI r1, 2
+    ST r1, r0, FR_R
+    JMP frt_f
+frt_ok:
+    LI r1, 0
+frt_x:
+    POP lr
+    RET
+
+fr_carga:                       ; r1 = cuenta (sin 3), r2 = registro: agrega las instrucciones que la dejan en el registro (temporal r2)
+    PUSH lr
+    ST r1, r0, FR_A
+    ST r2, r0, FR_A+1
+    MOV r4, r1
+    ANDI r4, 3
+    ADDI r4, CH
+    LI r1, OP_LD
+    LI r3, 0
+    CALL emit_i
+fre_l:
+    LD r1, r0, FR_A
+    SHRI r1, 2
+    ST r1, r0, FR_A
+    MOV r2, r1
+    ANDI r2, 3
+    JZ r2, fre_x
+    SHRI r1, 2
+    ANDI r1, 3
+    MOV r4, r1
+    ADDI r4, CH
+    LI r1, OP_LD
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LD r3, r0, FR_A
+    MOV r2, r3
+    SHRI r2, 2
+    ST r2, r0, FR_A
+    ANDI r3, 3
+    LI r1, OP_ADD
+    SEQI r3, 1
+    JNZ r3, fre_o
+    LI r1, OP_MUL
+fre_o:
+    LD r2, r0, FR_A+1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    JMP fre_l
+fre_x:
+    POP lr
+    RET
+
+fr_inst:                        ; instala FR_B -> r1 = 0 si vale
+    PUSH lr
+    LI r1, 7
+    ST r1, r0, DR_NEXT
+    CALL td_limpiar
+    ST r0, r0, PRO_N
+    LD r1, r0, FR_B
+    LI r2, 1
+    CALL fr_carga               ; r1 = T
+    LD r4, r0, FR_B+3
+    MOV r1, r4
+    SEQI r1, 1
+    JNZ r1, fri_c
+    LI r1, OP_MULI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+fri_c:
+    LD r4, r0, FR_B+5
+    JZ r4, fri_d
+    LI r1, OP_ADDI
+    LI r2, 1
+    LI r3, 0
+    CALL emit_i
+fri_d:
+    LD r4, r0, FR_B+4
+    LI r1, OP_LI
+    LI r2, 2
+    LI r3, 0
+    CALL emit_i
+    LI r1, OP_DIV
+    LI r2, 1
+    LI r3, 2
+    LI r4, 0
+    CALL emit_i
+    LD r1, r0, FR_B+2
+    JNZ r1, fri_r
+    LD r1, r0, FR_B+1           ; + : r1 = r1 + S + K
+    SEQI r1, 3
+    JNZ r1, fri_k
+    LD r1, r0, FR_B+1
+    LI r2, 3
+    CALL fr_carga
+    LI r1, OP_ADD
+    LI r2, 1
+    LI r3, 3
+    LI r4, 0
+    CALL emit_i
+fri_k:
+    LI r1, 1
+    LD r2, r0, FR_B+6
+    MOV r3, r2                  ; |K| entra en 16 bits?
+    LI r4, 65535
+    ADD r3, r4
+    SHRI r3, 17
+    JNZ r3, fri_no
+    CALL re_emite
+    JMP di_f
+fri_r:                          ; - : r3 = S + K ; r1 = r3 - r1
+    LD r4, r0, FR_B+6
+    LD r1, r0, FR_B+1
+    SEQI r1, 3
+    JZ r1, fri_s
+    MOV r1, r4                  ; sin S: K en 0..65535
+    SHRI r1, 16
+    JNZ r1, fri_no
+    LI r1, OP_LI
+    JMP fri_e
+fri_s:
+    LD r1, r0, FR_B+1
+    LI r2, 3
+    CALL fr_carga
+    LD r4, r0, FR_B+6
+    JZ r4, fri_u
+    LI r1, 32768
+    ADD r1, r4
+    SHRI r1, 16
+    JNZ r1, fri_no
+    LI r1, OP_ADDI
+fri_e:
+    LI r2, 3
+    LI r3, 0
+    CALL emit_i
+fri_u:
+    LI r1, OP_SUB
+    LI r2, 3
+    LI r3, 1
+    LI r4, 0
+    CALL emit_i
+    LI r1, OP_MOV
+    LI r2, 1
+    LI r3, 3
+    LI r4, 0
+    CALL emit_i
+    JMP di_f
+fri_no:
+    LI r1, 1
+    POP lr
+    RET
+
+td_frac:                        ; -> r1 = 0 si instalo una proporcion
+    PUSH lr
+    LD r1, r0, CL_SUB
+    SEQI r1, 1
+    JNZ r1, frz_no              ; partes de la cruz: no (no guardan como se muestra)
+    CALL base_mision
+    ST r1, r0, TD_B
+    LD r2, r1, 1
+    ST r2, r0, TD_N
+    SLTI r2, 4
+    JZ r2, frz_no
+    LD r2, r1, 2
+    ST r2, r0, TD_NT
+    LD r3, r1, 3
+    ADD r3, r2
+    ST r3, r0, FR_NE
+    SLTI r2, 5
+    JNZ r2, frz_no
+    ST r0, r0, FR_P
+    ST r0, r0, FR_SUG
+    LI r1, 9999
+    ST r1, r0, FR_BC
+    CALL fr_todas
+    JNZ r1, frz_no
+    LD r1, r0, FR_BC
+    LI r2, 9999
+    SUB r1, r2
+    JZ r1, frz_no
+    LD r1, r0, TD_N
+    SEQI r1, 1
+    JZ r1, frz_i
+    LD r1, r0, CL_SUB
+    JNZ r1, frz_i
+    LI r1, 1
+    ST r1, r0, FR_P
+    CALL fr_todas
+frz_i:
+    CALL fr_inst
+    JNZ r1, frz_no
+    LI r1, FR_B
+    LI r2, FR_V
+    LI r3, 7
+    CALL copiar
+    LD r1, r0, CL_SUB
+    JNZ r1, frz_si
+    LI r1, 12                   ; tras una correccion se prueba primero
+    ST r1, r0, RE_ON
+    LD r1, r0, FR_SUG
+    JZ r1, frz_si
+    LD r2, r0, RE_NH            ; hasta 4 sugerencias por sesion (contador comun con td_rectas)
+    MOV r3, r2
+    SLTI r3, 4
+    JZ r3, frz_si
+    ADDI r2, 1
+    ST r2, r0, RE_NH
+    ST r1, r0, TK_HINT
+frz_si:
+    LI r1, 0
+    POP lr
+    RET
+frz_no:
+    LI r1, 1
+    POP lr
+    RET
+
+fr_let:                         ; r1 = 0..2: imprime a, b o c
+    ADDI r1, 97
+    JMP putc
+
+fr_ver:                         ; r1 = cuenta: la imprime
+    PUSH lr
+    ST r1, r0, FR_A
+    SHRI r1, 6                  ; (a + b)*c
+    ANDI r1, 3
+    SEQI r1, 2
+    LD r3, r0, FR_A
+    SHRI r3, 2
+    ANDI r3, 3
+    SEQI r3, 1
+    AND r1, r3
+    ST r1, r0, FR_A+1
+    JZ r1, frw_a
+    LI r1, 40
+    CALL putc
+frw_a:
+    LD r1, r0, FR_A
+    ANDI r1, 3
+    CALL fr_let
+frw_l:
+    LD r1, r0, FR_A
+    SHRI r1, 2
+    ST r1, r0, FR_A
+    ANDI r1, 3
+    JZ r1, frw_x
+    SEQI r1, 1
+    JZ r1, frw_p
+    LI r1, str_drp
+    CALL puts
+    JMP frw_i
+frw_p:
+    LI r1, 42
+    CALL putc
+frw_i:
+    LD r1, r0, FR_A
+    SHRI r1, 2
+    ST r1, r0, FR_A
+    ANDI r1, 3
+    CALL fr_let
+    LD r1, r0, FR_A+1
+    JZ r1, frw_l
+    ST r0, r0, FR_A+1
+    LI r1, 41
+    CALL putc
+    JMP frw_l
+frw_x:
+    POP lr
+    RET
+
+fr_mt:                          ; r5 = c total: imprime  m*T/d  o  (m*T + c)/d
+    PUSH lr
+    ST r5, r0, FR_X
+    JZ r5, frm_1
+    LI r1, 40
+    CALL putc
+frm_1:
+    LD r1, r0, FR_V+3
+    ST r0, r0, FR_Y
+    SEQI r1, 1
+    JNZ r1, frm_2
+    LD r1, r0, FR_V+3
+    CALL putn
+    LI r1, 42
+    CALL putc
+    LI r1, 1
+    ST r1, r0, FR_Y
+frm_2:                          ; T entre parentesis si es una suma y se multiplica o se divide
+    LD r1, r0, FR_X
+    LD r2, r0, FR_Y
+    SEQI r1, 0
+    OR r1, r2
+    LD r2, r0, FR_V
+    MOV r3, r2
+    SEQI r2, 20
+    SEQI r3, 596
+    OR r2, r3
+    AND r1, r2
+    ST r1, r0, FR_Y
+    JZ r1, frm_3
+    LI r1, 40
+    CALL putc
+frm_3:
+    LD r1, r0, FR_V
+    CALL fr_ver
+    LD r1, r0, FR_Y
+    JZ r1, frm_4
+    LI r1, 41
+    CALL putc
+frm_4:
+    LD r1, r0, FR_X
+    JZ r1, frm_5
+    CALL dpp_s
+    LI r1, 41
+    CALL putc
+frm_5:
+    LI r1, 47
+    CALL putc
+    LD r1, r0, FR_V+4
+    CALL putn
+    POP lr
+    RET
+
+dr_frac:                        ; (dr_imprimir, DR_SHOW = 7)
+    PUSH lr
+    LI r1, str_dr0
+    CALL puts
+    LD r1, r0, FR_V+2
+    JNZ r1, frs_s
+    LD r1, r0, FR_V+1
+    SEQI r1, 3
+    JZ r1, frs_s
+    LD r5, r0, FR_V+5           ; sin S y sumando:  m*T/d + K  o  (m*T + C)/d
+    JZ r5, frs_k
+    LD r1, r0, FR_V+6
+    LD r2, r0, FR_V+4
+    MUL r1, r2
+    ADD r5, r1
+    CALL fr_mt
+    JMP frs_p
+frs_k:
+    CALL fr_mt
+    LD r1, r0, FR_V+6
+    CALL dpp_s
+    JMP frs_p
+frs_s:                          ; S + K +/- fraccion
+    LD r1, r0, FR_V+1
+    SEQI r1, 3
+    JNZ r1, frs_n
+    LD r1, r0, FR_V+1
+    CALL fr_ver
+    LD r1, r0, FR_V+6
+    CALL dpp_s
+    JMP frs_g
+frs_n:
+    LD r1, r0, FR_V+6
+    CALL putn
+frs_g:
+    LI r1, str_drp
+    LD r2, r0, FR_V+2
+    JZ r2, frs_h
+    LI r1, str_drn
+frs_h:
+    CALL puts
+    LD r5, r0, FR_V+5
+    CALL fr_mt
+frs_p:                          ; si es un porcentaje de una entrada (justo o redondeado), se dice
+    LD r1, r0, FR_V
+    SLTI r1, 3
+    JZ r1, frs_x
+    LD r1, r0, FR_V+6           ; sin nada sumado
+    LD r2, r0, FR_V+1
+    ADDI r2, -3
+    OR r1, r2
+    LD r2, r0, FR_V+2
+    OR r1, r2
+    JNZ r1, frs_x
+    LD r2, r0, FR_V+4
+    MOV r1, r2
+    SLTI r1, 4
+    JNZ r1, frs_x
+    LI r1, 100
+    MOD r1, r2
+    JNZ r1, frs_x
+    LD r1, r0, FR_V+5           ; c = 0, d/2 o d-1
+    JZ r1, frs_q
+    MOV r3, r1
+    ADDI r3, 1
+    SUB r3, r2
+    JZ r3, frs_q
+    SHRI r2, 1
+    SUB r1, r2
+    JNZ r1, frs_x
+frs_q:
+    LI r1, str_fr1
+    CALL puts
+    LI r1, 100
+    LD r2, r0, FR_V+4
+    DIV r1, r2
+    LD r2, r0, FR_V+3
+    MUL r1, r2
+    CALL putn
+    LI r1, str_fr2
+    CALL puts
+    LD r1, r0, FR_V
+    CALL fr_let
+    LD r2, r0, FR_V+5
+    JZ r2, frs_c
+    LI r1, str_fr3
+    ADDI r2, 1
+    LD r3, r0, FR_V+4
+    SUB r2, r3
+    JZ r2, frs_r                ; c = d-1: para arriba
+    LI r1, str_fr4
+frs_r:
+    CALL puts
+frs_c:
+    LI r1, 41
+    CALL putc
+frs_x:
+    CALL putnl
+    POP lr
+    RET
+str_fr1:    .str "   ("
+str_fr2:    .str "% de "
+str_fr3:    .str ", redondeado para arriba"
+str_fr4:    .str ", redondeado"
+
+; =====================================================================
 ;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
 ;  pasos), se guardan sus modulos y las variables con que se muestra, en PERS+672..799 (en el modo teclado no se usaba).
 ;  LG = palabras usadas (0..127); desde LG_D, las reglas seguidas, de la que hace mas que no se usa a la mas reciente:
@@ -18475,6 +19495,7 @@ LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (
             .word Q3_M0, 7, 0, 0                ; 4 td_q3
             .word DQ_I, 5, 0, 0                 ; 5 td_per
             .word RE_V, 5, 0, 0                 ; 6 td_rectas (tk54)
+            .word FR_V, 7, 0, 0                 ; 7 td_frac (tk55)
 
 lg_armar:                       ; la regla instalada -> LG_B ; r1 = largo (0 = no se puede)
     PUSH lr
@@ -18506,7 +19527,7 @@ lga_n:
     ST r7, r0, LG_B+2
     LD r1, r0, DR_SHOW
     MOV r2, r1
-    SLTI r2, 7
+    SLTI r2, 8
     JZ r2, lga_no               ; tk54: una forma de mostrarse que LG_V no tiene
     LD r2, r0, TK_NIN
     SHLI r2, 4
@@ -18690,7 +19711,7 @@ lgm_b:
     JNZ r1, lgm_l               ; otra cantidad de entradas
     LD r1, r4, 1
     ANDI r1, 15
-    SLTI r1, 7
+    SLTI r1, 8
     JZ r1, lgm_l
     LI r3, NSLOT
 lgm_c:

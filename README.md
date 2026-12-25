@@ -206,3 +206,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Encuentra reglas de dos tramos: `si a < 40: y = a + 7; si no: y = 3*a`, `|a-50|`, tarifas con recargo. Si los ejemplos no fijan el corte, pide probar con un número del medio.
 
 `./probar.sh cortes` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk55 (2026-12-24): porcentajes y proporciones
+- Encuentra reglas con porcentajes y divisiones: "15% de a", "a con b% de descuento", `9*a/5 + 32`, promedios, redondeos. Si es un porcentaje, lo dice.
+- Con 1 entrada, si los ejemplos no alcanzan para elegir entre dos reglas parecidas, pide probar con un número que las distingue.
+
+`./probar.sh porcentaje` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
