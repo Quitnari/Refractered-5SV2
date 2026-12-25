@@ -769,3 +769,39 @@ Caso, medido antes de implementar: enseñando 8 reglas largas seguidas en el mis
 **Tamaño:** 15436 → 15383 palabras (quedan 1001). NO probado todavía en PC real.
 
 `./probar.sh muchas` lo muestra.
+
+## tk60: lo aprendido sirve también con las entradas en otro orden (2026-12-25)
+Caso, medido antes de implementar: con las horas extra aprendidas como (horas, precio), "horas extra menos 10%" con los datos como (precio, horas) no salía, ni `(c, horas, precio) menos c%`. La pieza usaba siempre las primeras entradas, en el orden en que se aprendió.
+
+**Qué hace.** `lp_buscar` prueba cada regla larga con las entradas en todos los órdenes (2 con dos entradas, 6 con tres). Al elegir una, cambia los canales que leen sus módulos y la muestra con las letras del problema nuevo:
+
+    uso una regla que ya sabia (x = lo que da esta):
+    deducida de los datos: y = max(b*c, 3*b*c/2 - 20*c)
+    y con eso: y = x - x*a/100
+
+- La misma regla con las entradas cambiadas sale como `y = x`.
+- El orden se guarda con la regla, sin ocupar más lugar.
+- Las reglas que se muestran por sus módulos también se pueden reordenar, salvo las que usan bucles o piezas de la biblioteca.
+
+**Frenos a las reglas casuales** (aparecían con la memoria llena y números chicos):
+- con una pieza y menos de 8 ejemplos, no se suma nada a una fracción (`2a` salía `a - 15 + x/2`);
+- una proporción sirve de pieza solo si su fracción cambia en 5 o más entre los ejemplos (`b - b*a/100` con números chicos es casi `b`);
+- un condicional se reconoce de la memoria solo si los ejemplos usan sus dos partes (con `a` de 0 a 8, `y = a` se reconocía como "a menos el impuesto").
+
+**Medición.**
+- Banco AN (escrito antes de implementar): 10 de 10 (tk59: 4), y las 10 se reconocen la segunda vez.
+- Al azar, con las entradas mezcladas: 38 de 40 (tk59: 20), con menos de la mitad de los pasos.
+- 699 sesiones contra tk59: con disco nuevo, idénticas; con 10 reglas aprendidas, mismas respuestas, y las 2 que se muestran distinto son dos casuales que ya no salen.
+- 128 sesiones con números chicos y la memoria llena: ninguna usa una pieza de más (tk59: 5).
+- QEMU con BIOS, 4 arranques.
+
+**Límites:**
+- Una regla que ya tiene una pieza adentro sigue sin usarse como pieza de otra.
+- Las reglas `deducida` de máximos, polinomios y tablas se usan de pieza solo en su orden.
+- No conviene volver a tk59 con un disco usado en tk60: las reglas con el orden cambiado no las entiende, y alguna puede mostrarla o contestarla mal.
+
+**Ensamblador:** ahora se detiene si dos cosas caen en la misma palabra (por ejemplo, si el autotest no entra en el sector 0).
+
+**Tamaño:** 15383 → 15619 palabras (quedan 765). NO probado todavía en PC real.
+
+`./probar.sh orden` lo muestra.

@@ -58,6 +58,13 @@ def reg(tok):
     return int(m.group(1))
 
 
+class Imagen(dict):
+    def __setitem__(self, k, v):            # dos cosas en la misma palabra (p. ej. un .org que se queda corto)
+        if k in self:
+            raise Error(f"la palabra {k} ya estaba ocupada")
+        super().__setitem__(k, v)
+
+
 class Ensamblador:
     def __init__(self, defs=None):
         self.etq, self.equs, self.defs = {}, {}, defs or {}
@@ -183,7 +190,7 @@ class Ensamblador:
         return (OPN[op] << 24) | (rd << 20) | (rs << 16) | (imm & 0xFFFF)
 
     def pasada2(self):
-        img = {}
+        img = Imagen()
         for n, pc, op, resto in self.items:
             try:
                 if op == ".word":
