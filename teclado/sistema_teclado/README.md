@@ -644,3 +644,26 @@ Caso, medido antes de implementar:
 - Si confirmás justo el número que te sugirió, vuelve a buscar con ese ejemplo: hay que confirmar una respuesta más para que la guarde (ya era así con las otras sugerencias).
 
 **Tamaño:** 12844 → 13434 palabras (quedan 2950). NO probado todavía en PC real.
+
+## tk55: porcentajes y proporciones (2026-12-24)
+Caso, medido antes de implementar: "a con 22% de IVA", `9a/5 + 32`, el 15% redondeado, `500 - a/3`, "a con b% de descuento" y `a*b*c/100` no salían. Otras (`15% de a`, `a*b/100`) salían, pero tarde y armadas con varios pasos.
+
+**Qué hace.** `td_frac` busca `y = S ± (m*T + c) / d + K`, con la división que se queda con la parte entera:
+- T y S son cuentas simples de las entradas: `a`, `a*b`, `a + b`, `a*b*c`...; S puede faltar. El denominador d va de 2 a 100, y también 200 y 1000.
+- Cada ejemplo limita qué valores de c sirven. Si queda alguno que cumple con todos los ejemplos, hay regla. Entre las posibles elige la más sencilla.
+- Con 1 entrada, si otra regla casi igual de sencilla también cumple todo, te pide probar con un número donde las dos dan distinto (hasta 4 veces).
+- Si es un porcentaje, lo dice: `y = 61*a/50   (122% de a)`.
+- Va después de la búsqueda común y antes de los módulos. Tras una corrección se prueba primero. Entra en el historial de métodos (12) y en la memoria de reglas largas.
+
+**Medición.**
+- Banco AI (escrito antes de implementar): 24 de 24 reglas (tk54: 15). Las 10 de control responden igual y las 4 sin regla salen idénticas.
+- Reglas al azar: con 1 entrada, 118 de 120 bien del todo (tk54: 60); con 2 entradas, 40 de 40 (tk54: 24).
+- 699 sesiones contra tk54 con disco nuevo: 696 idénticas; las otras 3 dan las mismas respuestas y se muestran de otra forma.
+- QEMU con BIOS: encuentra `a - a*b/100`, la guarda y en el arranque siguiente la reconoce.
+
+**Límites:**
+- Con menos de 8 ejemplos solo acepta `m*T/d`, sin nada sumado.
+- Con números chicos puede faltar información: el 33% de a y `(a-1)/3` dan lo mismo en muchos ejemplos.
+- Con 2 o 3 entradas no pide ejemplos.
+
+**Tamaño:** 13434 → 14375 palabras (quedan 2009). NO probado todavía en PC real.
