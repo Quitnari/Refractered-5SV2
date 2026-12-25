@@ -715,3 +715,30 @@ Caso, medido antes de implementar: horas extra ("a horas a b pesos; lo que pasa 
 - Las reglas de dos rectas guardadas con tk54 a tk56 se vuelven a buscar una vez.
 
 **Tamaño:** 15251 → 15080 palabras (quedan 1304). NO probado todavía en PC real.
+
+## tk58: lo aprendido sirve de pieza para reglas nuevas (2026-12-25)
+Caso, medido antes de implementar: después de aprender las horas extra, "horas extra menos 10%" o "menos c% de aportes" no salían. Las reglas cortas aprendidas ya se usaban como pasos de otras; las largas (condicionales, porcentajes, tarifas), no.
+
+**Qué hace.** `lp_buscar` toma cada regla larga guardada, calcula lo que da en cada ejemplo (x) y prueba con x como una entrada más: `x - x/10`, `x + 200`, `a - x`, `x*c`, `x - x*c/100`... La muestra así:
+
+    uso una regla que ya sabia (x = lo que da esta):
+    deducida de los datos: si a < 40: y = a*b; si no: y = 3*a*b/2 - 20*b
+    y con eso: y = x - x*c/100
+
+- La pieza puede tener menos entradas que el problema nuevo.
+- Un condicional sirve de pieza solo si los ejemplos nuevos usan sus dos partes. Si son todos con a < 40, las horas extra son `a*b`, y la regla nueva no tiene por qué tener el corte.
+- La regla nueva se guarda entera, con su pieza adentro, y la pieza usada pasa a ser la más reciente.
+
+**Medición.**
+- Banco AL (escrito antes de implementar), dos sesiones en el mismo disco: 8 de 10 (tk57: 1). Las otras 2 heredan un corte mal aprendido en la primera sesión.
+- Al azar: 35 de 40 (tk57: 10), con menos de la mitad de los pasos.
+- 699 sesiones contra tk57, con disco nuevo y con cuatro reglas largas aprendidas: idénticas.
+- QEMU con BIOS, 3 arranques: aprende las horas extra, las usa como pieza y reconoce la regla nueva.
+
+**Límites:**
+- La pieza usa las primeras entradas, en el mismo orden en que se aprendió.
+- Una regla que ya tiene una pieza adentro no se usa como pieza de otra.
+- Si la pieza se aprendió con el corte mal puesto, la regla nueva lo hereda.
+- La memoria larga es de 127 palabras: con reglas así entran unas 2 a 4.
+
+**Tamaño:** 15080 → 15436 palabras (quedan 948). NO probado todavía en PC real.

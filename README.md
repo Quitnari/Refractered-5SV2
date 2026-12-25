@@ -225,3 +225,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - El código ocupa menos que en tk56, aunque hace más.
 
 `./probar.sh tarifa` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk58 (2026-12-25): lo aprendido sirve de pieza para reglas nuevas
+- Las reglas largas que ya aprendió (horas extra, descuentos, impuestos por tramos) se usan para armar otras: "horas extra menos c% de aportes", "lo que queda después del impuesto".
+- La muestra con su pieza: `uso una regla que ya sabia (x = ...)` y después `y = x - x*c/100`.
+
+`./probar.sh pieza` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
