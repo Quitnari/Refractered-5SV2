@@ -218,3 +218,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Para asegurar el corte pide probar con un ejemplo, ahora también con 2 entradas. Si la regla es el mayor o el menor de dos cuentas, la muestra como `max(...)` o `min(...)`.
 
 `./probar.sh tramos` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk57 (2026-12-25): tarifas por tramos y más lugar
+- Encuentra tarifas que cambian solo en lo que pasa de un corte: horas extra, "desde 10 unidades, a mitad de precio". El corte sale solo, sin preguntar.
+- Los condicionales y topes con 1 entrada salen más rápido, y los topes ahora se recuerdan.
+- El código ocupa menos que en tk56, aunque hace más.
+
+`./probar.sh tarifa` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

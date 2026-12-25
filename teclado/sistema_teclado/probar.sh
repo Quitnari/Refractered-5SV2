@@ -25,6 +25,10 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  tarifa) # tk57: horas extra al 50% desde 40 (= 1200 para 40 30 y 1650 para 50 30) y "desde 10 unidades, a mitad de precio" (= 400 para 30 20)
+     for t in $'2\n12 30 360\n48 25 1300\n35 18 630\n55 40 2500\n20 55 1100\n60 12 840\n38 70 2660\n44 33 1518\n8 90 720\n52 21 1218\n27 45 1215\n70 16 1360\n33 62 2046\n65 50 3875\n\n40 30\n\n50 30\n\n\n' $'2\n3 30 90\n12 25 275\n5 18 90\n14 40 480\n7 55 385\n10 12 120\n2 70 140\n16 33 429\n6 90 540\n11 21 220\n8 45 360\n18 17 238\n4 62 248\n9 51 459\n\n30 20\n\n\n'; do
+       echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
+     done; exit 0 ;;
   tramos) # tk56: "si a > 100, a con b% de descuento; si no, a" (pide 99, 100 y 101 para asegurar el corte) y "envio gratis desde 500"
      for t in $'2\n30 20 30\n45 10 45\n60 35 60\n72 8 72\n85 50 85\n98 15 98\n120 15 102\n150 40 90\n210 12 185\n260 25 195\n340 18 279\n430 22 336\n615 5 585\n900 40 540\n\n99 20\n\n100 20\n100\n101 20\n\n500 30\n\n\n' $'2\n2 30 110\n3 45 185\n5 60 350\n7 22 204\n4 80 370\n9 38 392\n12 15 230\n14 70 980\n16 33 528\n11 90 990\n20 41 820\n25 64 1600\n18 27 536\n30 55 1650\n\n40 60\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
@@ -49,6 +53,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
