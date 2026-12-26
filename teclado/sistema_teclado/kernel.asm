@@ -515,6 +515,18 @@ puts_c:
     MOV r1, r3
     ANDI r1, 255
     JZ r1, puts_f
+    ADDI r1, -123               ; tk62: { | } = la letra de la columna 0, 1, 2 (a, b, c si no hay un metodo propio)
+    SLTI r1, 3
+    JZ r1, puts_n
+    MOV r1, r3
+    ANDI r1, 255
+    LD r1, r1, MP_C-123
+    ADDI r1, 97
+    JMP puts_o
+puts_n:
+    MOV r1, r3
+    ANDI r1, 255
+puts_o:
     ST r1, r0, CON_OUT          ; (lo mismo que putc)
     SHRI r3, 8
     ADDI r4, -1
@@ -9168,8 +9180,6 @@ gd_l:
 .equ TK_ASEL,   TKV+13           ; buscar_pares: 1 = el primer paso A es un selector máx/mín (segunda pasada)
 .equ TMAGIC,    0x53595357       ; formato propio del modo teclado: nunca se confunde con un disco de acertijos
 .equ TKLD,      0x6400           ; búfer (1024 palabras) donde se lee la memoria guardada
-.equ TKBM,      0x62B0           ; copia de MGEN (96 palabras) para deshacer un contraejemplo sin regla
-.equ TKBK,      0x6200           ; copia de la cadena (160 palabras) para recuperarla si un contraejemplo no tiene regla
 .equ TKS,       0x60A0           ; entradas de la última prueba (TKN se pisa al leer la corrección)
 ; --- segundo resultado intermedio (tk26): variables y tablas en RAM alta (0x8200..)
 .equ TD_B,      0x8200           ; dirección de los ejemplos de la misión
@@ -9247,7 +9257,16 @@ tki_p:
     LI r3, 224                  ; RL_N * RL_ENT = 18 * 12, y tk51: el historial de metodos (8)
     CALL copiar
     CALL lg_cargar              ; tk53: las reglas largas
+    LI r1, TKLD+256             ; tk62: los metodos propios
+    LI r2, MPL
+    LI r3, 61                   ; 1 + 5 * MPL_MAX
+    CALL copiar
+    LD r1, r0, MPL
+    SLTI r1, MPL_MAX+1
+    JNZ r1, tki_f
+    ST r0, r0, MPL
 tki_f:
+    CALL mp_id
     CALL tk_contar
     ST r1, r0, TK_MEM
     LI r1, 0
@@ -9319,6 +9338,8 @@ tks_ok:
     JNZ r1, tks_n5
     LD r1, r0, CL_ON            ; tk46: el tope / piso tampoco (se guardaría E sin el corte)
     JNZ r1, tks_n5
+    LD r1, r0, MP_S             ; tk62: se guarda el metodo, no la regla
+    JNZ r1, tks_mp
     LD r1, r0, LG_HIT           ; tk53: salio de las reglas largas: ya se sabe que no tiene forma corta
     JNZ r1, tks_lg
     LD r1, r0, DR_SHOW
@@ -9351,6 +9372,9 @@ tks_lg:
 tks_n5:
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
     CALL puts
+    JMP tks_x
+tks_mp:
+    CALL mp_guardar
     JMP tks_x
 tks_g:
     CALL tk_escribir            ; tk50: la escritura de PERS es una sola rutina
@@ -9603,12 +9627,21 @@ modo_teclado:
     LI r1, str_tk0
     CALL puts
     LD r1, r0, TK_MEM
-    JZ r1, tk_pn
+    JZ r1, tk_pn0
     LI r1, str_tkp1
     CALL puts
     LD r1, r0, TK_MEM
     CALL putn
     LI r1, str_tkp2
+    CALL puts
+tk_pn0:
+    LD r1, r0, MPL              ; tk62
+    JZ r1, tk_pn
+    LI r1, str_mpd
+    CALL puts
+    LD r1, r0, MPL
+    CALL putn
+    LI r1, str_mp3
     CALL puts
 tk_pn:
     LI r1, str_tk1
@@ -9792,14 +9825,9 @@ tk_cx2:
     CALL puts
     JMP tk_pr
 tk_ca:
-    LI r1, P_EST
-    LI r2, TKBK
-    LI r3, 160
-    CALL copiar                 ; copia de la regla actual
-    LI r1, MGEN
-    LI r2, TKBM
-    LI r3, 96
-    CALL copiar                 ; copia de los ejemplos
+    LI r1, CA_REG
+    LI r2, CA_RB
+    CALL mt_guardar             ; copia de la regla actual, de los ejemplos y de como se muestra (tk62: por tabla)
     LD r1, r0, TK_NIN
     ADDI r1, 1                  ; r1 = palabras por ejemplo
     LD r2, r0, TK_K
@@ -9832,135 +9860,19 @@ tk_cg:
     LD r2, r0, TK_K
     ADDI r2, 1
     ST r2, r0, TK_K
-    LD r1, r0, TK_HINT
-    ST r1, r0, SG_H1
-    LD r1, r0, TK_MET           ; tk51
-    ST r1, r0, MT_SVM
-    LD r1, r0, LG_HIT           ; tk54
-    ST r1, r0, LG_SVH
-    LI r1, FR_V                 ; tk55
-    LI r2, FR_SV
-    LI r3, 16
-    CALL copiar
-    LI r1, LP_V                 ; tk58
-    LI r2, LP_SV
-    LI r3, 31
-    CALL copiar
-    LD r1, r0, TK_H2            ; tk56
-    ST r1, r0, SG_H3
-    LD r1, r0, DR_SHOW
-    ST r1, r0, SG_H2
-    LD r1, r0, DR_M1
-    ST r1, r0, SG_D
-    LD r1, r0, DR_M2
-    ST r1, r0, SG_D+1
-    LD r1, r0, DR_C
-    ST r1, r0, SG_D+2
-    LD r1, r0, DR_P
-    ST r1, r0, SG_D+3
-    LD r1, r0, DR_MD
-    ST r1, r0, SG_D+4
-    LD r1, r0, PC0
-    ST r1, r0, PSV
-    LD r1, r0, PC1
-    ST r1, r0, PSV+1
-    LD r1, r0, PC2
-    ST r1, r0, PSV+2
-    LD r1, r0, PC3
-    ST r1, r0, PSV+3
-    LD r1, r0, PDG
-    ST r1, r0, PSV+4
-    LD r1, r0, DQ_I
-    ST r1, r0, DQ_SV
-    LD r1, r0, DQ_J
-    ST r1, r0, DQ_SV+1
-    LD r1, r0, DQ_M1
-    ST r1, r0, DQ_SV+2
-    LD r1, r0, DQ_M2
-    ST r1, r0, DQ_SV+3
-    LD r1, r0, DQ_C
-    ST r1, r0, DQ_SV+4
-    LI r2, 7
-q3_sv:
-    ADDI r2, -1
-    LD r1, r2, Q3_M0
-    ST r1, r2, Q3_SV
-    JNZ r2, q3_sv
-    LI r1, CZ_ON                ; tk43: copia de la cruz instalada (si la hay)
-    LI r2, CZ_BK
-    LI r3, CZ_TAM
-    CALL copiar
     CALL tk_buscar
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
     ADDI r2, -1
     ST r2, r0, TK_K
-    LI r1, TKBM
-    LI r2, MGEN
-    LI r3, 96
-    CALL copiar
-    LI r1, TKBK
-    LI r2, P_EST
-    LI r3, 160
-    CALL copiar
-    LI r1, CZ_BK                ; tk43: vuelve la cruz (si la habia)
-    LI r2, CZ_ON
-    LI r3, CZ_TAM
-    CALL copiar
-    LD r1, r0, SG_H1            ; la regla vieja vuelve con su sugerencia y su forma de mostrarse
-    ST r1, r0, TK_HINT
-    LD r1, r0, MT_SVM           ; tk51: y con su metodo
-    ST r1, r0, TK_MET
-    LD r1, r0, LG_SVH           ; tk54
-    ST r1, r0, LG_HIT
-    LI r1, FR_SV                ; tk55
-    LI r2, FR_V
-    LI r3, 16
-    CALL copiar
-    LI r1, LP_SV                ; tk58
-    LI r2, LP_V
-    LI r3, 31
-    CALL copiar
-    LD r1, r0, SG_H3            ; tk56
-    ST r1, r0, TK_H2
-    LD r1, r0, SG_H2
-    ST r1, r0, DR_SHOW
-    LD r1, r0, SG_D
-    ST r1, r0, DR_M1
-    LD r1, r0, SG_D+1
-    ST r1, r0, DR_M2
-    LD r1, r0, SG_D+2
-    ST r1, r0, DR_C
-    LD r1, r0, SG_D+3
-    ST r1, r0, DR_P
-    LD r1, r0, SG_D+4
-    ST r1, r0, DR_MD
-    LD r1, r0, PSV
-    ST r1, r0, PC0
-    LD r1, r0, PSV+1
-    ST r1, r0, PC1
-    LD r1, r0, PSV+2
-    ST r1, r0, PC2
-    LD r1, r0, PSV+3
-    ST r1, r0, PC3
-    LD r1, r0, DQ_SV
-    ST r1, r0, DQ_I
-    LD r1, r0, DQ_SV+1
-    ST r1, r0, DQ_J
-    LD r1, r0, DQ_SV+2
-    ST r1, r0, DQ_M1
-    LD r1, r0, DQ_SV+3
-    ST r1, r0, DQ_M2
-    LD r1, r0, DQ_SV+4
-    ST r1, r0, DQ_C
-    LI r2, 7
-q3_rs:
-    ADDI r2, -1
-    LD r1, r2, Q3_SV
-    ST r1, r2, Q3_M0
-    JNZ r2, q3_rs
-    LD r1, r0, PSV+4
-    ST r1, r0, PDG
+    LI r1, CA_REG
+    LI r2, CA_RB
+    CALL mt_volver
+    LD r1, r0, MP_S             ; tk62: era de un metodo propio: con el proximo ejemplo se prueba primero
+    JZ r1, tk_cmp
+    LI r1, 15
+    ST r1, r0, RE_ON
+tk_cmp:
     LI r1, str_tkh
     LD r2, r0, TK_SINT          ; tk47: o se corto por tiempo
     JZ r2, tk_h2
@@ -9989,6 +9901,12 @@ tk_no:
 tk_no2:
     LI r1, str_tkb
     CALL puts
+    LD r1, r0, TK_K             ; tk62
+    SLTI r1, 10
+    JZ r1, tk_no3
+    LI r1, str_mpe
+    CALL puts
+tk_no3:
     LD r1, r0, TK_NT
     JZ r1, tk_fin
     LI r1, str_tkq
@@ -10002,6 +9920,11 @@ tk_eof:
     LI r1, 1
     ST r1, r0, POWER
     HALT
+
+; tk62: lo que vuelve como estaba si un contraejemplo no tiene regla: la cadena, los ejemplos y todo lo que hace falta para mostrarla
+.equ CA_RB,    0x5B00           ; 743 palabras
+CA_REG:     .word P_EST, 160, MGEN, 96, DR_M1, 12, TK_MET, 1, LG_HIT, 1, TK_H2, 1, FR_V, 16, LP_V, 31, PC0, 5, DQ_I, 5, Q3_M0, 7
+            .word CZ_ON, CZ_TAM, MP_S, MP_TAM, 0
 
 tk_detecta:                     ; r1 = 1 si algún módulo activo tiene un bucle: ANDI c, BUCLE_M seguido de JZ c
     LI r2, NSLOT                ; (tk44: en cualquier lugar del módulo, no solo en la 3ª palabra)
@@ -10122,6 +10045,7 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     ST r1, r0, CL_SUB
     ST r1, r0, TK_SINT          ; tk47
     ST r1, r0, TK_MET           ; tk51: todavia ningun metodo encontro la regla
+    CALL mp_id                  ; tk62
     LD r1, r0, CLOCK
     ST r1, r0, TK_T0            ; tk47: pasos al empezar esta busqueda (guardia del tope)
     LI r1, str_tk6
@@ -10139,7 +10063,13 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     MOV r2, r1
     SEQI r2, 14
     JNZ r2, tkb_lp
+    MOV r2, r1
+    SEQI r2, 15
+    JNZ r2, tkb_mp
     CALL td_si                  ; tk56: (r1 = 13: admite constantes)
+    JMP tkb_fr2
+tkb_mp:
+    CALL mp_otra                ; tk62
     JMP tkb_fr2
 tkb_lp:
     CALL lp_buscar              ; tk58
@@ -10235,6 +10165,8 @@ tkb_r1:
     LD r2, r0, TK_KM
     OR r1, r2
     JNZ r1, tkb_s1
+    CALL mp_propios             ; tk62: los metodos propios que ya tiene (r1 = 0: con las cuentas exactas)
+    JZ r1, tkb_m15
     CALL lp_buscar              ; tk58: con una regla larga aprendida como pieza
     JNZ r1, tkb_l1
     LI r1, 14
@@ -10245,6 +10177,9 @@ tkb_l1:
     SHLI r1, 1
     CALL td_si
     JZ r1, tkb_s13
+    LI r1, 5
+    CALL mp_propios             ; tk62: y con fracciones y condicionales
+    JZ r1, tkb_m15
 tkb_s1:
     LD r1, r0, CL_SUB           ; tk46: la búsqueda interna del tope no usa tk_dos (es lo más caro)
     SEQI r1, 2
@@ -10263,6 +10198,9 @@ tkb_r2:
     JNZ r1, tkb_fz
     LD r2, r0, TK_KM
     JNZ r2, tkb_cz              ; ya se probó con constantes 0..15: queda la cruz (tk43)
+    LI r1, 0
+    CALL mp_buscar              ; tk62: antes de la segunda pasada, que es lo mas caro: arma un metodo nuevo
+    JZ r1, tkb_m15
     LI r2, 1
     ST r2, r0, TK_KM            ; segunda búsqueda: constantes 0..15
     JMP tkb_t
@@ -10280,7 +10218,16 @@ tkb_cz:
 tkb_re:
     LI r1, 1                    ; tk56: ahora tambien con constantes y con 1 entrada
     CALL td_si
+    JZ r1, tkb_s13
+    LI r1, 5
+    CALL mp_buscar              ; tk62: nada sirvio: arma un metodo nuevo, tambien con fracciones y condicionales
     JNZ r1, tkb_f
+tkb_m15:
+    LD r2, r0, MP_S             ; (sin pasos, una recta de precios grandes: cuenta como td_q3)
+    LI r1, 5
+    JZ r2, tkb_met
+    LI r1, 15
+    JMP tkb_met
 tkb_s13:
     LI r1, 13
     JMP tkb_met
@@ -11967,9 +11914,6 @@ dr_ok:
 .equ SG_B,      0xEA65
 .equ SG_T,      0xEA68
 .equ SG_NH,     0xEA6E           ; sugerencias de segunda opinion ya hechas en esta sesion (maximo 2)
-.equ SG_D,      0xEA69           ; 5 palabras: DR_M1, DR_M2, DR_C, DR_P, DR_MD de la regla vieja
-.equ SG_H1,     0xEA66           ; copia de TK_HINT / DR_SHOW durante una busqueda que puede fallar (tk_ca)
-.equ SG_H2,     0xEA67
 .equ SGA,       0xEB00           ; copia de la regla hallada (160 palabras)
 .equ SGB,       0xEBA0           ; copia de la regla competidora
 
@@ -12609,9 +12553,9 @@ dp_z:
     RET
 
 str_dr0:    .str "   slot 0: deducida de los datos: y = "
-str_drx:    .str "a xor "
-str_dra:    .str "a"
-str_drb:    .str "b"
+str_drx:    .str "{ xor "
+str_dra:    .str "{"
+str_drb:    .str "|"
 str_drl:    .str "("
 str_drr:    .str ")"
 str_drt:    .str "*"
@@ -12657,7 +12601,6 @@ str_drh2:   .str " para ver cual es la correcta.)\n"
 .equ PC2,   0xEAA2
 .equ PC3,   0xEAA3
 .equ PDG,   0xEAA4
-.equ PSV,   0xEAB0
 .equ DR_NEXT, 0xEA6F
 
 pd_sdiv:                        ; r1 = numerador (con signo), r2 = divisor > 0  ->  r1 = cociente (con signo), r4 = resto (0 si exacto)
@@ -12980,8 +12923,8 @@ dq_f:
     CALL putnl
     POP lr
     RET
-str_dra2:   .str "*a"
-str_drc3:   .str ")*a"
+str_dra2:   .str "*{"
+str_drc3:   .str ")*{"
 
 
 ; =====================================================================
@@ -13009,7 +12952,6 @@ str_drc3:   .str ")*a"
 .equ PER_N,  0xECF8              ;       cuantos ejemplos por clase [0..7]
 .equ DQ_K,  0xEC46
 .equ DQ_T,  0xEC47
-.equ DQ_SV, 0xEC48               ; 5 palabras: copia de I, J, M1, M2, C durante una busqueda que puede fallar
 .equ DQ_R,  0xEC4D
 .equ DQ_MU, 0xEC4E
 .equ DQ_NP, 0xEC4F
@@ -13387,27 +13329,27 @@ pm_p:
     CALL puts
     POP lr
     RET
-str_qga:    .str "^a"
-str_qgb:    .str "^b"
-str_qaa:    .str "a*a"
-str_qbb:    .str "b*b"
-str_qab:    .str "a*b"
+str_qga:    .str "^{"
+str_qgb:    .str "^|"
+str_qaa:    .str "{*{"
+str_qbb:    .str "|*|"
+str_qab:    .str "{*|"
 str_pr1:    .str "tabla que se repite cada "
 str_pr2:    .str ": "
 str_pr3:    .str ", "
-str_pr4:    .str " (segun a mod "
+str_pr4:    .str " (segun { mod "
 str_pr5:    .str ")"
-str_qmx:    .str "max(a,b)"
-str_qmn:    .str "min(a,b)"
-str_qmx3:   .str "max(a,b,c)"
-str_qmn3:   .str "min(a,b,c)"
-str_qc:     .str "c"
-str_qxac:   .str "max(a,c)"
-str_qnac:   .str "min(a,c)"
-str_qxbc:   .str "max(b,c)"
-str_qnbc:   .str "min(b,c)"
+str_qmx:    .str "max({,|)"
+str_qmn:    .str "min({,|)"
+str_qmx3:   .str "max({,|,})"
+str_qmn3:   .str "min({,|,})"
+str_qc:     .str "}"
+str_qxac:   .str "max({,})"
+str_qnac:   .str "min({,})"
+str_qxbc:   .str "max(|,})"
+str_qnbc:   .str "min(|,})"
 pm_tab:     .word str_qc, str_qmx, str_qmn, str_qxac, str_qnac, str_qxbc, str_qnbc
-str_qsm:    .str "(a+b+c)"
+str_qsm:    .str "({+|+})"
 
 
 ; =====================================================================
@@ -13447,7 +13389,6 @@ str_qsm:    .str "(a+b+c)"
 .equ Q3_Y,   0xECB6
 .equ Q3_Z,   0xECB7
 .equ DQ_RS,  0xECBF               ; tk38: registro donde quedo el termino emitido (lo usa el ADD/SUB siguiente)
-.equ Q3_SV,  0xECB8               ; 7 palabras: copia de M0, M1, M2, C, T0, T1, T2 (7 contiguas desde Q3_M0) durante una busqueda que puede fallar
 
 q3_tab:                         ; 10 parejas (B = 5, termino nulo) y 10 ternas
     .word 1,5,0, 2,5,0, 3,5,0, 4,5,0, 2,5,1, 3,5,1, 4,5,1, 3,5,2, 4,5,2, 4,5,3
@@ -13476,6 +13417,15 @@ td_q3:                          ; -> r1 = 0 si instalo una regla  y = m0*A + m1*
     LD r2, r0, TD_NT
     SLTI r2, 5
     JNZ r2, q3_no
+    LD r1, r0, MP_ON            ; tk62: sobre columnas nuevas, solo las parejas y solo con 2 columnas (el resto es caro)
+    JZ r1, q3_ns0
+    LD r2, r0, TD_N
+    SEQI r2, 2
+    JZ r2, q3_no
+    LI r1, 10
+    ST r1, r0, Q3_NS
+    JMP q3_ns
+q3_ns0:
     LI r1, 83                   ; tk44: filas de q3_tab + 15 geometricas generadas (tk46: 68 de tabla)
     ST r1, r0, Q3_NS
 q3_ns:
@@ -14521,7 +14471,6 @@ str_tkh:    .str "Con ese ejemplo no encuentro una regla (revisa que sea consist
 .equ CZ_H,    0xEDD0            ; regla H (189)
 .equ CZ_TAM,  397               ; CZ_ON .. fin de CZ_H (0xED00..0xEE8C)
 .equ CZ_MG,   0xEE90            ; copia de MGEN mientras se buscan G y H (96)
-.equ CZ_BK,   0xEF00            ; copia de toda la zona de la cruz para deshacer una corrección (397)
 
 tk_cruz:                        ; -> r1 = 0 si instaló la regla en cruz (CZ_ON = 1)
     PUSH lr
@@ -14841,6 +14790,10 @@ tk_ver:                         ; muestra la regla instalada (la cruz, con sus d
     LD r1, r0, CZ_ON
     JNZ r1, cz_mostrar
     PUSH lr
+    LD r1, r0, MP_S
+    JZ r1, tkv_1
+    CALL mp_ver                 ; tk62
+tkv_1:
     CALL imprimir_cadena
     LD r1, r0, TK_NIN
     CALL tk_resumen             ; tk47: si es un polinomio, "en resumen: y = ..."
@@ -17805,8 +17758,8 @@ str_mf1:    .str "(ya la conocia: la aprendi en una sesion anterior y cumple tod
 .equ TK_MET,   0xF351           ; metodo que encontro la regla instalada (0 = ninguno)
 .equ TK_ESC,   0xF352           ; 1 = tk_escribir ya escribio el disco al salir
 .equ MT_ANOTO, 0xF353           ; 1 = el historial cambio al salir
-.equ MT_SVM,   0xF354           ; copia de TK_MET durante una correccion que puede fallar (tk_ca)
-.equ MT_I,     0xF355           ; (mt_guardar / mt_volver) indice en MT_REG
+.equ MT_V,     0xF354           ; (mt_guardar / mt_volver) 1 = volver
+.equ MT_I,     0xF355           ; (mt_guardar / mt_volver) lugar en la tabla
 .equ MT_D,     0xF356           ; (mt_guardar / mt_volver) posicion en la copia
 .equ MT_RB,    0xF420           ; copia de las zonas de MT_REG: 160 + 64 + 1 + 8 + 15 + 46 + 165 + 192 = 651 palabras (0xF420..0xF6AA)
 .equ MT_HIST,  PERS+1016        ; historial de metodos (8 palabras; tk_iniciar lo recupera con P_RLIB)
@@ -17833,7 +17786,7 @@ tkmt_c:
     ADD r2, r6
     MOV r6, r5
     ADDI r6, -11                ; tk54, tk55: dos rectas y proporcion tambien son deducidos
-    SLTI r6, 4                  ; (tk56: y el condicional ; tk58: y la pieza)
+    SLTI r6, 5                  ; (tk56: y el condicional ; tk58: y la pieza ; tk62: y los metodos propios)
     ADD r2, r6
     MOV r6, r5
     SEQI r6, 1
@@ -17847,6 +17800,8 @@ tkmt_c:
     JNZ r6, tkmt_no             ; menos de 2 deducidos
     SLT r3, r2
     JZ r3, tkmt_no              ; la voraz gano tantas o mas veces
+    LI r1, MT_REG
+    LI r2, MT_RB
     CALL mt_guardar
     LI r1, 2
     ST r1, r0, MT_M
@@ -17872,6 +17827,11 @@ tkmt_c:
     ST r1, r0, MT_M
     CALL td_q3
     JZ r1, tkmt_si
+    LI r1, 15
+    ST r1, r0, MT_M
+    LI r1, 0
+    CALL mp_propios             ; tk62
+    JZ r1, tkmt_si
     LI r1, 14
     ST r1, r0, MT_M
     CALL lp_buscar              ; tk58
@@ -17883,7 +17843,14 @@ tkmt_c:
     SHLI r1, 1
     CALL td_si                  ; tk56
     JZ r1, tkmt_si
+    LI r1, 15
+    ST r1, r0, MT_M
+    LI r1, 5
+    CALL mp_propios             ; tk62
+    JZ r1, tkmt_si
 tkmt_nv:
+    LI r1, MT_REG
+    LI r2, MT_RB
     CALL mt_volver              ; ninguno: todo como estaba
 tkmt_no:
     LI r1, 1
@@ -17893,9 +17860,7 @@ tkmt_dir:                       ; td_dir con modulo o con xor puede ser casual (
     LD r1, r0, DR_P             ; (19*a) mod 35 donde la voraz encuentra a + a/2): antes que la voraz no se acepta;
     LD r2, r0, DR_MD            ; todo vuelve como estaba y se busca en el orden de siempre (alli td_dir la vuelve a dar
     OR r1, r2                   ; si la voraz no encuentra otra)
-    JZ r1, tkmt_si
-    CALL mt_volver
-    JMP tkmt_no
+    JNZ r1, tkmt_nv
 tkmt_si:
     LD r1, r0, MT_M
     ST r1, r0, TK_MET
@@ -17905,49 +17870,35 @@ tkmt_si:
     POP lr
     RET
 
-mt_guardar:                     ; copia de las zonas de MT_REG en MT_RB
+mt_volver:                      ; al reves
+    LI r3, 1
+    JMP mtg_0
+mt_guardar:                     ; r1 = tabla de zonas (direccion, largo ... 0), r2 = adonde se copian (tk62: una rutina para todas las tablas)
+    LI r3, 0
+mtg_0:
     PUSH lr
-    ST r0, r0, MT_I
-    LI r1, MT_RB
-    ST r1, r0, MT_D
+    ST r1, r0, MT_I
+    ST r2, r0, MT_D
+    ST r3, r0, MT_V
 mtg_l:
     LD r4, r0, MT_I
-    LD r1, r4, MT_REG           ; origen (0 = fin)
-    JZ r1, mtg_f
-    LD r3, r4, MT_REG+1         ; largo
-    LD r2, r0, MT_D             ; destino
-    MOV r5, r2
-    ADD r5, r3
-    ST r5, r0, MT_D
+    LD r1, r4, 0
+    JZ r1, sal_x
+    LD r3, r4, 1
     ADDI r4, 2
     ST r4, r0, MT_I
+    LD r2, r0, MT_D
+    MOV r4, r2
+    ADD r4, r3
+    ST r4, r0, MT_D
+    LD r4, r0, MT_V
+    JZ r4, mtg_c
+    MOV r4, r1
+    MOV r1, r2
+    MOV r2, r4
+mtg_c:
     CALL copiar
     JMP mtg_l
-mtg_f:
-    POP lr
-    RET
-
-mt_volver:                      ; las zonas de MT_REG vuelven como estaban (desde MT_RB)
-    PUSH lr
-    ST r0, r0, MT_I
-    LI r1, MT_RB
-    ST r1, r0, MT_D
-mtv_l:
-    LD r4, r0, MT_I
-    LD r2, r4, MT_REG           ; destino (0 = fin)
-    JZ r2, mtv_f
-    LD r3, r4, MT_REG+1
-    LD r1, r0, MT_D             ; origen
-    MOV r5, r1
-    ADD r5, r3
-    ST r5, r0, MT_D
-    ADDI r4, 2
-    ST r4, r0, MT_I
-    CALL copiar
-    JMP mtv_l
-mtv_f:
-    POP lr
-    RET
 
 tk_anotar:                      ; (al salir, regla confirmada con reservados) su metodo entra al final del historial
     LI r2, 0
@@ -18217,7 +18168,6 @@ str_re3:    .str "; si no: y = "
 .equ FR_PA,   0xFBC8            ; (fr_pre2)
 .equ FR_PS,   0xFBC9
 .equ FR_V,    0xFC00            ; la instalada (para mostrarla y guardarla): 7 palabras ; en td_si 16: parte 1, parte 2, condicion, K
-.equ FR_SV,   0xFC10            ; copia durante una correccion que puede fallar
 .equ FR_A,    0xFBD8            ; (fr_term, fr_emite)
 
 ; cuentas: i0 | op1<<2 | i1<<4 | op2<<6 | i2<<8   (op: 0 nada, 1 suma, 2 producto ; i: 0..2 = a, b, c ; 3 = no hay)
@@ -18802,6 +18752,12 @@ fr_todas:                       ; recorre filas y denominadores -> r1 = 0 ; 2 = 
     JZ r2, frt_f1
     LI r1, fr_tab3
     LI r3, 6
+    LD r2, r0, MP_ON            ; tk62
+    LD r4, r0, SI_ON
+    AND r2, r4
+    JZ r2, frt_f1
+    CALL mp_filas
+    JMP frt_f0
 frt_f1:
     LD r2, r0, SI_ON
     JNZ r2, frt_f0
@@ -19449,7 +19405,6 @@ str_fr4:    .str ", redondeado"
 .equ SI_V,    0xFC60            ; C de cada ejemplo
 .equ SI_P,    0xFC80            ; orden
 .equ TK_H2,   0xFC98            ; segunda entrada de la sugerencia + 1 (0 = la sugerencia es de 1 entrada)
-.equ SG_H3,   0xFC99
 .equ SI_C2,   0xFC9C            ; tk57: con 1 entrada, una de las dos partes puede ser constante
 .equ SI_X,    0xFC9A            ; (si_exc)
 .equ FR_KM,   0xFC9B            ; multiplicador de S << 16, en si_exc
@@ -20155,7 +20110,10 @@ tsi_f:
 tsi_l:
     CALL tk_reloj
     JNZ r1, tsi_e
+    CALL mp_cond                ; tk62
+    JNZ r1, tsi_n
     CALL si_una
+tsi_n:
     LD r1, r0, SI_R
     ADDI r1, 2
     ST r1, r0, SI_R
@@ -20333,7 +20291,6 @@ str_si2:    .str " < "
 .equ LP_K,    0xFCC5
 .equ LP_F,    0xFCC6            ; condicional: 1 = E1 sola no alcanza, 2 = E2 sola no alcanza
 .equ LP_V,    0xFCA0            ; como se muestra: DR_SHOW de la pieza, sus variables (16), la cuenta final (7)
-.equ LP_SV,   0xFCE0            ; copia durante una correccion que puede fallar
 .equ LP_M,    0xFD00            ; los ejemplos con x: [x, entradas (orden de lp_map), y]
 
 lp_tab:     .word 0, 3,  24, 0,  0, 1,  24, 3,  1, 0                    ; con 1 entrada
@@ -20377,6 +20334,7 @@ lp_pi:                          ; r4 = lugar (0..2) -> r4 = entrada: LP_P y desp
     SHR r1, r3
     ANDI r1, 3
     XOR r4, r1
+    LD r4, r4, MP_C             ; tk62: y la columna puede ser de un metodo propio
     POP r3
     RET
 
@@ -20429,7 +20387,8 @@ lpq_w:
 lpq_t:
     ANDI r2, 65535
     ADDI r2, -CH
-    SLTI r2, 3
+    LD r1, r0, MP_X             ; (3 ; tk62: con un metodo propio, el primer canal libre)
+    SLT r2, r1
     JNZ r2, lpq_no              ; escribe donde esta una entrada
 lpq_k:
     ADDI r7, 1
@@ -20934,6 +20893,1161 @@ str_lp3:    .str "   uso una regla que ya sabia y que usa otra (x = lo que da la
 
 
 ; =====================================================================
+;  tk62: METODOS PROPIOS.  Cuando nada sirve, el sistema arma otra manera de mirar los datos: columnas nuevas hechas con las
+;     entradas, y sobre ellas los metodos baratos de siempre.  Un metodo propio es una lista de 1 a 4 PASOS:
+;        clase 0  partir la columna i en k:  quedan  i div k  y, al lado,  i mod k
+;        clase 1  poner al lado  i mod k     clase 2  cambiar i por  i mod k     clase 3  cambiar i por  i div k
+;        clase 4  juntar i con la columna que sigue (suma, producto o resta), en su lugar     clase 5  lo mismo, al lado
+;     paso = numero k (1 = la columna que sigue) o codigo de operacion | i << 7 | clase << 9
+;  Cada paso es uno o dos modulos de los de siempre (LD, LI|LD, op, ST, RET), que pasan por verificar.  La regla entera es
+;  los pasos y despues los modulos del metodo barato, que leen las columnas nuevas (c1..c5) en vez de las entradas.
+;  Antes de aceptarlo lo pone a prueba (mp_loo): esconde los ejemplos de a uno, busca con los demas y tiene que adivinar el escondido.
+;  Si la persona confirma la regla, lo que se guarda es el METODO (los pasos), no la regla: PERS+256, del ultimo que sirvio al que
+;  hace mas que no sirve.  Los propios se prueban antes que lo mas caro, en cualquiera de las entradas, y sirven para armar otros.
+; =====================================================================
+.equ MP_S,    0xFE00            ; slots que ocupan los pasos de la regla instalada (0 = no usa un metodo propio)
+.equ MP_C,    0xFE01            ; canal de cada columna (4) ; sin metodo propio, 0 1 2 3
+.equ MP_X,    0xFE05            ; primer canal libre ; sin metodo propio, 3
+.equ MP_VIA,  0xFE06            ; 0 = armado en esta sesion ; n = es el metodo propio n
+.equ MP_T,    0xFE07            ; los pasos (4 ; 0 = no hay mas ; con lugar para 9 mientras se arma)
+.equ MP_TAM,  11                ; (lo que se guarda en una correccion)
+.equ MP_N0,   0xFE14            ; entradas del problema
+.equ MP_NC,   0xFE15            ; columnas
+.equ MP_ON,   0xFE16            ; 1 mientras se busca sobre columnas nuevas
+.equ MP_I,    0xFE17
+.equ MP_W,    0xFE18
+.equ MP_J,    0xFE19
+.equ MP_F,    0xFE1A
+.equ MP_PS,   0xFE1B            ; PER_SUG y RE_NH, como estaban
+.equ MP_NH,   0xFE1C
+.equ MP_PT,   0xFE1D            ; plantilla
+.equ MP_P,    0xFE1E
+.equ MP_FA,   0xFE1F            ; que metodos baratos (lugar en mp_sol)
+.equ MP_IX,   0xFE20            ; numero de cada paso de la plantilla (4)
+.equ MP_DT,   0xFE24            ; (mp_lin) inverso del determinante sin sus factores 2, y cuantos eran
+.equ MP_DS,   0xFE25
+.equ MP_E,    0xFE26
+.equ MP_Q,    0xFE27            ; canal del resultado de un paso ; 1 = va al lado
+.equ MP_AP,   0xFE28
+.equ MP_H,    0xFE29            ; filas escondidas
+.equ MP_G,    0xFE2A
+.equ MP_M,    0xFE30            ; (mp_lin) 3 filas de 4
+.equ MP_CO,   0xFE40            ; (mp_det) 9
+.equ MP_FI,   0xFE50            ; (mp_filas) 17
+.equ MP_DY,   0xFE61            ; cuantas salidas distintas hay en los ejemplos
+.equ MP_O,    0xFE68            ; operacion con que se hizo cada canal (8 ; 0 = es una entrada)
+.equ MP_TB,   0x5A60            ; los ejemplos con las columnas nuevas (hasta 20 x 4)
+.equ MP_LIM,  1750000000        ; despues de estos pasos no se empieza otro
+.equ MPL,     PERS+256          ; cuantos metodos propios hay (en el modo teclado esta zona no se usaba)
+.equ MPL_D,   PERS+257          ; 5 palabras cada uno: los pasos y cuantas veces sirvio
+.equ MPL_MAX, 12
+
+mp_id:                          ; ninguna regla con metodo propio: cada columna es su entrada
+    ST r0, r0, MP_S
+    ST r0, r0, MP_C
+    LI r1, 3
+    ST r1, r0, MP_X
+mid_l:
+    ST r1, r1, MP_C
+    ADDI r1, -1
+    JNZ r1, mid_l
+    RET
+
+mp_prim:                        ; r5 = operacion, r2 = canal, r3 = OP_LI | OP_LD, r4 = numero | canal: un modulo mas -> r1 = 0 ; MP_Q = canal del resultado
+    PUSH lr
+    LI r1, PRO_W
+    CALL rl_slot
+    LD r4, r0, MP_X
+    MOV r1, r4
+    SLTI r1, 6                  ; c6 y c7 son de los metodos
+    JZ r1, mpi_m
+    ADDI r4, 1
+    ST r4, r0, MP_X
+    ADDI r4, -1
+    JMP mpi_n
+mpi_m:                          ; no quedan canales nuevos: uno que ya no use ninguna columna
+    LD r4, r0, MP_N0
+    ADDI r4, -1
+mpi_b:
+    ADDI r4, 1
+    MOV r1, r4
+    SLTI r1, 6
+    JZ r1, sal_1
+    LD r2, r0, MP_NC
+mpi_c:
+    JZ r2, mpi_n
+    ADDI r2, -1
+    LD r1, r2, MP_C
+    SUB r1, r4
+    JNZ r1, mpi_c
+    JMP mpi_b
+mpi_n:
+    ST r4, r0, MP_Q
+    LD r1, r0, PRO_W+2
+    SHRI r1, 24
+    ST r1, r4, MP_O             ; con que operacion se hizo lo que hay en ese canal
+    LD r1, r0, PRO_W+3          ; (rl_slot escribe en c7)
+    ADDI r1, -7
+    ADD r1, r4
+    ST r1, r0, PRO_W+3
+    LI r2, 5
+    ST r2, r0, PRO_N
+    LI r1, PRO_W
+    CALL verificar
+    JNZ r1, sal_x
+    LD r2, r0, MP_S
+    MOV r1, r2
+    SLTI r1, NSLOT
+    JZ r1, sal_1
+    ADDI r2, 1
+    ST r2, r0, MP_S
+    ADDI r2, -1
+    CALL td_put5
+    JMP sal_0
+
+mp_paso:                        ; r1 = paso: su modulo (o los dos) y las columnas que quedan -> r1 = 0 si entra
+    PUSH lr
+    ST r1, r0, MP_W
+    MOV r2, r1
+    SHRI r2, 9
+    JNZ r2, mps_1
+    PUSH r1                     ; partir: primero se pone al lado el resto, despues se divide
+    ADDI r1, 512
+    CALL mp_paso
+    POP r2
+    JNZ r1, sal_x
+    ST r2, r0, MP_W
+mps_1:
+    LD r4, r0, MP_W
+    MOV r5, r4
+    SHRI r5, 9                  ; clase
+    MOV r1, r5
+    ANDI r1, 3
+    SEQI r1, 1
+    ST r1, r0, MP_AP            ; 1 y 5: al lado
+    MOV r6, r4
+    SHRI r6, 7
+    ANDI r6, 3                  ; columna
+    ANDI r4, 127
+    LD r7, r0, MP_NC
+    MOV r2, r6
+    SLT r2, r7
+    JZ r2, sal_1
+    ST r6, r0, MP_J
+    LD r2, r6, MP_C
+    ADDI r2, CH
+    MOV r1, r5
+    SLTI r1, 4
+    JNZ r1, mps_u
+    MOV r5, r4
+    ADDI r6, 1
+    JMP mps_b
+mps_u:
+    ADDI r6, 1                  ; (la que sigue)
+    JNZ r5, mps_w
+    ADDI r6, 1                  ; al partir, el resto ya esta en el medio
+mps_w:
+    ADDI r5, -1                 ; 1 y 2: el resto ; 0 y 3: el cociente
+    SLTI r5, 2
+    MOV r1, r5
+    LI r5, OP_MOD
+    JNZ r1, mps_v
+    LI r5, OP_DIV
+mps_v:
+    LI r3, OP_LI
+    MOV r1, r4
+    SEQI r1, 1
+    JZ r1, mps_p
+    MOD r6, r7                  ; por la que sigue: solo si es una entrada
+    LD r4, r6, MP_C
+    LD r1, r0, MP_N0
+    SLT r4, r1
+    JZ r4, sal_1
+mps_b:                          ; con la columna que sigue
+    MOV r1, r7
+    SLTI r1, 2
+    JNZ r1, sal_x
+    LI r3, OP_LD
+    MOD r6, r7
+    LD r4, r6, MP_C
+    ADDI r4, CH
+mps_p:
+    LD r1, r0, MP_AP
+    JNZ r1, mps_x
+    LD r6, r0, MP_J             ; se reemplaza: su canal queda libre
+    LI r1, 255
+    ST r1, r6, MP_C
+mps_x:
+    CALL mp_prim
+    JNZ r1, sal_x
+    LD r3, r0, MP_Q
+    LD r6, r0, MP_J
+    LD r7, r0, MP_NC
+    LD r1, r0, MP_AP
+    JNZ r1, mps_a
+    ST r3, r6, MP_C             ; en su lugar
+    LD r5, r0, MP_W
+    SHRI r5, 9
+    SEQI r5, 4
+    JZ r5, sal_0
+    ADDI r6, 1                  ; juntar: la que sigue se va
+    MOD r6, r7
+    ADDI r7, -1
+    ST r7, r0, MP_NC
+mps_q:
+    MOV r1, r6
+    SLT r1, r7
+    JZ r1, sal_x
+    LD r1, r6, MP_C+1
+    ST r1, r6, MP_C
+    ADDI r6, 1
+    JMP mps_q
+mps_a:                          ; al lado de la columna i: las que siguen se corren un lugar
+    MOV r1, r7
+    SLTI r1, 4
+    JZ r1, sal_1
+    ADDI r7, 1
+    ST r7, r0, MP_NC
+mps_i:
+    ADDI r7, -1
+    MOV r1, r7
+    SUB r1, r6
+    ADDI r1, -1
+    JZ r1, mps_f
+    LD r1, r7, MP_C-1
+    ST r1, r7, MP_C
+    JMP mps_i
+mps_f:
+    ST r3, r7, MP_C
+    JMP sal_0
+
+mp_armar:                       ; los pasos de MP_T, hechos modulos -> r1 = 0 ; MP_C, MP_NC = las columnas
+    PUSH lr
+    CALL td_limpiar
+    CALL mp_id
+    LD r1, r0, MP_N0
+    ST r1, r0, MP_NC
+    ST r1, r0, MP_X
+    ST r0, r0, MP_I
+mpa_l:
+    LD r1, r0, MP_I
+    LD r1, r1, MP_T
+    JZ r1, sal_x
+    CALL mp_paso
+    JNZ r1, sal_x
+    LD r1, r0, MP_I
+    ADDI r1, 1
+    ST r1, r0, MP_I
+    SLTI r1, 4
+    JNZ r1, mpa_l
+    JMP sal_x                   ; (r1 = 0)
+
+mp_tabla:                       ; MP_TB = los ejemplos de CZ_MG con las columnas nuevas ; r1 = 0 si ninguna es constante ni igual a la de al lado
+    PUSH lr
+    LD r1, r0, MP_N0
+    ST r1, r0, RZ_N
+    LI r9, CZ_MG+4
+    LI r10, MP_TB
+    LD r11, r0, TK_K
+mpt_l:
+    MOV r1, r9
+    LI r2, RZ_X
+    LD r3, r0, MP_N0
+    CALL copiar
+    MOV r9, r1
+    CALL rz_run
+    LI r12, 0
+mpt_c:
+    LD r1, r12, MP_C
+    LD r1, r1, CH
+    ST r1, r10, 0
+    ADDI r10, 1
+    ADDI r12, 1
+    LD r2, r0, MP_NC
+    MOV r1, r12
+    SLT r1, r2
+    JNZ r1, mpt_c
+    LD r1, r9, 0                ; la salida
+    ST r1, r10, 0
+    ADDI r9, 1
+    ADDI r10, 1
+    ADDI r11, -1
+    JNZ r11, mpt_l
+mpt_k:                          ; (r12 = columnas) la columna r12 - 1: tiene dos valores distintos, y no es igual a la de al lado?
+    LI r2, MP_TB-1
+    ADD r2, r12
+    LD r3, r2, 0
+    LD r4, r0, TK_K
+    LI r6, 0
+    MOV r7, r12
+    SEQI r7, 1
+mpt_j:
+    LD r5, r2, 0
+    LD r1, r2, -1
+    SUB r1, r5
+    OR r7, r1
+    SUB r5, r3
+    OR r6, r5
+    LD r5, r0, MP_NC
+    ADDI r5, 1
+    ADD r2, r5
+    ADDI r4, -1
+    JNZ r4, mpt_j
+    JZ r6, sal_1
+    JZ r7, sal_1
+    ADDI r12, -1
+    JNZ r12, mpt_k
+    JMP sal_0
+
+mp_mision:                      ; MGEN = MP_TB sin las filas MP_H y MP_G
+    PUSH lr
+    LD r1, r0, MP_NC
+    ST r1, r0, MGEN+1
+    ST r0, r0, MGEN+2
+    ST r0, r0, MGEN+3
+    LI r10, MP_TB
+    LI r11, MGEN+4
+    LI r12, 0
+mpm_l:
+    MOV r1, r10
+    MOV r2, r11
+    LD r3, r0, MP_NC
+    ADDI r3, 1
+    CALL copiar
+    MOV r10, r1
+    LD r1, r0, MP_H
+    SUB r1, r12
+    JZ r1, mpm_n
+    LD r1, r0, MP_G
+    SUB r1, r12
+    JZ r1, mpm_n
+    MOV r11, r2
+    LD r2, r0, CZ_MG+2          ; se cuenta donde estaba: entrenamiento o reservados
+    MOV r1, r12
+    SLT r1, r2
+    XORI r1, 1
+    LD r2, r1, MGEN+2
+    ADDI r2, 1
+    ST r2, r1, MGEN+2
+mpm_n:
+    ADDI r12, 1
+    LD r2, r0, TK_K
+    MOV r1, r12
+    SLT r1, r2
+    JNZ r1, mpm_l
+    POP lr
+    RET
+
+mp_resolver:                    ; los metodos baratos, sobre MGEN -> r1 = 0 si uno instalo una regla
+    PUSH lr
+    LD r1, r0, MGEN+1
+    ST r1, r0, TK_NIN
+    LI r1, 2                    ; (como la busqueda interna del tope: sin sugerencias)
+    ST r1, r0, CL_SUB
+    LI r1, 1
+    ST r1, r0, MP_ON
+    LD r2, r0, MP_FA
+    ST r2, r0, MP_I
+mpr_l:
+    LD r2, r0, MP_I
+    LD r2, r2, mp_sol
+    LI r1, 1
+    JZ r2, mpr_x
+    LI r1, 2                    ; td_si: una de las dos partes puede ser constante
+    CALLR r2
+    JZ r1, mpr_x
+    LD r1, r0, MP_I
+    ADDI r1, 1
+    ST r1, r0, MP_I
+    JMP mpr_l
+mpr_x:
+    ST r0, r0, CL_SUB
+    ST r0, r0, MP_ON
+    POP lr
+    RET
+mp_sol:     .word td_per, mp_lin, td_poly, td_q3, 0  ; primero las cuentas exactas, con todos los metodos ...
+            .word td_frac, td_si, 0             ; ... y despues las fracciones y los condicionales, que se ajustan a cualquier cosa con mas facilidad
+
+mp_cond:                        ; (de td_si) -> r1 = 1 si se busca sobre columnas nuevas y la condicion de la fila SI_R no vale: tiene que ser un resto o una junta
+    LD r1, r0, MP_ON            ;    (un corte en una entrada, o en su cociente, es de los condicionales de siempre: aca encajaba de casualidad)
+    JZ r1, mpc_x
+    LD r1, r0, SI_R
+    LD r1, r1, 0
+    MOV r2, r1
+    SLTI r2, 3
+    JZ r2, mpc_x                ; (de dos columnas: no ; r1 no es 0)
+    LD r2, r1, MP_C
+    LD r2, r2, MP_O
+    LI r1, 0
+    MOV r3, r2
+    SEQI r3, OP_MOD
+    JNZ r3, mpc_x
+    LD r1, r0, MP_N0            ; con una sola entrada, lo que se junta son pedazos: no
+    SEQI r1, 1
+    JNZ r1, mpc_x
+    MOV r1, r2
+    SEQI r1, OP_DIV
+    SEQI r2, 0
+    OR r1, r2
+mpc_x:
+    RET
+
+mp_filas:                       ; (de fr_todas) un condicional sobre 3 columnas: las cuentas de 2 entradas (fr_tab2), con las dos que no son la condicion -> r1 = las filas
+    LI r1, fr_tab2
+    LD r4, r0, SI_CO
+    MOV r2, r4
+    SEQI r2, 2                  ; a b: asi como estan
+    JNZ r2, mpf_x
+    MOV r5, r4                  ; a c: b pasa a ser c ; b c: tambien a pasa a ser b
+    SEQI r5, 0
+    LI r2, 17
+mpf_l:
+    ADDI r2, -1
+    LD r1, r2, fr_tab2
+    MOV r3, r1
+    ANDI r3, 3
+    SEQI r3, 3
+    JNZ r3, mpf_g               ; no hay ; fin
+    MOV r3, r1
+    SHRI r3, 4
+    SHLI r3, 4                  ; (16 si es de dos)
+    JNZ r3, mpf_1
+    MOV r3, r1
+    AND r3, r4
+mpf_1:
+    ADD r1, r3
+    ADD r1, r5
+mpf_g:
+    ST r1, r2, MP_FI
+    JNZ r2, mpf_l
+    LI r1, MP_FI
+mpf_x:
+    RET
+
+mp_det:                         ; r1 = columna que se cambia por la salida (5 = ninguna) -> r1 = determinante de MP_M
+    LI r2, 5
+mpd_c:
+    ADDI r2, -1
+    MOV r3, r2
+    MODI r3, 3
+    ST r3, r2, MP_CO
+    JNZ r2, mpd_c
+    LI r3, 3
+    ST r3, r1, MP_CO
+    ST r3, r1, MP_CO+3
+    LI r7, 3
+    LI r8, 0
+mpd_p:
+    ADDI r7, -1
+    LD r2, r7, MP_CO
+    LD r3, r7, MP_CO+1
+    LD r4, r7, MP_CO+2
+    LD r5, r3, MP_M+4
+    LD r6, r4, MP_M+8
+    MUL r5, r6
+    LD r6, r4, MP_M+4
+    LD r3, r3, MP_M+8
+    MUL r6, r3
+    SUB r5, r6
+    LD r2, r2, MP_M
+    MUL r5, r2
+    ADD r8, r5
+    JNZ r7, mpd_p
+    MOV r1, r8
+    RET
+
+mp_lin:                         ; y = m1*a + m2*b + m3*c + k con multiplicadores cualquiera: tres diferencias y Cramer -> r1 = 0 si instalo
+    PUSH lr
+    CALL fr_ini
+    LI r1, 1
+mln_t:                          ; los ejemplos t, t+1, t+2 (tantos como entradas) menos el 0
+    ST r1, r0, MP_P
+    LD r2, r0, TD_N
+    ADD r1, r2
+    LD r2, r0, TD_NT
+    SLT r2, r1
+    JNZ r2, sal_1
+    LI r1, 12
+mln_z:
+    ADDI r1, -1
+    ST r0, r1, MP_M
+    JNZ r1, mln_z
+    LI r1, 1                    ; (con menos de 3 entradas, las filas que sobran no dicen nada)
+    ST r1, r0, MP_M+5
+    ST r1, r0, MP_M+10
+    LD r8, r0, TD_N
+mln_f:
+    ADDI r8, -1
+    LD r1, r0, MP_P
+    ADD r1, r8
+    CALL td_ex
+    MOV r9, r1
+    LI r1, 0
+    CALL td_ex
+    MOV r5, r8
+    SHLI r5, 2
+    LD r6, r0, TD_N
+    MOV r7, r5
+    ADDI r7, 3                  ; la salida va en la cuarta
+mln_c:
+    MOV r2, r9
+    ADD r2, r6
+    LD r2, r2, 0
+    MOV r3, r1
+    ADD r3, r6
+    LD r3, r3, 0
+    SUB r2, r3
+    ST r2, r7, MP_M
+    ADDI r6, -1
+    MOV r7, r5
+    ADD r7, r6
+    MOV r2, r6
+    SHRI r2, 31
+    JZ r2, mln_c
+    JNZ r8, mln_f
+    LI r1, 5
+    CALL mp_det
+    JNZ r1, mln_d
+    LD r1, r0, MP_P             ; no alcanzan: los que siguen
+    ADDI r1, 1
+    JMP mln_t
+mln_d:                          ; determinante = impar * 2^s ; m = (determinante de su columna / 2^s) * (1 / impar): sale bien aunque las cuentas no entren en 32 bits
+    LI r4, 0
+mln_2:
+    MOV r2, r1
+    ANDI r2, 1
+    JNZ r2, mln_i
+    SHRI r1, 1
+    ADDI r4, 1
+    JMP mln_2
+mln_i:
+    ST r4, r0, MP_DS
+    MOV r2, r1                  ; el inverso de un impar, por Newton: 3, 6, 12, 24, 48 bits
+    LI r4, 4
+mln_v:
+    MOV r3, r1
+    MUL r3, r2
+    LI r5, 2
+    SUB r5, r3
+    MUL r2, r5
+    ADDI r4, -1
+    JNZ r4, mln_v
+    ST r2, r0, MP_DT
+    LI r1, 0
+    CALL td_ex
+    LD r2, r0, TD_N
+    ADD r2, r1
+    LD r11, r2, 0               ; la constante: y0 - m1*a0 - m2*b0 - m3*c0
+    MOV r10, r1
+    LI r9, 3
+mln_j:
+    ADDI r9, -1
+    MOV r1, r9
+    CALL mp_det
+    LD r2, r0, MP_DS
+    SHR r1, r2
+    LD r3, r0, MP_DT
+    MUL r1, r3
+    SHL r1, r2                  ; m, con signo: quedan 32 - s bits
+    SHR r1, r2
+    LI r3, 32768
+    SHLI r3, 16
+    SHR r3, r2
+    XOR r1, r3
+    SUB r1, r3
+    ST r1, r9, Q3_M0
+    MOV r2, r10
+    ADD r2, r9
+    LD r2, r2, 0
+    MUL r2, r1
+    SUB r11, r2
+    JNZ r9, mln_j
+    ST r11, r0, Q3_C
+    ST r0, r0, Q3_T0            ; se instala, se comprueba y se muestra como las de td_q3: a, b, c
+    LI r1, 1
+    ST r1, r0, Q3_T1
+    LI r1, 9
+    ST r1, r0, Q3_T2
+    CALL td_inst_q3
+    POP lr
+    RET
+
+mp_adiv:                        ; r1 = fila de MP_TB (255: ninguna) -> r1 = 0 si la regla instalada da su salida
+    PUSH lr
+    MOV r2, r1
+    SEQI r2, 255
+    JNZ r2, sal_0
+    LD r3, r0, MP_NC
+    ST r3, r0, RZ_N
+    MOV r2, r3
+    ADDI r2, 1
+    MUL r1, r2
+    ADDI r1, MP_TB
+    LI r2, RZ_X
+    CALL copiar
+    LD r1, r1, 0
+    PUSH r1
+    CALL rz_run
+    POP r2
+    SUB r1, r2
+    POP lr
+    RET
+
+mp_sin:                         ; r1, r2 = filas (255: ninguna): busca una regla sin mirarlas -> r1 = 0 si la hay y las adivina
+    PUSH lr
+    ST r1, r0, MP_H
+    ST r2, r0, MP_G
+    CALL mp_mision
+    CALL mp_resolver
+    JNZ r1, sal_x
+    LD r1, r0, MP_H
+    CALL mp_adiv
+    JNZ r1, sal_x
+    LD r1, r0, MP_G
+    CALL mp_adiv
+    POP lr
+    RET
+
+mp_loo:                         ; se pone a prueba -> r1 = 0 si pasa
+    PUSH lr
+    ST r0, r0, MP_F
+mpo_l:                          ; cada ejemplo, escondido, lo tiene que adivinar (medido: con un solo error, la mitad eran casuales)
+    LD r1, r0, MP_F
+    LI r2, 255
+    CALL mp_sin
+    JNZ r1, sal_x
+    LD r1, r0, MP_F
+    ADDI r1, 1
+    ST r1, r0, MP_F
+    LD r2, r0, TK_K
+    SLT r1, r2
+    JNZ r1, mpo_l
+    LD r1, r0, MP_FA            ; y con las cuentas exactas y 10 ejemplos o mas, tambien de a dos: ninguna parte de la regla sale de solo dos ejemplos
+    SLTI r2, 10
+    OR r1, r2
+    JNZ r1, sal_0
+mpo_2:
+    LD r1, r0, MP_F
+    ADDI r1, -1
+    ST r1, r0, MP_F
+    ST r1, r0, MP_E
+    JZ r1, sal_x
+mpo_3:
+    LD r2, r0, MP_E
+    JZ r2, mpo_2
+    ADDI r2, -1
+    ST r2, r0, MP_E
+    LD r1, r0, MP_F
+    CALL mp_sin
+    JZ r1, mpo_3
+    POP lr
+    RET
+
+mp_volver:                      ; los ejemplos y las entradas, los de la persona
+    LD r1, r0, MP_N0
+    ST r1, r0, TK_NIN
+    LI r1, CZ_MG
+    LI r2, MGEN
+    LI r3, 96
+    JMP copiar
+
+mp_prueba:                      ; -> r1 = 0 si con el metodo MP_T hay una regla y pasa la prueba: queda instalada, entera
+    PUSH lr
+    CALL mp_armar
+    JNZ r1, sal_x
+    LD r1, r0, MP_NC
+    SLTI r1, 4
+    JZ r1, sal_1
+    CALL mp_tabla
+    JNZ r1, sal_x
+    CALL mpq_r
+    JNZ r1, mpq_no
+    CALL mp_loo
+    JNZ r1, mpq_no
+    CALL mpq_r                  ; otra vez con todos
+    JNZ r1, mpq_no
+    CALL lp_permutar            ; sus modulos leen las columnas nuevas
+    JNZ r1, mpq_no
+    LI r1, P_EST
+    LI r2, MF_BK
+    LI r3, 160
+    CALL copiar
+    CALL mp_volver
+    CALL mp_armar               ; los pasos, en los primeros slots, y los modulos de la regla despues
+    LI r9, 0
+    LD r10, r0, MP_S
+mpq_s:
+    LD r1, r9, MF_BK
+    JZ r1, mpq_n
+    MOV r2, r10
+    SLTI r2, NSLOT
+    JZ r2, mpq_no
+    ST r1, r10, P_EST
+    LD r1, r9, MF_BK+8
+    ST r1, r10, P_NC
+    MOV r1, r9
+    SHLI r1, 4
+    LI r2, MF_BK+32
+    ADD r1, r2
+    MOV r2, r10
+    SHLI r2, 4
+    ADDI r2, P_MODS
+    LI r3, 16
+    CALL copiar
+    ADDI r10, 1
+mpq_n:
+    ADDI r9, 1
+    MOV r1, r9
+    SLTI r1, NSLOT
+    JNZ r1, mpq_s
+    ST r0, r0, V_DOS
+    CALL evaluar                ; la regla entera, con los ejemplos de la persona
+    JNZ r1, mpq_no
+    CALL validar_prueba
+    JZ r1, sal_x
+mpq_no:
+    CALL mp_volver
+    JMP sal_1
+mpq_r:
+    LI r1, 255
+    MOV r2, r1
+    JMP mp_sin
+
+mp_empezar:
+    PUSH lr
+    LI r1, MGEN
+    LI r2, CZ_MG
+    LI r3, 96
+    CALL copiar
+    LD r1, r0, TK_NIN
+    ST r1, r0, MP_N0
+    LD r1, r0, PER_SUG
+    ST r1, r0, MP_PS
+    LD r1, r0, RE_NH
+    ST r1, r0, MP_NH
+    LI r1, 7
+    ST r1, r0, RZ_CH
+    ST r0, r0, MP_VIA
+    ST r0, r0, LP_P
+    ST r0, r0, LP_P2
+    POP lr
+    RET
+
+mp_listo:                       ; r1 = 0 si hay regla ; las sugerencias eran de las columnas nuevas: no sirven
+    PUSH lr
+    PUSH r1
+    ST r0, r0, TK_HINT
+    ST r0, r0, TK_H2
+    LD r2, r0, MP_NH
+    ST r2, r0, RE_NH
+    LI r2, 15
+    ST r2, r0, RE_ON            ; tras una correccion, el mismo metodo se prueba primero
+    ST r0, r0, PER_SUG
+    JZ r1, mpz_x
+    ST r0, r0, RE_ON
+    ST r0, r0, DR_SHOW          ; (una que no paso la prueba lo dejo puesto)
+    LD r2, r0, MP_PS
+    ST r2, r0, PER_SUG
+    CALL mp_id
+mpz_x:
+    POP r1
+    POP lr
+    RET
+
+mp_tiempo:                      ; -> r1 = 1 si no queda tiempo para probar otro
+    LD r2, r0, CLOCK
+    LIW r1, MP_LIM
+    SLT r1, r2
+    RET
+
+mp_otra:                        ; (tras una correccion) el mismo metodo -> r1 = 0 si sigue sirviendo
+    PUSH lr
+    LD r1, r0, MP_VIA
+    PUSH r1
+    CALL mp_empezar
+    POP r1
+    ST r1, r0, MP_VIA
+    ST r0, r0, MP_FA
+    CALL mp_prueba
+    JZ r1, mpt_x
+    LI r1, 5
+    ST r1, r0, MP_FA
+    CALL mp_prueba
+mpt_x:
+    CALL mp_listo
+    POP lr
+    RET
+
+mp_hay:                         ; -> r1 = 0 si vale la pena: no es una busqueda interna, hay 8 ejemplos o mas (10 con fracciones y condicionales)
+    LD r2, r0, MP_FA            ;    y 4 salidas distintas o mas (con 2 o 3 es un escalon o una tabla: partir en k encaja de casualidad)
+    SHRI r2, 1
+    ADDI r2, 8
+    LD r3, r0, TK_K
+    MOV r1, r3
+    SLT r1, r2
+    LD r2, r0, CL_SUB
+    OR r1, r2
+    JNZ r1, mph_x
+    LD r6, r0, TK_NIN
+    ADDI r6, 1
+    MUL r3, r6                  ; la salida del ejemplo m (1..) esta en MGEN + 3 + m * r6
+    LI r4, 0
+mph_i:
+    MOV r7, r3
+mph_j:
+    SUB r7, r6
+    JZ r7, mph_d
+    LD r1, r3, MGEN+3
+    LD r2, r7, MGEN+3
+    SUB r1, r2
+    JNZ r1, mph_j
+    JMP mph_n
+mph_d:
+    ADDI r4, 1                  ; ninguno de los de antes la tiene
+mph_n:
+    SUB r3, r6
+    JNZ r3, mph_i
+    ST r4, r0, MP_DY
+    MOV r1, r4
+    SLTI r1, 4
+mph_x:
+    RET
+
+mp_propios:                     ; los que ya tiene, del ultimo que sirvio al mas viejo, en cada entrada ; r1 = 0: con las cuentas exactas, 5: con las demas -> r1 = 0 si uno sirve
+    PUSH lr
+    ST r1, r0, MP_FA
+    CALL mp_hay
+    LD r2, r0, MPL
+    SEQI r2, 0
+    OR r1, r2
+    JNZ r1, sal_x
+    CALL mp_empezar
+    LI r1, mp_plp
+    CALL mp_plantillas
+    JNZ r1, mpp_x
+    LD r2, r0, MP_IX
+    ADDI r2, 1
+    ST r2, r0, MP_VIA
+mpp_x:
+    CALL mp_listo
+    POP lr
+    RET
+
+mp_plantillas:                  ; r1 = lista: prueba cada plantilla con todos sus numeros -> r1 = 0 si una sirve
+    PUSH lr
+    ST r1, r0, MP_PT
+mpl_t:
+    LI r1, 4
+mpl_z:
+    ADDI r1, -1
+    ST r0, r1, MP_IX
+    JNZ r1, mpl_z
+mpl_l:
+    LD r8, r0, MP_PT
+    LD r8, r8, 0
+    JZ r8, sal_1
+    LI r9, 0                    ; lugar en la plantilla
+    LI r12, 0                   ; pasos que van
+mpl_a:
+    MOV r1, r8
+    ANDI r1, 255
+    JZ r1, mpl_b
+    LD r3, r9, MP_IX
+    MOV r4, r1
+    SHRI r4, 3
+    SHLI r4, 7                  ; clase y columna
+    ANDI r1, 7
+    MOV r2, r1
+    SEQI r2, 1
+    JNZ r2, mpl_m
+    MOV r2, r1
+    SEQI r2, 7
+    JNZ r2, mpl_c               ; el mismo numero que el paso anterior (r7)
+    LD r7, r1, mp_lst-4
+    ADD r7, r3
+    SEQI r1, 4
+    JNZ r1, mpl_c               ; de 2 en adelante
+    LD r7, r7, 0
+mpl_c:
+    OR r4, r7
+    ST r4, r12, MP_T
+    ADDI r12, 1
+mpl_d:
+    SHRI r8, 8
+    ADDI r9, 1
+    JMP mpl_a
+mpl_m:                          ; un metodo propio entero, con sus columnas corridas
+    MULI r3, 5
+    LI r5, 4
+mpl_e:
+    LD r1, r3, MPL_D
+    JZ r1, mpl_d
+    ADD r1, r4
+    ST r1, r12, MP_T
+    ADDI r12, 1
+    LD r2, r3, MPL_D            ; la columna no puede pasar de 3
+    XOR r1, r2
+    ANDI r1, 512
+    JNZ r1, mpl_x
+    ADDI r3, 1
+    ADDI r5, -1
+    JNZ r5, mpl_e
+    JMP mpl_d
+mpl_b:
+    ST r0, r12, MP_T
+    SLTI r12, 5
+    JZ r12, mpl_x
+    CALL mp_tiempo
+    JNZ r1, sal_x
+    CALL mp_prueba
+    JZ r1, sal_x
+mpl_x:                          ; el numero que sigue: cambia primero el del ultimo paso
+    LD r5, r0, MP_PT
+    LD r5, r5, 0
+    LI r6, 4
+mpl_n:
+    JZ r6, mpl_s
+    ADDI r6, -1
+    MOV r1, r6
+    SHLI r1, 3
+    MOV r2, r5
+    SHR r2, r1
+    ANDI r2, 7
+    JZ r2, mpl_n
+    MOV r1, r2
+    SEQI r1, 1
+    LD r2, r2, mp_len-4
+    JZ r1, mpl_v
+    LD r2, r0, MPL
+mpl_v:
+    LD r1, r6, MP_IX
+    ADDI r1, 1
+    ST r1, r6, MP_IX
+    SLT r1, r2
+    JNZ r1, mpl_l
+    ST r0, r6, MP_IX
+    JMP mpl_n
+mpl_s:
+    LD r1, r0, MP_PT
+    ADDI r1, 1
+    ST r1, r0, MP_PT
+    JMP mpl_t
+
+; plantillas: un byte por paso (el primero en los bits bajos) = clase << 5 | columna << 3 | 4 | de donde sale el numero
+;    0: de 2 a 100   1: de mp_num   2: operacion   3: el mismo que el paso anterior
+;    sin el 4:  columna << 3 | 1  = un metodo propio entero, desde esa columna
+mp_lst:     .word 2, mp_num, mp_ops
+mp_len:     .word 99, 19, 3, 1
+mp_num:     .word 2, 10, 60, 7, 1, 3, 5, 12, 24, 100, 4, 30, 6, 8, 9, 15, 20, 25, 50
+mp_ops:     .word OP_ADD, OP_MUL, OP_SUB
+mp_plp:     .word 0x01, 0x09, 0x11, 0                           ; los propios, como estan
+mp_plm:     .word 0x0186, 0x018E, 0x0196, 0x0986, 0x098E, 0x018686, 0x01868E      ; juntar y despues uno propio
+            .word 0x0101, 0x0901, 0x1101, 0x0109, 0x8601, 0x8E01, 0x9601, 0x8609, 0x8E09, 0x0501, 0x0D01, 0x1501, 0x0105, 0x0905, 0
+mp_pls:     .word mp_pl1, mp_pl2, mp_pl3
+mp_pl1:     .word 0x25, 0x05, 0x04, 0x24, 0x8605, 0x0505, 0x0D05, 0
+mp_pl2:     .word 0x86, 0x8E, 0x25, 0x2D, 0x05, 0x0D, 0x0586, 0x2586, 0x4DA6, 0x6DA6, 0x4F45, 0x6F65
+            .word 0x8E05, 0x9605, 0x860D, 0x960D, 0x8605, 0x8E0D, 0x0486, 0
+mp_pl3:     .word 0x86, 0x8E, 0x96, 0x45, 0x4D, 0x55, 0x65, 0x6D, 0x75, 0x8686, 0x868E, 0x8696
+            .word 0x0586, 0x0D86, 0x058E, 0x0D8E, 0x0596, 0x0D96, 0x8645, 0x8665, 0x8E4D, 0x8E6D, 0x9655, 0x9675
+            .word 0x058686, 0x05868E, 0x574F45, 0
+
+mp_buscar:                      ; (cuando nada sirvio) arma un metodo nuevo: r1 = 0, antes de la segunda pasada, con las cuentas exactas ; 5, al final, con las demas -> r1 = 0 si lo encontro
+    PUSH lr
+    ST r1, r0, MP_FA
+    CALL mp_hay
+    JNZ r1, sal_x
+    CALL mp_empezar
+    LD r2, r0, MP_DY
+    SHLI r2, 1
+    LD r1, r0, TK_K
+    SLT r1, r2                  ; 0 = la mitad de las salidas o mas se repiten: los ejemplos dicen poco, y las exactas quedan para el final (antes, todo lo de siempre)
+    LD r2, r0, MP_FA
+    JNZ r2, mpb_2
+    XORI r1, 1
+    JNZ r1, mpb_x
+    CALL mpb_e
+    JMP mpb_x
+mpb_2:
+    PUSH r1
+    LI r1, str_mp0
+    CALL puts
+    POP r1
+    JNZ r1, mpb_3
+    ST r0, r0, MP_FA
+    CALL mpb_e
+    JZ r1, mpb_x
+    LI r1, 5
+    ST r1, r0, MP_FA
+mpb_3:
+    CALL mpb_t
+mpb_x:
+    CALL mp_listo
+    POP lr
+    RET
+mpb_e:                          ; las exactas: primero sin pasos (mp_lin: precios grandes)
+    PUSH lr
+    ST r0, r0, MP_T
+    CALL mp_prueba
+    JZ r1, sal_x
+    JMP mpb_u
+mpb_t:
+    PUSH lr
+mpb_u:
+    LD r1, r0, MP_N0
+    LD r1, r1, mp_pls-1
+    CALL mp_plantillas
+    JZ r1, sal_x
+    LD r2, r0, MPL              ; y con los que ya tiene como pieza de otros
+    JZ r2, sal_x
+    LI r1, mp_plm
+    CALL mp_plantillas
+    POP lr
+    RET
+
+mp_guardar:                     ; (al salir, regla confirmada) el metodo pasa a ser el primero de la lista
+    PUSH lr
+    LD r8, r0, MP_VIA
+    JZ r8, mpg_n
+    MOV r1, r8                  ; ya lo tenia: queda como estaba (en este problema pudo servir con las columnas corridas)
+    MULI r1, 5
+    ADDI r1, MPL_D-5
+    LI r2, MP_T
+    LI r3, 5
+    CALL copiar
+    JMP mpg_m
+mpg_n:                          ; nuevo ; si la lista esta llena se olvida el que hace mas que no sirve
+    ST r0, r0, MP_T+4
+    LD r8, r0, MPL
+    MOV r1, r8
+    SLTI r1, MPL_MAX
+    ADD r8, r1
+    ST r8, r0, MPL
+    LD r1, r0, MP_T+1           ; si es partir una sola columna, se guarda como de la primera: asi sirve en cualquiera
+    LD r2, r0, MP_T
+    MOV r3, r2
+    SHRI r3, 11
+    OR r1, r3
+    JNZ r1, mpg_m
+    ANDI r2, 65151
+    ST r2, r0, MP_T
+mpg_m:
+    MULI r8, 5
+mpg_l:                          ; los de adelante se corren un lugar
+    ADDI r8, -1
+    MOV r1, r8
+    SLTI r1, 5
+    JNZ r1, mpg_f
+    LD r1, r8, MPL_D-5
+    ST r1, r8, MPL_D
+    JMP mpg_l
+mpg_f:
+    LI r1, MP_T
+    LI r2, MPL_D
+    LI r3, 5
+    CALL copiar
+    LD r1, r0, MPL_D+4          ; veces que sirvio
+    ADDI r1, 1
+    ST r1, r0, MPL_D+4
+    PUSH r1
+    CALL tk_escribir
+    LI r1, str_mp4
+    CALL puts
+    LD r1, r0, MPL
+    CALL putn
+    LI r1, str_mp5
+    CALL puts
+    POP r1
+    CALL putn
+    LI r1, str_mp6
+    CALL puts
+    POP lr
+    RET
+
+mp_letra:                       ; r1 = palabra con el canal -> imprime su letra (c0 = a, c1 = b ...)
+    ANDI r1, 65535
+    ADDI r1, 97-CH
+    JMP putc
+
+mp_ver:                         ; "   arme un metodo nuevo: b = a div 60 ; c = a mod 60" y como le fue en la prueba
+    PUSH lr
+    LI r1, str_mp1
+    LD r2, r0, MP_VIA
+    JZ r2, mpv_1
+    LI r1, str_mp2
+mpv_1:
+    CALL puts
+    LI r9, 0
+mpv_l:
+    MOV r10, r9
+    SHLI r10, 4
+    LD r1, r10, P_MODS+3
+    CALL mp_letra
+    LI r1, str_mp7
+    CALL puts
+    LD r1, r10, P_MODS
+    CALL mp_letra
+    LD r1, r10, P_MODS+2
+    SHRI r1, 24
+    LI r2, str_drp              ; " + "
+    SEQI r1, OP_ADD
+    JNZ r1, mpv_o
+    LD r1, r10, P_MODS+2
+    SHRI r1, 24
+    LI r2, str_drn              ; " - "
+    SEQI r1, OP_SUB
+    JNZ r1, mpv_o
+    LD r1, r10, P_MODS+2
+    SHRI r1, 24
+    LI r2, str_drt              ; "*"
+    SEQI r1, OP_MUL
+    JNZ r1, mpv_o
+    LD r1, r10, P_MODS+2
+    SHRI r1, 24
+    LI r2, str_drm              ; " mod "
+    SEQI r1, OP_MOD
+    JNZ r1, mpv_o
+    LI r2, str_mp8              ; " div "
+mpv_o:
+    MOV r1, r2
+    CALL puts
+    LD r1, r10, P_MODS+1
+    MOV r2, r1
+    SHRI r2, 24
+    SEQI r2, OP_LI
+    JZ r2, mpv_c
+    ANDI r1, 65535
+    CALL putn
+    JMP mpv_s
+mpv_c:
+    CALL mp_letra
+mpv_s:
+    ADDI r9, 1
+    LD r1, r0, MP_S
+    SUB r1, r9
+    JZ r1, mpv_f
+    LI r1, str_mp9
+    CALL puts
+    JMP mpv_l
+mpv_f:
+    LI r1, str_mpa
+    CALL puts
+    POP lr
+    RET
+str_mp0:    .str "(con los metodos que tengo no sale: pruebo armar uno nuevo)\n"
+str_mp1:    .str "   arme un metodo nuevo: "
+str_mp2:    .str "   con un metodo que arme yo: "
+str_mp3:    .str " metodo(s) propio(s).\n"
+str_mp4:    .str "[guardado: ahora tengo "
+str_mp5:    .str " metodo(s) propio(s); este ya sirvio "
+str_mp6:    .str " vez(veces)]\n"
+str_mp7:    .str " = "
+str_mp8:    .str " div "
+str_mp9:    .str " ; "
+str_mpa:    .str "\n   (lo puse a prueba: escondi los ejemplos de a uno y los adivino todos)\n"
+str_mpd:    .str "Tengo "
+str_mpe:    .str "(con 10 ejemplos o mas tengo mas para probar)\n"
+
+; =====================================================================
 ;  tk53: LA REGLA SE RECUERDA TAL COMO SE ENCONTRO.  Si una regla confirmada no entra en P_RLIB (1-2 entradas y 1-2
 ;  pasos), se guardan sus modulos y las variables con que se muestra, en PERS+672..799 (en el modo teclado no se usaba).
 ;  LG = palabras usadas (0..127); desde LG_D, las reglas seguidas, de la que hace mas que no se usa a la mas reciente:
@@ -20953,7 +22067,6 @@ str_lp3:    .str "   uso una regla que ya sabia y que usa otra (x = lo que da la
 .equ LG_S,     0xFAA3
 .equ LG_Q,     0xFAA4
 .equ LG_OLV,   0xFAA5
-.equ LG_SVH,   0xFAA6           ; tk54: copia de LG_HIT durante una correccion que puede fallar
 
 LG_V:       .word 0, 0, 0, 0                    ; variables de cada DR_SHOW: 0 (se muestra por sus modulos)
             .word DR_M1, 4, DR_MD, 1            ; 1 td_dir (M1, M2, P, C ; MD)
@@ -22451,15 +23564,18 @@ bfp_p:
 
 put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
     PUSH lr
+.ifnot TECLADO
     LD r1, r0, V_TMP
     SEQI r1, 8
     JNZ r1, pp_p
+.endif
     LI r1, str_slot
     CALL puts
     LD r1, r0, V_TMP
     CALL putn
     LI r1, str_dp
     CALL puts
+.ifnot TECLADO
     JMP pp_f
 pp_p:
     LI r1, str_pieza
@@ -22475,6 +23591,7 @@ pp_p:
     CALL putn
     LI r1, str_cp
     CALL puts
+.endif
 pp_f:
     POP lr
     RET
@@ -23280,11 +24397,9 @@ str_a2:     .str ") -> c"
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
 str_pok:    .str "   [prueba superada]"
 str_r3b:    .str "  soluciones descartadas por fallar la prueba (memorizaban): "
-.endif                          ; tk45: fin de lo que el modo teclado no usa
 str_pieza:  .str "   pieza "
 str_pt:     .str " [puntaje "
 str_cp:     .str "]: "
-.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
 str_bib:    .str "  biblioteca de habilidades:\n"
 str_est:    .str "  retoques (intentos/récords): "
 str_fb:     .str "  combinar-piezas que no pudo armarse (sin lugar o sin biblioteca): "
