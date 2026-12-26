@@ -805,3 +805,36 @@ Caso, medido antes de implementar: con las horas extra aprendidas como (horas, p
 **Tamaño:** 15383 → 15619 palabras (quedan 765). NO probado todavía en PC real.
 
 `./probar.sh orden` lo muestra.
+
+## tk61: piezas adentro de piezas, y más lugar en el código (2026-12-25)
+Caso, medido antes de implementar: el sistema aprende el impuesto por tramos, y con eso aprende "lo que queda del sueldo". Con las dos ya sabidas, "lo que queda del sueldo, por b sueldos" no salía: una regla armada con otra no podía servir de pieza.
+
+**Qué hace.** Una regla que ya usa una pieza se puede usar como pieza de una tercera, también con las entradas en otro orden:
+
+    uso una regla que ya sabia y que usa otra (x = lo que da la cuenta de arriba):
+    deducida de los datos: si a < 1000: y = a/10   (10% de a); si no: y = a/5   (20% de a)
+    y con eso: y = a - x
+    y con eso: y = x*b
+
+- La tercera se guarda entera (la base, las dos cuentas y los órdenes) en unas 20 palabras.
+- Valen los frenos de tk60: los ejemplos tienen que usar de verdad la base.
+- La misma regla en otro orden (`y = x`) no se usa como pieza: se usa directamente su base.
+
+**Lugar en el código.** Casi todas las rutinas terminan con las mismas 3 o 4 instrucciones. Con la directiva nueva `.salidas_cortas` del ensamblador, esas salidas son un salto a una copia única. Con la función nueva incluida, el programa baja de 15619 a 15221 palabras. Con TECLADO=0 no se usa y la imagen sigue igual a v6.2.
+
+**Corregido:** una pieza guardada por sus módulos que no usa el primer lugar de la cadena (`a! + a`) funcionaba, pero la regla no se mostraba.
+
+**Medición.**
+- Banco AO (escrito antes de implementar), cadenas de tres reglas: 8 de 10 (tk60: 1). En una de las que faltan la primera regla se había aprendido distinta; en la otra los ejemplos no fijan el redondeo.
+- Al azar: 75 de 75 cadenas bien (tk60: 34), con 2 M de pasos de media (tk60: 712 M).
+- 699 sesiones contra tk60, con disco nuevo, con 4 reglas y con 10 reglas aprendidas: idénticas en los tres casos, con 0,15% más de pasos.
+- QEMU con BIOS, 4 arranques.
+
+**Límites:**
+- Dos niveles: una regla con dos piezas encadenadas ya no sirve de pieza.
+- Se encadena si la base es una cuenta (porcentaje, condicional o tarifa), no si se guardó por sus módulos.
+- tk60 ignora las reglas de dos niveles, sin borrarlas.
+
+**Tamaño:** 15619 → 15221 palabras (quedan 1163). NO probado todavía en PC real.
+
+`./probar.sh cadena` lo muestra.
