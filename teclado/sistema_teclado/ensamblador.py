@@ -9,6 +9,8 @@ Uso:  python3 ensamblador.py kernel.asm disco.img [-D NOMBRE=VALOR ...] [--mapa]
 Formato de instrucción (32 bits):   [op:8][rd:4][rs:4][imm:16]
 Registros: r0 (siempre 0) .. r15   alias: lr=r14  sp=r15
 Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / .ifnot expr / .else / .endif (ensamblado condicional)
+            .salidas_cortas (desde ahí,  [LI r1, 0|1] ; POP lr ; RET  seguidos y sin etiqueta en el medio son un salto a
+                sal_x, sal_0 o sal_1, que están escritos antes en el programa: 1 palabra en vez de 3 a 4)
             .empaquetar (desde ahí, cada .str guarda 4 letras por palabra, la primera en los bits bajos; letras <= 255)
 Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
 """
@@ -70,6 +72,8 @@ class Ensamblador:
         self.etq, self.equs, self.defs = {}, {}, defs or {}
         self.items = []
         self.empaquetar = False
+        self.cortas = False
+        self.con_etq = set()            # direcciones con etiqueta
 
     # ---------- expresiones
     def valor(self, tok, pila=()):
@@ -136,6 +140,7 @@ class Ensamblador:
                 if m.group(1) in self.etq:
                     raise Error(f"etiqueta repetida: {m.group(1)}")
                 self.etq[m.group(1)] = pc
+                self.con_etq.add(pc)
                 l = m.group(2)
                 if not l:
                     continue
@@ -164,11 +169,22 @@ class Ensamblador:
                             pc += len(s) + 1
                     elif d == ".empaquetar":
                         self.empaquetar = True
+                    elif d == ".salidas_cortas":
+                        self.cortas = True
                     else:
                         raise Error(f"directiva desconocida {d}")
                 else:
                     op, _, resto = l.partition(" ")
                     op = op.upper()
+                    if op == "RET" and self.cortas and pc not in self.con_etq and self.items[-1][1:] == (pc - 2, "POP", "lr"):
+                        self.items.pop()
+                        pc -= 2
+                        op, resto = "JMP", "sal_x"
+                        a = self.items[-1]
+                        if pc not in self.con_etq and a[1:3] == (pc - 1, "LI") and a[3].replace(" ", "") in ("r1,0", "r1,1"):
+                            self.items.pop()
+                            pc -= 1
+                            resto = "sal_" + a[3][-1]
                     self.items.append((n, pc, op, resto.strip()))
                     pc += PSEUDO_TAM.get(op, 1)
             except Error as e:

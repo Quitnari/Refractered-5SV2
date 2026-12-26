@@ -243,3 +243,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Frenos a las reglas casuales que aparecían con la memoria llena y números chicos.
 
 `./probar.sh orden` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk61 (2026-12-25): piezas adentro de piezas
+- Una regla armada con otra ya aprendida sirve para armar una tercera: impuesto por tramos, lo que queda del sueldo, eso por b sueldos.
+- El programa ocupa menos: 15221 palabras (quedan 1163 libres).
+
+`./probar.sh cadena` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
