@@ -249,3 +249,9 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - El programa ocupa menos: 15221 palabras (quedan 1163 libres).
 
 `./probar.sh cadena` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk62 (2026-12-26): métodos propios
+- Cuando ningún método sirve, el sistema arma uno nuevo (parte un número, junta dos entradas y vuelve a buscar), lo pone a prueba escondiendo ejemplos y, si la persona confirma, lo guarda y lo reusa en otros problemas.
+- Los métodos que ya tiene le sirven de piezas para armar otros más largos.
+
+`./probar.sh metodo` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

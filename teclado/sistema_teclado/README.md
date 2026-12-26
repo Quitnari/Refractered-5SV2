@@ -838,3 +838,40 @@ Caso, medido antes de implementar: el sistema aprende el impuesto por tramos, y 
 **Tamaño:** 15619 → 15221 palabras (quedan 1163). NO probado todavía en PC real.
 
 `./probar.sh cadena` lo muestra.
+
+## tk62: métodos propios (2026-12-26)
+Hasta acá el sistema buscaba siempre con los métodos que le escribimos. Ahora, cuando ninguno sirve, **arma uno**, lo pone a prueba, y si la persona confirma la regla se lo guarda y lo vuelve a usar en otros problemas.
+
+    arme un metodo nuevo: b = a mod 60 ; c = a div 60
+    (lo puse a prueba: escondi los ejemplos de a uno y los adivino todos)
+    slot 0: deducida de los datos: y = 100*c + b
+    [guardado: ahora tengo 1 metodo(s) propio(s); este ya sirvio 1 vez(veces)]
+
+**Qué es un método propio.** Una lista de 1 a 4 pasos que hacen columnas nuevas con las entradas (partir un número en k, quedarse con el cociente o con el resto, juntar dos columnas con suma, producto o resta) y, sobre esas columnas, los métodos baratos de siempre. Cada paso es un módulo común que pasa por `verificar`.
+
+**La prueba.** Antes de aceptarlo esconde cada ejemplo, busca la regla con los demás y mira si adivina el escondido; tiene que adivinarlos todos (y también de a dos, si son cuentas exactas y hay 10 ejemplos o más). Pide 8 ejemplos o más (10 para condicionales) y 4 salidas distintas o más.
+
+**Cómo mejora con el uso.**
+- Lo que se guarda es el método, no la regla: "200 la hora y 3 el minuto" sale enseguida después de haber aprendido "minutos a HHMM".
+- Sirve en cualquiera de las entradas y con otra cantidad de entradas.
+- Los que tiene son piezas de otros: con "segundos a HHMMSS" aprendido, sale la suma de tres tiempos, que son 4 pasos.
+- Guarda 12; si no entran más, olvida el que hace más que no sirve.
+
+También: rectas de 2 y 3 entradas con multiplicadores de cualquier tamaño (`3600*a + 60*b + c`).
+
+**Medición** (banco AP, escrito antes de implementar):
+| | tk61 | tk62 |
+|---|---|---|
+| 25 tareas nuevas, con disco nuevo | 4 | **21**, ninguna mal |
+| 12 que siguen en el mismo disco a una parecida | 0 | **9** |
+| 4 que necesitan juntar lo aprendido en otras dos | 0 | **4** (sin aprender antes, 1) |
+| salidas al azar, sin regla: encuentra algo con un método propio | – | **0 de 192** |
+
+- 699 sesiones contra tk61: 536 idénticas, 156 iguales salvo un renglón de aviso (no hay regla) y 7 que ahora salen con un método propio y contestan lo mismo.
+- QEMU con BIOS, 4 arranques sobre el mismo disco.
+
+**Límites:** las clases de paso, los números comunes (2, 10, 60, 7...) y las plantillas se los dimos nosotros: el sistema los combina. No cambia su propio kernel. Una búsqueda que no encuentra nada cuesta más pasos que antes (dentro del mismo tope). tk61 no conoce los métodos propios: si se usa el disco con tk61, se pierden (las reglas no).
+
+**Tamaño:** 15221 → 16353 palabras (quedan 31). NO probado todavía en PC real.
+
+`./probar.sh metodo` lo muestra.
