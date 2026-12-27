@@ -10095,6 +10095,7 @@ tkb_ini:                        ; (tk63: aparte, lo usa tambien la practica) la 
     ST r1, r0, TK_MET           ; tk51: todavia ningun metodo encontro la regla
     CALL mp_id                  ; tk62
     ST r0, r0, TK_H3            ; tk63
+    CALL ct_nada                ; tk64
     LD r1, r0, CLOCK
     ST r1, r0, TK_T0            ; tk47: pasos al empezar esta busqueda (guardia del tope)
     POP lr
@@ -10128,6 +10129,9 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     MOV r2, r1
     SEQI r2, 16
     JNZ r2, tkb_cr
+    MOV r2, r1
+    SEQI r2, 17
+    JNZ r2, tkb_ct
     CALL td_si                  ; tk56: (r1 = 13: admite constantes)
     JMP tkb_fr2
 tkb_mp:
@@ -10135,6 +10139,9 @@ tkb_mp:
     JMP tkb_fr2
 tkb_cr:
     CALL cr_otra                ; tk63
+    JMP tkb_fr2
+tkb_ct:
+    CALL ct_otra                ; tk64
     JMP tkb_fr2
 tkb_lp:
     CALL lp_buscar              ; tk58
@@ -10255,6 +10262,8 @@ tkb_s1:
     JNZ r1, tkb_fz
     CALL tk_dos                 ; último recurso: c6 = A(entradas) ; c7 = B(entradas) ; c7 = c7 OP c6
     JNZ r1, tkb_r2
+    CALL cr_revisa              ; tk64
+    JZ r1, tkb_m16
     LI r1, 6                    ; tk51: metodo
     JMP tkb_met
 tkb_r2:
@@ -10282,6 +10291,8 @@ tkb_cz:
     LI r1, 9                    ; tk51: metodo (tope)
     JMP tkb_met
 tkb_re:
+    CALL ct_breve               ; tk64: un tope o un piso sobre una cuenta sencilla (el buscador de columnas, sin mirar los que estan en el tope)
+    JZ r1, tkb_m16
     LI r1, 1                    ; tk56: ahora tambien con constantes y con 1 entrada
     CALL td_si
     JZ r1, tkb_s13
@@ -10324,6 +10335,7 @@ tkb_f:
     ADDI r3, 1
     ST r3, r0, SG_NH
 tkb_fx:
+    JZ r1, ct_duda              ; tk64: un ejemplo mal escrito pudo llevar a una regla rebuscada
     POP lr
     RET
 
@@ -23392,8 +23404,11 @@ crv_c:
     XORI r3, 1
     ADD r1, r3
     JNZ r2, crv_c
+    MOV r2, r1                  ; tk64: de un solo modulo no se duda
+    SLTI r2, 2
+    JNZ r2, sal_1
     SLTI r1, 5
-    JNZ r1, sal_1
+    JNZ r1, ct_opina
     LI r1, P_EST
     LI r2, MF_BK                ; (el lugar que usa tk_memoria)
     LI r3, 160
@@ -23421,6 +23436,984 @@ cr_tarde:                       ; (despues de la cruz, el tope y los condicional
     CALL cr_vale
     JZ r1, crr_1
     JMP sal_1
+
+; =====================================================================
+;  tk64: EJEMPLOS TAPADOS.  El buscador de columnas, sin mirar algunos ejemplos: quedan en las ultimas filas (CR_K = los que se ven, CT_KT = todos).
+;     1 y 2: los que tienen la salida mayor (o la menor), si se repite: puede ser un tope (o un piso).  La cuenta sale de los otros, y en los tapados tiene
+;  que pasarse.  La regla lo lleva puesto con pasos que ya habia: la cuenta, una constante, el mayor de las dos, y la suma final.
+;     3 y 4: la mitad.  Si hay UN ejemplo mal escrito, alguna mitad esta bien: la regla que cumple esa mitad, si vale, cumple todos menos uno, y se pregunta
+;  por ese.  Vale con las mismas exigencias de siempre sobre los que cumple, y pagando lo que cuesta decir cual es el otro.
+;     Son vueltas cortas: lo que no sale en CT_PAS pasos tampoco sale con diez veces mas (medido).
+; =====================================================================
+.equ CT_MO,    0x5EC0           ; que se tapa (0: nada)
+.equ CT_KT,    0x5EC1           ; todos los ejemplos
+.equ CT_TO,    0x5EC2           ; el tope o el piso
+.equ CT_XT,    0x5EC3           ; bits que cuesta decirlo
+.equ CT_EV,    0x5EC4           ; bits que dicen los tapados (2 cada uno: podrian no pasarse)
+.equ CT_R2,    0x5EC5           ; (mayor con un numero) 2 = alcanza con un ejemplo de cada lado
+.equ CT_PM,    0x5EC6           ; puntaje de lo que salio de la primera mitad
+.equ CT_UL,    0x5EC7           ; con que tope o piso salio la ultima
+.equ CT_I,     0x5EC8
+.equ CT_PA,    0x5EC9           ; pasos de cada vuelta
+.equ CT_DU,    0x5ECA           ; 1 = la pregunta es porque la regla que hay es rebuscada
+.equ CT_CO,    0x5ECB           ; lo que cuesta la regla que hay (en bits)
+.equ CT_EX,    0x5ECC           ; el ejemplo que la persona dijo que estaba bien (4)
+.equ CT_CU,    0x5ED0           ; por donde iba la busqueda de siempre (9)
+.equ CT_BE,    0x5EE0           ; la regla de la primera mitad (32)
+.equ CT_PAS,   250000000
+
+ct_cambia:                      ; filas r1 y r2, en todas las columnas y en la salida (CR_Y es la 16) ; usa r3 .. r7
+    LI r6, 768
+cta_l:
+    ADDI r6, -48
+    MOV r3, r1
+    ADD r3, r6
+    MOV r4, r2
+    ADD r4, r6
+    LD r5, r3, CR_V
+    LD r7, r4, CR_V
+    ST r5, r4, CR_V
+    ST r7, r3, CR_V
+    JNZ r6, cta_l
+    RET
+
+ct_vale:                        ; r9 = fila -> r2 = lo que da la suma ahi ; usa r1, r3, r7
+    LD r2, r0, CR_KT
+    LD r7, r0, CR_M
+ctv_l:
+    ADDI r7, -1
+    LD r1, r7, CR_PT
+    ADD r1, r9
+    LD r1, r1, 0
+    LD r3, r7, CR_MU
+    MUL r1, r3
+    ADD r2, r1
+    JNZ r7, ctv_l
+    RET
+
+ct_corto:                       ; (cr_punt: CR_PP = lo que cuesta decir la regla) vale la pena? -> r1 = 0 si no es mas larga que lo que explica
+    LD r1, r0, CT_XT            ; con lo que cuesta decir el tope, o cual es el mal escrito
+    LD r6, r0, CR_PP
+    ADD r6, r1
+    ST r6, r0, CR_PP
+    LD r2, r0, CR_LEN           ; no mas que los ejemplos + 24 (salvo sin pasos: una suma de las entradas puede tener numeros grandes) ...
+    OR r2, r1
+    LD r5, r0, CT_EV
+    JZ r2, cts_1
+    LD r1, r0, CR_K
+    ADD r1, r5
+    ADDI r1, 24
+    SLT r1, r6
+    JNZ r1, cts_f
+cts_1:
+    LD r1, r0, CR_K             ; ... ni que lo que dicen las salidas (menos 4) ...
+    LD r2, r0, CR_LGD
+    MUL r1, r2
+    SHLI r5, 2
+    ADD r1, r5
+    MOV r2, r6
+    SHLI r2, 2
+    ADDI r2, 16
+    SLT r1, r2
+    JNZ r1, cts_f
+    LD r1, r0, CR_HAY
+    JZ r1, cts_f
+    LD r1, r0, CR_PM            ; ... ni mucho mas que la mejor
+    ADDI r1, 12
+    SLT r1, r6
+cts_f:
+    RET
+
+ct_corta:                       ; (cr_anota) r2 = lo que da la suma en un sondeo: con el tope o el piso puesto, y como lo hace la maquina (sin signo) ; usa r1, r3, r4
+    LD r1, r0, CT_MO
+    JZ r1, cts_f
+    SLTI r1, 3
+    JZ r1, cts_f
+    LD r3, r0, CR_KT
+    SUB r2, r3
+    LD r1, r0, CT_TO
+    SUB r1, r3
+    SLT r1, r2                  ; 1 = se pasa del tope (o esta arriba del piso)
+    LD r4, r0, CT_MO
+    SEQI r4, 2
+    SUB r1, r4
+    ADD r2, r3
+    JZ r1, cts_f
+    LD r2, r0, CT_TO
+    RET
+
+ct_mitad:                       ; (cr_criba, con la mitad tapada) la que se ve cumple? y de la otra, todos menos uno? entonces, si vale con todos los que cumple, la anota
+    CALL cr_junta
+    JNZ r1, sal_x
+    ST r3, r0, CR_M             ; (aca alcanza con que haya mas ejemplos que columnas: la otra mitad es la prueba)
+    LI r1, CR_Y
+    ST r1, r3, CR_PT
+    LD r1, r0, CR_K
+    SLT r3, r1
+    JZ r3, sal_x
+    LI r1, 255
+    ST r1, r0, CR_H1
+    ST r1, r0, CR_H2
+    CALL cr_elim
+    JNZ r1, sal_x
+    CALL cr_res
+    JNZ r1, sal_x
+    LD r1, r0, CR_K
+    LD r2, r0, CT_KT
+    SUB r2, r1
+    CALL cr_otras
+    LI r10, 0                   ; r10 = la que no la cumple
+    LD r9, r0, CT_KT
+ctm_l:
+    ADDI r9, -1
+    CALL ct_vale
+    LD r1, r9, CR_Y
+    SUB r1, r2
+    JZ r1, ctm_n
+    JNZ r10, sal_x              ; (son dos)
+    MOV r10, r9
+ctm_n:
+    LD r1, r0, CR_K
+    SUB r1, r9
+    JNZ r1, ctm_l
+    JZ r10, sal_x               ; (ninguna: eso ya se miro sin tapar)
+    LD r3, r0, CR_K
+    PUSH r3
+    MOV r1, r10                 ; esa pasa a ser la ultima, y se mira todo de nuevo con las demas
+    LD r2, r0, CT_KT
+    ADDI r2, -1
+    ST r2, r0, CR_K
+    ST r0, r0, CT_R2
+    CALL ct_cambia
+    LI r1, 0
+    LD r2, r0, CR_K
+    CALL cr_otras
+    JNZ r1, ctm_x
+    LD r11, r0, CR_K
+    CALL cr_lgd
+    CALL cr_crit
+    JNZ r1, ctm_x
+    CALL cr_anota
+ctm_x:
+    POP r1
+    ST r1, r0, CR_K
+    ST r1, r0, CR_FN
+    LI r1, 2
+    ST r1, r0, CT_R2
+    POP lr
+    RET
+
+ct_cola:                        ; (la suma vale con los que se ven, y esta escrita en CR_AC) tope o piso: en los tapados tiene que pasarse, y en alguno de verdad ; si es asi, la regla lo lleva puesto -> r1 = 0
+    LD r1, r0, CT_MO
+    JZ r1, cts_f
+    PUSH lr
+    LD r1, r0, CR_K
+    LD r2, r0, CT_KT
+    SUB r2, r1
+    CALL cr_otras
+    LI r10, 0
+    LD r9, r0, CT_KT
+ctl_l:
+    ADDI r9, -1
+    CALL ct_vale
+    MOV r1, r2                  ; (sin la constante no puede ser negativa: la maquina compara sin signo)
+    LD r3, r0, CR_KT
+    SUB r1, r3
+    SHRI r1, 31
+    JNZ r1, sal_x
+    MOV r3, r9
+    LD r1, r0, CR_K
+    SLT r3, r1
+    JNZ r3, ctl_n
+    LD r1, r0, CT_TO
+    SUB r2, r1                  ; lo que se pasa
+    JZ r2, ctl_n
+    LI r10, 1
+    SHRI r2, 31
+    ADDI r2, 1
+    LD r1, r0, CT_MO            ; 1: para arriba ; 2: para abajo
+    SUB r1, r2
+    JNZ r1, sal_x
+ctl_n:
+    JNZ r9, ctl_l
+    JZ r10, sal_1
+    LI r1, CR_AC                ; que columna es la suma: la primera de su paso
+    ST r1, r0, CX_RG
+    CALL cr_vida
+    LD r7, r0, CX_N
+    LD r5, r7, CX_CO-1
+    LD r13, r0, CR_AC
+    ANDI r13, 255
+    MOV r1, r13                 ; (entra?)
+    SLTI r1, 25
+    MOV r2, r5
+    SLTI r2, 14
+    AND r1, r2
+    JZ r1, sal_1
+    SHLI r5, 28                 ; r5 = la suma, en los bits altos
+    ADDI r13, CR_AC             ; r13 = donde sigue
+    ST r0, r13, -1              ; la constante pasa al final
+    LD r9, r0, CR_KT
+    LD r8, r0, CT_TO
+    MOV r1, r8
+    SUB r1, r9                  ; el tope, sin ella
+    MOV r2, r1
+    SHRI r2, 16
+    JNZ r2, sal_x
+    LIW r2, 0xB0000000          ; una suma de nada: la constante
+    ST r2, r13, 0
+    ST r1, r13, 1
+    MOV r1, r5                  ; el mayor de las dos
+    SHRI r1, 4
+    MOV r2, r5
+    SHRI r2, 8
+    OR r1, r2
+    LIW r2, 0x40101000          ; (KX, columna j = i + 1, operacion 4)
+    ADD r1, r2
+    ST r1, r13, 2
+    LIW r6, 0x20000001          ; la columna de ese mayor, por 1
+    ADD r6, r5
+    ADDI r13, 3
+    LD r1, r0, CT_MO
+    ADDI r1, -1
+    JNZ r1, ctl_p
+    LIW r2, 0xB0000002          ; tope: la suma - el mayor + el tope
+    ST r2, r13, 0
+    ORI r5, 1
+    ST r5, r13, 1
+    LIW r2, 0x08000000
+    OR r6, r2
+    ST r6, r13, 2
+    ST r8, r13, 3
+    ADDI r13, 4
+    JMP ctl_f
+ctl_p:
+    LIW r2, 0xB0000001          ; piso: el mayor + la constante
+    ST r2, r13, 0
+    ST r6, r13, 1
+    ST r9, r13, 2
+    ADDI r13, 3
+ctl_f:
+    MOV r1, r13                 ; encabezado: tres pasos mas
+    ADDI r1, 0-CR_AC
+    LD r2, r0, CR_AC
+    SHRI r2, 8
+    ADDI r2, 48
+    SHLI r2, 8
+    OR r1, r2
+    ST r1, r0, CR_AC
+    LD r1, r0, CT_MO            ; asi tiene que cumplir todos los ejemplos
+    PUSH r1
+    ST r0, r0, CT_MO
+    LI r10, CR_AC
+    CALL cr_comp
+    POP r2
+    ST r2, r0, CT_MO
+    POP lr
+    RET
+
+ct_busca:                       ; r1 = que se tapa: una vuelta corta por la lista de siempre -> r1 = 1 si salio una regla (en CR_BE, con puntaje CR_PM)
+    PUSH lr
+    ST r1, r0, CT_MO
+    CALL cr_ini
+    LD r7, r0, CR_K
+    ST r7, r0, CT_KT
+    LD r1, r0, CT_MO
+    JZ r1, ctb_z                ; (0: nada tapado, solo la vuelta corta)
+    MOV r5, r1
+    SLTI r5, 3                  ; r5 = 1: tope o piso
+    JZ r5, ctb_o
+    LD r6, r0, CR_Y             ; la salida mayor (1) o la menor (2)
+ctb_t:
+    ADDI r7, -1
+    LD r1, r7, CR_Y
+    MOV r2, r6
+    MOV r3, r1
+    LD r4, r0, CT_MO
+    SEQI r4, 1
+    JNZ r4, ctb_u
+    MOV r2, r1
+    MOV r3, r6
+ctb_u:
+    SLT r2, r3
+    JZ r2, ctb_v
+    MOV r6, r1
+ctb_v:
+    JNZ r7, ctb_t
+    ST r6, r0, CT_TO
+ctb_o:                          ; los que se ven, primero: r8 = fila que se mira, r9 = donde va
+    LI r8, 0
+    LI r9, 0
+ctb_l:
+    LD r1, r0, CT_MO
+    ADDI r1, 1                  ; 3: se tapan las impares ; 4: las pares
+    XOR r1, r8
+    ANDI r1, 1
+    JZ r5, ctb_m
+    LD r1, r8, CR_Y
+    LD r2, r0, CT_TO
+    SEQ r1, r2
+ctb_m:
+    JNZ r1, ctb_n
+    PUSH r5
+    MOV r1, r8
+    MOV r2, r9
+    CALL ct_cambia
+    POP r5
+    ADDI r9, 1
+ctb_n:
+    ADDI r8, 1
+    LD r1, r0, CT_KT
+    SUB r1, r8
+    JNZ r1, ctb_l
+    ST r9, r0, CR_K
+    ST r9, r0, CR_FN
+    SUB r8, r9                  ; r8 = tapados
+    JNZ r5, ctb_y
+    LI r1, 2
+    ST r1, r0, CT_R2
+    LD r1, r0, CT_KT
+    CALL cr_bits
+    JMP ctb_z
+ctb_y:
+    MOV r1, r8                  ; uno solo no dice que haya un tope
+    SLTI r1, 2
+    JNZ r1, ctb_f
+    SHLI r8, 1
+    ST r8, r0, CT_EV
+    MOV r11, r9
+    CALL cr_lgd
+    LD r1, r0, CT_TO
+    CALL cr_bits
+    ADDI r1, 3
+ctb_z:
+    ST r1, r0, CT_XT
+    ST r0, r0, CU_IX
+    ST r0, r0, CU_LV
+    LD r1, r0, CT_PA
+    CALL cr_base
+ctb_f:
+    CALL ct_nada
+    LD r1, r0, CR_HAY
+    POP lr
+    RET
+ct_nada:                        ; no se tapa nada
+    ST r0, r0, CT_MO
+    ST r0, r0, CT_XT
+    ST r0, r0, CT_EV
+    ST r0, r0, CT_R2
+    RET
+
+ct_salva:                       ; por donde iba la busqueda de siempre: se guarda ; y cuantos pasos va a tener cada vuelta (r1)
+    ST r1, r0, CT_PA
+    LI r1, CU_L
+    LI r2, CT_CU
+cts_c:
+    LI r3, 9
+    JMP copiar
+ct_repone:                      ; -> r1 = 1
+    PUSH lr
+    LI r1, CT_CU
+    LI r2, CU_L
+    CALL cts_c
+    JMP sal_1
+ct_breve:                       ; (tk_buscar, antes de los condicionales con constantes) un tope o un piso sobre una cuenta sencilla dice menos que un "si" con un corte -> r1 = 0 si salio
+    PUSH lr
+    CALL cr_vale
+    JNZ r1, sal_x
+    LIW r1, 30000000
+    CALL ct_salva
+    CALL ctt_0
+    JZ r1, sal_x
+    CALL ct_repone
+    POP lr
+    RET
+ct_otra:                        ; (tk_buscar, tras una correccion: la regla que habia tenia un tope o un piso) -> r1 = 0 si sale otra asi
+    LIW r1, CT_PAS
+    ST r1, r0, CT_PA
+    LD r1, r0, CT_UL
+    JMP ctt_1
+ct_todo:                        ; (no salio nada) con ejemplos tapados -> r1 = 0 si salio y queda instalada
+    LD r1, r0, TK_K
+    SLTI r1, 9
+    JNZ r1, cts_f
+    PUSH lr
+    ST r0, r0, CLOCK            ; (en las maquinas de antes de tk63 no vuelve a cero, y puede no quedar tiempo)
+    LD r1, r0, CLOCK
+    LIW r2, 400000000
+    SLT r1, r2
+    JZ r1, sal_1
+    LIW r1, 300000000           ; primero un rato mas sin tapar nada, desde donde iba (si no quedaba tiempo, el buscador ni habia empezado)
+    CALL pr_uno
+    LI r2, 16
+    ST r2, r0, TK_MET
+    JZ r1, ct_duda              ; (salio: es rebuscada?)
+    LIW r1, CT_PAS
+    CALL ct_salva
+    CALL ctt_0
+    JZ r1, sal_x
+    CALL ct_mitades
+    JZ r1, ctt_n
+    ST r0, r0, CT_DU
+    CALL ct_pregunta
+    JZ r1, sal_x
+ctt_n:
+    LD r1, r0, PE_ACT           ; (0: hay un ejemplo nuevo, y la busqueda ya va por otro lado)
+    JZ r1, sal_1
+    CALL ct_repone
+    POP lr
+    RET
+ct_mitades:                     ; se tapa una mitad, y despues la otra: la mas sencilla de lo que salga queda en CR_BE, con puntaje CT_PM -> r1 = 1 si salio algo
+    PUSH lr
+    LI r1, 3
+    CALL ct_busca
+    LI r2, 999
+    JZ r1, ctt_2
+    LI r1, CR_BE
+    LI r2, CT_BE
+    CALL ctd_c
+    LD r2, r0, CR_PM
+ctt_2:
+    ST r2, r0, CT_PM
+    LI r1, 4
+    CALL ct_busca
+    LD r2, r0, CT_PM
+    JZ r1, ctt_3
+    LD r1, r0, CR_PM
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, ctt_3
+    ST r1, r0, CT_PM
+    JMP sal_1
+ctt_3:
+    SEQI r2, 999
+    JNZ r2, sal_0
+    LI r1, CT_BE
+    LI r2, CR_BE
+    CALL ctd_c
+    JMP sal_1
+ctt_0:                          ; un tope ; si no, un piso
+    PUSH lr
+    LI r1, 1
+    CALL ctt_1
+    JZ r1, sal_x
+    POP lr
+    LI r1, 2
+ctt_1:                          ; r1 = 1 o 2 -> r1 = 0 si salio con un tope o un piso, y queda instalada
+    PUSH lr
+    ST r1, r0, CT_UL
+    CALL ct_busca
+    JZ r1, sal_1
+    CALL cr_pone
+    JNZ r1, sal_x
+    LI r1, 16
+    ST r1, r0, TK_MET
+    LI r1, 17                   ; tras una correccion, se empieza por aca
+    ST r1, r0, RE_ON
+    JMP sal_0
+
+ct_pregunta:                    ; CR_BE cumple todos los ejemplos menos uno: se muestra y se pregunta por ese -> r1 = 0 si la persona lo escribe de nuevo y asi sale una regla ; 2 si ni asi ; 1 si estaba bien
+    PUSH lr
+    LI r10, CR_BE
+    CALL cr_comp                ; (no los cumple todos, pero queda puesta)
+    ST r0, r0, CT_I
+ctp_l:                          ; cual es?
+    CALL ctp_dir
+    LI r4, 8
+ctp_z:
+    ADDI r4, -1
+    ST r0, r4, CH
+    JNZ r4, ctp_z
+    LD r3, r0, TK_NIN
+ctp_c:
+    ADDI r3, -1
+    MOV r4, r1
+    ADD r4, r3
+    LD r4, r4, 0
+    ST r4, r3, CH
+    JNZ r3, ctp_c
+    CALL correr_cadena
+    CALL ctp_dir
+    LD r2, r0, TK_NIN
+    ADD r1, r2
+    LD r1, r1, 0
+    LD r2, r0, CH+7
+    SUB r1, r2
+    JNZ r1, ctp_f
+    LD r1, r0, CT_I
+    ADDI r1, 1
+    ST r1, r0, CT_I
+    LD r2, r0, TK_K
+    SUB r1, r2
+    JNZ r1, ctp_l
+    JMP sal_1                   ; (no deberia pasar)
+ctp_f:
+    CALL ctp_dir                ; (ya dijo que ese esta bien?)
+    LD r3, r0, TK_NIN
+ctp_y:
+    MOV r2, r1
+    ADD r2, r3
+    LD r2, r2, 0
+    LD r4, r3, CT_EX
+    SUB r2, r4
+    JNZ r2, ctp_q
+    ADDI r3, -1
+    MOV r2, r3
+    ADDI r2, 1
+    JNZ r2, ctp_y
+    JMP sal_1
+ctp_q:
+    LI r1, str_ct1
+    LD r2, r0, CT_DU
+    JZ r2, ctp_d
+    LI r1, str_ct0
+ctp_d:
+    CALL puts
+    LD r1, r0, TK_K
+    CALL putn
+    LI r1, str_ct2
+    CALL puts
+    LD r1, r0, TK_K
+    ADDI r1, -1
+    CALL putn
+    LI r1, str_ct3
+    CALL puts
+    CALL cr_ver
+    LI r1, str_ct4
+    CALL puts
+    CALL ctp_dir
+    MOV r5, r1
+    LD r6, r0, TK_NIN
+ctp_e:                          ; "37 5 -> 412 (me da 421)."
+    LD r1, r5, 0
+    CALL ctp_n
+    ADDI r5, 1
+    ADDI r6, -1
+    MOV r1, r6
+    JZ r1, ctp_e1
+    LI r1, 32
+    CALL putc
+    JMP ctp_e
+ctp_e1:
+    LI r1, str_pca
+    CALL puts
+    LD r1, r5, 0
+    CALL ctp_n
+    LI r1, str_ct5
+    CALL puts
+    LD r1, r0, CH+7
+    CALL cr_abs
+    JZ r2, ctp_e2
+    PUSH r1
+    LI r1, 45
+    CALL putc
+    POP r1
+ctp_e2:
+    CALL putn
+    LI r1, str_ct6
+    CALL puts
+ctp_p:
+    LI r1, str_ct7
+    CALL puts
+    CALL tk_linea
+    MOV r2, r1
+    ADDI r2, 1
+    JZ r2, tk_eof
+    JZ r1, ctp_b
+    CALL tk_numeros
+    LD r1, r0, TK_CNT
+    LD r3, r0, TK_NIN
+    ADDI r3, 1
+    SUB r1, r3
+    JZ r1, ctp_g
+    LI r1, str_tk5
+    CALL tk_err
+    JMP ctp_p
+ctp_g:                          ; escrito de nuevo: en su lugar, y a buscar como siempre
+    CALL ctp_dir
+    LD r3, r0, TK_NIN
+ctp_h:
+    LD r4, r3, TKN
+    MOV r2, r1
+    ADD r2, r3
+    ST r4, r2, 0
+    ADDI r3, -1
+    MOV r2, r3
+    ADDI r2, 1
+    JNZ r2, ctp_h
+    CALL pe_borrar              ; (el pendiente tenia el mal escrito)
+    ST r0, r0, RE_ON            ; (el metodo que habia servido, servia para el mal escrito)
+    ST r0, r0, SG_NH
+    CALL tk_buscar
+    SHLI r1, 1
+    POP lr
+    RET
+ctp_b:                          ; esta bien: no se pregunta otra vez por ese
+    CALL ctp_dir
+    LI r2, CT_EX
+    LI r3, 4
+    CALL copiar
+    JMP sal_1
+ctp_dir:                        ; -> r1 = direccion del ejemplo CT_I ; usa r2
+    LD r1, r0, TK_NIN
+    ADDI r1, 1
+    LD r2, r0, CT_I
+    MUL r1, r2
+    ADDI r1, MGEN+4
+    RET
+ctp_n:                          ; putn, sin perder r5 y r6
+    PUSH lr
+    PUSH r5
+    PUSH r6
+    CALL putn
+    POP r6
+    POP r5
+    POP lr
+    RET
+
+ct_multiplo:                    ; (cr_pone, sin otra regla para distinguir) si parte una entrada sin usar el resto y ningun ejemplo es multiplo justo, "enteras + 1" y "empezadas" dan
+    LI r7, 0                    ;    lo mismo en todos: se pregunta por un multiplo ; (lr guardado ; la regla esta en CX_*)
+ctx_l:
+    LD r3, r7, CX_OF
+    LD r1, r3, 0
+    CALL cp_dec
+    LD r1, r0, CS_KD
+    JNZ r1, ctx_n
+    LD r5, r0, CS_I
+    LD r1, r0, CR_NI
+    MOV r2, r5
+    SLT r2, r1
+    JZ r2, ctx_n
+    LD r2, r7, CX_CO
+    LD r1, r2, CX_US+1
+    SEQI r1, 255
+    JZ r1, ctx_n
+    LD r1, r0, CS_C             ; corrimiento 0 o k - 1
+    LD r4, r0, CS_K
+    MOV r2, r4
+    SUB r2, r1
+    SEQI r2, 1
+    SEQI r1, 0
+    OR r1, r2
+    JZ r1, ctx_n
+    MULI r5, 48
+    LD r8, r0, CR_K
+    LI r6, 0                    ; r6 = la mayor, r9 = donde
+ctx_m:
+    ADDI r8, -1
+    MOV r1, r5
+    ADD r1, r8
+    LD r1, r1, CR_V
+    MOV r2, r1
+    MOD r2, r4
+    JZ r2, ctx_n                ; hay uno
+    MOV r2, r6
+    SLT r2, r1
+    JZ r2, ctx_o
+    MOV r6, r1
+    MOV r9, r8
+ctx_o:
+    JNZ r8, ctx_m
+    MOV r1, r6                  ; ese ejemplo, con esa entrada bajada al multiplo
+    MOD r1, r4
+    SUB r6, r1
+    JZ r6, ctx_n
+    LD r2, r0, CR_NI
+    LI r3, 0
+ctx_p:
+    MOV r1, r3
+    MULI r1, 48
+    MOV r8, r1
+    ADD r1, r9
+    LD r1, r1, CR_V
+    SUB r8, r5
+    JNZ r8, ctx_q
+    MOV r1, r6
+ctx_q:
+    ADDI r1, 1
+    LD r8, r3, ctx_t
+    ST r1, r8, 0
+    ADDI r3, 1
+    MOV r1, r3
+    SUB r1, r2
+    JNZ r1, ctx_p
+    JMP sal_0
+ctx_n:
+    ADDI r7, 1
+    LD r1, r0, CX_N
+    SUB r1, r7
+    JNZ r1, ctx_l
+    JMP sal_0
+ctx_t:      .word TK_HINT, TK_H2, TK_H3
+
+ct_ver:                         ; (cr_ver) r7 = paso: es la suma de un tope o un piso (sigue una constante)? entonces escribe los cuatro pasos juntos: "y = min(8*b + 50, 500)", o "d = min(...)" si
+    PUSH lr                     ;    la regla sigue -> r1 = 0 si no es ; 1 era el final ; 2 sigue (CX_H, en el ultimo de los cuatro)
+    LD r1, r0, CX_N
+    SUB r1, r7
+    SLTI r1, 4
+    JNZ r1, sal_0
+    LD r3, r7, CX_OF+1
+    LD r1, r3, 0
+    LIW r2, 0xB0000000
+    SUB r1, r2
+    JNZ r1, sal_0
+    LD r4, r3, 1                ; el tope sin la constante de la suma
+    LD r5, r7, CX_OF+3
+    LD r1, r5, 0
+    ANDI r1, 1                  ; 0 tope, 1 piso
+    JNZ r1, ctw_p
+    LD r8, r5, 3                ; r8 = el tope ; r9 = la constante de la suma
+    MOV r9, r8
+    SUB r9, r4
+    LI r5, str_ctm
+    JMP ctw_1
+ctw_p:
+    LD r9, r5, 2
+    MOV r8, r9
+    ADD r8, r4
+    LI r5, str_cre
+ctw_1:
+    PUSH r8
+    ADDI r3, -1
+    PUSH r3
+    ST r9, r3, 0                ; (por un rato, en su lugar)
+    PUSH r5
+    LD r7, r0, CX_H
+    PUSH r7
+    ADDI r7, 3
+    LD r1, r0, CX_N
+    ADDI r1, -1
+    SUB r1, r7
+    JZ r1, ctw_y
+    ST r7, r0, CX_H             ; sigue: "d = "
+    LI r1, 0
+    CALL cve_h
+    JMP ctw_3
+ctw_y:
+    LD r1, r0, CX_PF
+    JZ r1, ctw_2
+    CALL putnl
+ctw_2:
+    LI r1, str_crb
+    CALL puts
+ctw_3:
+    POP r7
+    ST r7, r0, CX_H
+    POP r1
+    CALL puts
+    CALL cve_s
+    POP r3
+    ST r0, r3, 0
+    LI r1, str_crd
+    CALL puts
+    POP r1
+    CALL putn
+    LI r1, 41
+    CALL putc
+    LD r7, r0, CX_H
+    ADDI r7, 3
+    ST r7, r0, CX_H
+    LD r1, r0, CX_N
+    ADDI r1, -1
+    SUB r1, r7
+    JZ r1, ctw_4
+    LI r1, 2
+    JMP sal_x
+ctw_4:
+    CALL putnl
+    JMP sal_1
+
+str_ct0:    .str "Una regla mas larga cumple los "
+str_ct1:    .str "Ninguna regla cumple los "
+str_ct2:    .str ", pero esta cumple "
+str_ct3:    .str ":\n"
+str_ct4:    .str "El que no cumple: "
+str_ct5:    .str " (me da "
+str_ct6:    .str ").\n"
+str_ct7:    .str "Si esta mal escrito, escribilo de nuevo (entradas y salida) ; si esta bien, Enter vacio: "
+str_ctm:    .str "min("
+
+ct_opina:                       ; (cr_revisa, con una cadena corta de la voraz ; lr guardado) segunda opinion: el buscador de columnas, en una vuelta muy corta, llega a una regla
+    LD r1, r0, TK_HINT          ;    que da distinto en alguna entrada parecida a las de los ejemplos? la cadena queda, pero se pregunta por esa entrada -> r1 = 1
+    LD r2, r0, CL_SUB
+    OR r1, r2
+    LD r2, r0, SG_NH            ; (hasta 2 en la sesion, como tk_segunda)
+    SHRI r2, 1
+    OR r1, r2
+    JNZ r1, sal_1
+    CALL cr_vale
+    JNZ r1, sal_x
+    LI r1, P_EST
+    LI r2, MF_BK
+    CALL cto_c
+    LIW r1, 15000000
+    CALL ct_salva
+    CALL cr_ini
+    ST r0, r0, CU_IX
+    ST r0, r0, CU_LV
+    LD r1, r0, CT_PA
+    CALL cr_base
+    CALL ct_repone
+    LI r1, MF_BK
+    LI r2, P_EST
+    CALL cto_c
+    LD r1, r0, CR_HAY
+    JZ r1, sal_1
+    ST r0, r0, CT_I
+cto_l:                          ; la cadena, en cada entrada de sondeo
+    LD r5, r0, CT_I
+    LD r1, r0, CR_NV
+    SUB r1, r5
+    JZ r1, sal_1
+    LI r4, 8
+cto_z:
+    ADDI r4, -1
+    ST r0, r4, CH
+    JNZ r4, cto_z
+    LD r3, r0, CR_NI
+cto_e:
+    ADDI r3, -1
+    MOV r1, r3
+    MULI r1, 48
+    ADD r1, r5
+    LD r1, r1, CR_V+20
+    ST r1, r3, CH
+    JNZ r3, cto_e
+    CALL correr_cadena
+    LD r5, r0, CT_I
+    LD r1, r5, CR_P1
+    LD r2, r0, CH+7
+    ADDI r5, 1
+    ST r5, r0, CT_I
+    MOV r3, r1
+    SUB r3, r2
+    JZ r3, cto_l
+    SEQI r1, 65535
+    LI r3, 59999
+    SLT r3, r2
+    OR r1, r3
+    JNZ r1, cto_l
+    ADDI r5, -1
+    CALL cr_pide
+    LD r1, r0, SG_NH
+    ADDI r1, 1
+    ST r1, r0, SG_NH
+    JMP sal_1
+cto_c:
+    LI r3, 160
+    JMP copiar
+
+ct_duda:                        ; (fin de tk_buscar, con una regla ; lr guardado) hay otra mucho mas sencilla que cumple todos los ejemplos menos uno? quiza ese esta mal escrito, y la
+    LD r1, r0, TK_MET           ;    que salio es una vuelta para cumplirlo: se pregunta -> r1 = 0 si queda una regla
+    SEQI r1, 0                  ; (de memoria: no)
+    LD r2, r0, TK_K
+    SLTI r2, 9
+    OR r1, r2
+    LD r2, r0, CZ_ON
+    OR r1, r2
+    LD r2, r0, CL_SUB           ; (ni en una busqueda interna)
+    OR r1, r2
+    JNZ r1, sal_0
+    LD r1, r0, CR_PM            ; lo que cuesta: si es del buscador de columnas, su puntaje ; si no, segun sus instrucciones
+    LD r2, r0, CR_ON
+    JNZ r2, ctd_1
+    LI r5, 0                    ; r5 = bits
+    LI r7, NSLOT                ; r7 = modulo
+ctd_w:
+    ADDI r7, -1
+    LD r8, r7, P_EST
+    LD r1, r7, P_NC
+    MUL r8, r1                  ; r8 = instrucciones que faltan
+    MOV r9, r7
+    SHLI r9, 4                  ; r9 = donde
+ctd_i:
+    JZ r8, ctd_x
+    ADDI r8, -1
+    LD r4, r9, P_MODS
+    ADDI r9, 1
+    MOV r1, r4
+    SHRI r1, 24
+    LIW r2, 0xEFFFFFF2          ; 2 por cada una que dice algo (todas menos MOV, ST y RET) ...
+    SHR r2, r1
+    ANDI r2, 1
+    SHLI r2, 1
+    ADD r5, r2
+    MOV r2, r1                  ; ... y los bits del numero, si lleva: LI, y de ADDI a DIVI
+    SEQI r2, 1
+    ADDI r1, -16
+    SLTI r1, 11
+    OR r1, r2
+    JZ r1, ctd_i
+    ANDI r4, 65535
+    MOV r1, r4
+    SHRI r1, 15
+    JZ r1, ctd_b
+    XORI r4, 65535
+ctd_b:
+    MOV r1, r4
+    CALL cr_bits
+    ADD r5, r1
+    JMP ctd_i
+ctd_x:
+    JNZ r7, ctd_w
+    MOV r1, r5
+ctd_1:
+    ST r1, r0, CT_CO
+    SLTI r1, 16
+    JNZ r1, sal_0
+    LI r1, CA_REG               ; todo lo que hace falta para dejarla como estaba
+    LI r2, CA_RB
+    CALL mt_guardar
+    LIW r1, 12000000
+    CALL ct_salva
+    CALL ct_mitades
+    JZ r1, ctd_v
+    LD r1, r0, CR_LGD           ; esa, y decir cual no cumple y que dice (lo que dicen las otras, o un error al escribir: 5 bits): tiene que ser mas corto, y no por un bit
+    SHRI r1, 2
+    MOV r2, r1
+    SLTI r2, 5
+    JNZ r2, ctd_z
+    LI r1, 5
+ctd_z:
+    LD r2, r0, CT_PM
+    ADD r1, r2
+    ADDI r1, 1
+    LD r2, r0, CT_CO
+    ST r1, r0, CT_CO
+    SLT r1, r2
+    JZ r1, ctd_v
+    LD r1, r0, CR_ON
+    JNZ r1, ctd_p
+    LI r1, CR_BE                ; (la que hay puede ser una vuelta larga para algo sencillo que los cumple todos)
+    LI r2, CT_BE
+    CALL ctd_c
+    LI r1, 0
+    CALL ct_busca
+    JZ r1, ctd_y
+    LD r1, r0, CT_CO
+    LD r2, r0, CR_PM
+    SLT r1, r2
+    JZ r1, ctd_v
+ctd_y:
+    LI r1, CT_BE
+    LI r2, CR_BE
+    CALL ctd_c
+ctd_p:
+    LI r1, 1
+    ST r1, r0, CT_DU
+    CALL ct_pregunta
+    MOV r2, r1
+    SEQI r2, 1
+    JZ r2, sal_x
+ctd_v:
+    CALL ct_repone
+    LI r1, CA_REG
+    LI r2, CA_RB
+    CALL mt_volver
+    JMP sal_0
+ctd_c:
+    LI r3, 32
+    JMP copiar
 
 ; =====================================================================
 ;  tk63: SEGUNDO BLOQUE DE PROGRAMA.  Lo que no entra antes de VARS (0x4000): el sector n del disco va a la direccion n * 256, igual que
@@ -24914,6 +25907,9 @@ crn_1:
     ADDI r12, 1
     ADDI r13, -1
     JNZ r13, crp_n
+    LD r3, r0, CT_R2            ; tk64
+    ADD r5, r3
+    ADD r6, r3
     SLTI r5, 3
     SLTI r6, 3
     OR r6, r5
@@ -25089,6 +26085,9 @@ crf_n:
     JZ r7, crf_x
     LI r6, 0
 crf_x:
+    LD r2, r0, CS_K             ; tk64: (una constante, si es parte de un tope)
+    SEQI r2, 0
+    OR r6, r2
     LI r7, 1
     LD r2, r0, CR_F0            ; (en los sondeos la cota queda como estaba)
     JZ r2, crp_1
@@ -25903,6 +26902,17 @@ crs_f:
 
 cr_criba:                       ; las columnas que hay: la salida es una suma de las que entran en la cuenta? si es una regla que vale, la anota
     PUSH lr
+    LD r1, r0, CT_MO            ; tk64: con ejemplos tapados
+    SLTI r1, 3
+    JZ r1, ct_mitad
+    CALL cr_crit
+    JNZ r1, sal_x
+    CALL ct_cola
+    JNZ r1, sal_x
+    CALL cr_anota
+    POP lr
+    RET
+cr_junta:                       ; las que entran en la cuenta (CR_PT, CR_ID), de la ultima a la primera -> r3 = cuantas ; r1 = 0 si no son mas de 7
     LD r1, r0, CR_FL
     LD r2, r0, CR_NC
     LI r3, 0
@@ -25921,9 +26931,18 @@ crb_l:                          ; de la ultima a la primera
     ADDI r3, 1
     MOV r5, r3
     SEQI r5, 8
-    JNZ r5, sal_x               ; (no mas de 7)
+    JNZ r5, crb_7
 crb_n:
     JNZ r2, crb_l
+    LI r1, 0
+    RET
+crb_7:
+    LI r1, 1
+    RET
+cr_crit:                        ; vale, con los CR_K primeros ejemplos? -> r1 = 0 ; la regla, en CR_AC
+    PUSH lr
+    CALL cr_junta
+    JNZ r1, sal_x
     CALL crb_y
     JNZ r1, sal_x
     LI r1, 255
@@ -25949,7 +26968,7 @@ crb_0:
     MOV r1, r3
     SUB r1, r2
     JNZ r1, crb_z
-    JZ r4, sal_x                ; (una constante)
+    JZ r4, sal_1                ; (una constante)
     MOV r3, r4
     CALL crb_y
     JNZ r1, sal_x
@@ -25988,7 +27007,6 @@ crb_i:
     LD r2, r0, CR_K
     SUB r1, r2
     JNZ r1, crb_h
-    CALL cr_anota
     POP lr
     RET
 crb_y:                          ; r3 = columnas en la cuenta ; la salida va despues -> r1 = 0 si los ejemplos alcanzan (sobran 2 o mas)
@@ -26305,27 +27323,7 @@ cpu_m1:
     ADDI r1, 2
     CALL cpu_mas
 cpu_e:
-    LD r6, r0, CR_PP
-    LD r1, r0, CR_LEN           ; no mas que los ejemplos + 24 (salvo sin pasos: una suma de las entradas puede tener numeros grandes) ...
-    JZ r1, cpu_e1
-    LD r1, r0, CR_K
-    ADDI r1, 24
-    SLT r1, r6
-    JNZ r1, sal_x
-cpu_e1:
-    LD r1, r0, CR_K             ; ... ni que lo que dicen las salidas (menos 4)
-    LD r2, r0, CR_LGD
-    MUL r1, r2
-    MOV r2, r6
-    SHLI r2, 2
-    ADDI r2, 16
-    SLT r1, r2
-    JNZ r1, sal_x
-    LD r1, r0, CR_HAY
-    JZ r1, cpu_x
-    LD r1, r0, CR_PM            ; ... ni mucho mas que la mejor
-    ADDI r1, 12
-    SLT r1, r6
+    CALL ct_corto               ; tk64
     JNZ r1, sal_x
 cpu_x:                          ; las columnas nuevas tienen que explicar mas de lo que cuesta armarlas
     LD r7, r0, CR_M
@@ -26886,6 +27884,8 @@ ccm_u:
     JNZ r1, sal_x
     CALL cr_cierra
     JNZ r1, sal_x
+    LD r1, r0, CT_MO            ; tk64
+    JNZ r1, sal_0
     ST r0, r0, V_DOS
     CALL evaluar
     JNZ r1, sal_x
@@ -27180,16 +28180,14 @@ csu_f:
     JMP sal_0
 
 ; ---- la mejor, y otra para preguntar -----------------------------------------
-cr_anota:                       ; la regla CR_AC vale (puntaje CR_PP): es la mejor? si no, da distinto en alguna entrada de sondeo?
+cr_otras:                       ; r1 = fila, r2 = cuantas: las mismas columnas, en esas filas -> r1 = 0 ; 1 si algun paso no sirve (se mira solo desde la fila 0)
     PUSH lr
+    ST r1, r0, CR_F0
+    ST r2, r0, CR_FN
     LD r1, r0, CR_NC
     ST r1, r0, CX_NC
     LD r1, r0, CR_FL
     ST r1, r0, CX_FL
-    LI r1, 20                   ; las mismas columnas, en las filas de sondeo
-    ST r1, r0, CR_F0
-    LI r1, CR_NP
-    ST r1, r0, CR_FN
     LD r1, r0, CR_NI
     ST r1, r0, CR_NC
     ST r0, r0, CR_FL
@@ -27211,11 +28209,27 @@ can_l:
     LD r1, r7, CR_TC
     ST r1, r0, CS_C
     CALL cr_paso
+    JNZ r1, can_p
     LD r7, r0, CX_H
     ADDI r7, 1
     ST r7, r0, CX_H
     JMP can_l
 can_p:
+    ST r0, r0, CR_F0
+    LD r2, r0, CR_K
+    ST r2, r0, CR_FN
+    LD r2, r0, CX_NC
+    ST r2, r0, CR_NC
+    LD r2, r0, CX_FL
+    ST r2, r0, CR_FL
+    POP lr
+    RET
+
+cr_anota:                       ; la regla CR_AC vale (puntaje CR_PP): es la mejor? si no, da distinto en alguna entrada de sondeo?
+    PUSH lr
+    LI r1, 20
+    LI r2, CR_NP
+    CALL cr_otras
     LI r9, CR_NP
 can_q:
     ADDI r9, -1
@@ -27231,6 +28245,7 @@ can_r:
     MUL r1, r3
     ADD r2, r1
     JNZ r7, can_r
+    CALL ct_corta               ; tk64
     MOV r1, r2
     LI r3, 60000
     SLT r1, r3
@@ -27239,13 +28254,6 @@ can_r:
 can_s:
     ST r2, r9, CR_P3
     JNZ r9, can_q
-    ST r0, r0, CR_F0
-    LD r1, r0, CR_K
-    ST r1, r0, CR_FN
-    LD r1, r0, CX_NC
-    ST r1, r0, CR_NC
-    LD r1, r0, CX_FL
-    ST r1, r0, CR_FL
     LD r1, r0, CR_HAY
     JZ r1, can_n
     LI r1, CR_P1
@@ -27336,46 +28344,8 @@ cdf_f:
     RET
 
 ; ---- buscar ---------------------------------------------------------------------
-cr_ini:                         ; los ejemplos (todos) en columnas ; cotas ; cuanto dice cada salida ; y las entradas de sondeo
+cr_lgd:                         ; r11 = CR_K: CR_LGD, cuanto dice cada una de esas salidas
     PUSH lr
-    LD r12, r0, TK_NIN
-    ST r12, r0, CR_NI
-    LD r11, r0, TK_K
-    ST r11, r0, CR_K
-    ST r11, r0, CR_FN
-    ST r0, r0, CR_F0
-    ST r0, r0, CR_HAY
-    ST r0, r0, CR_HO
-    LI r9, MGEN+4
-    LI r10, 0                   ; r10 = fila
-    ST r0, r0, CR_MX
-    ST r0, r0, CR_MX+1
-    ST r0, r0, CR_MX+2
-cri_f:
-    LI r8, 0                    ; r8 = columna
-cri_c:
-    LD r1, r9, 0
-    ADDI r9, 1
-    MOV r2, r8
-    MULI r2, 48
-    ADD r2, r10
-    ST r1, r2, CR_V
-    LD r2, r8, CR_MX
-    SLT r2, r1
-    JZ r2, cri_m
-    ST r1, r8, CR_MX
-cri_m:
-    ADDI r8, 1
-    MOV r1, r8
-    SUB r1, r12
-    JNZ r1, cri_c
-    LD r1, r9, 0
-    ADDI r9, 1
-    ST r1, r10, CR_Y
-    ADDI r10, 1
-    MOV r1, r10
-    SUB r1, r11
-    JNZ r1, cri_f
     LI r10, CR_Y                ; las salidas: menor, mayor, divisor comun de lo que se separan, y parejas iguales
     LD r7, r0, CR_Y
     MOV r8, r7
@@ -27426,12 +28396,56 @@ cri_n1:
     MOV r5, r1
     MOV r1, r4
     SLTI r1, 2
-    JNZ r1, cri_s
+    JNZ r1, sal_x
     LD r1, r0, CR_LGD
     MOV r2, r5
     SLT r2, r1
-    JZ r2, cri_s
+    JZ r2, sal_x
     ST r5, r0, CR_LGD
+    POP lr
+    RET
+
+cr_ini:                         ; los ejemplos (todos) en columnas ; cotas ; cuanto dice cada salida ; y las entradas de sondeo
+    PUSH lr
+    LD r12, r0, TK_NIN
+    ST r12, r0, CR_NI
+    LD r11, r0, TK_K
+    ST r11, r0, CR_K
+    ST r11, r0, CR_FN
+    ST r0, r0, CR_F0
+    ST r0, r0, CR_HAY
+    ST r0, r0, CR_HO
+    LI r9, MGEN+4
+    LI r10, 0                   ; r10 = fila
+    ST r0, r0, CR_MX
+    ST r0, r0, CR_MX+1
+    ST r0, r0, CR_MX+2
+cri_f:
+    LI r8, 0                    ; r8 = columna
+cri_c:
+    LD r1, r9, 0
+    ADDI r9, 1
+    MOV r2, r8
+    MULI r2, 48
+    ADD r2, r10
+    ST r1, r2, CR_V
+    LD r2, r8, CR_MX
+    SLT r2, r1
+    JZ r2, cri_m
+    ST r1, r8, CR_MX
+cri_m:
+    ADDI r8, 1
+    MOV r1, r8
+    SUB r1, r12
+    JNZ r1, cri_c
+    LD r1, r9, 0
+    ADDI r9, 1
+    ST r1, r10, CR_Y
+    ADDI r10, 1
+    MOV r1, r10
+    SUB r1, r11
+    JNZ r1, cri_f
+    CALL cr_lgd
 cri_s:                          ; sondeos: para cada entrada, mezclas de las de los ejemplos (con una sola, puntos medios) ; la mitad, corridas a un
     LI r13, 0                   ;    multiplo de un numero comun o de otra entrada.  Dentro de lo que se vio, tambien en x mod 100 (horas, fechas)
     LI r12, 0                   ; r13 = intento, r12 = cuantas van
@@ -27759,6 +28773,8 @@ cr_pone:                        ; la mejor (CR_BE) queda instalada ; si hay otra
     ST r0, r0, TK_H2
     ST r0, r0, TK_H3
     LD r1, r0, CR_HO
+    JZ r1, ct_multiplo          ; tk64
+    SEQI r1, 1                  ; (2: ya la conocia)
     JZ r1, sal_0
     LD r1, r0, CR_PRG           ; (no mas de 4 preguntas por problema)
     MOV r2, r1
@@ -27784,6 +28800,9 @@ cpn_n:
     JNZ r1, cpn_l
     JMP sal_0
 cpn_f:
+    POP lr
+cr_pide:                        ; r5 = sondeo: se pregunta por esa entrada
+    PUSH lr
     LD r6, r0, CR_NI
     LD r1, r5, CR_V+20
     ADDI r1, 1
@@ -27915,6 +28934,8 @@ p2i_f:
     ST r0, r0, PE_NUE
     ST r0, r0, CR_ON
     ST r0, r0, CR_PRG
+    LI r1, 65535                ; tk64
+    ST r1, r0, CT_EX
     ST r0, r0, P2_SU
     POP lr
     RET
@@ -28479,7 +29500,8 @@ crm_l:
     LI r2, CR_BE
     LI r3, 32
     CALL copiar
-    ST r0, r0, CR_HO
+    LI r1, 2
+    ST r1, r0, CR_HO
     ST r0, r0, CR_SX
     CALL cr_pone
     POP lr
@@ -28733,10 +29755,14 @@ pr_nuevo:                       ; (sin regla) el problema queda pendiente, y sig
     JNZ r1, sal_x
     CALL pe_guardar
     CALL p2_escribir            ; (por si se apaga)
+    CALL ct_todo                ; tk64: un tope, o un ejemplo mal escrito?
+    JZ r1, prn_s
+    CALL pe_guardar             ; (un ejemplo pudo cambiar)
     LI r1, str_pc1
     CALL puts
     CALL pr_sigue
     JNZ r1, sal_x
+prn_s:
     ST r0, r0, PE_NUE
     POP lr
     RET
@@ -28990,6 +30016,11 @@ cr_ver:                         ; "   con estos pasos: c = 60*(a div 100) + a mo
     ST r0, r0, CX_PF            ; cuantos lleva escritos
 cve_l:
     LD r7, r0, CX_H
+    CALL ct_ver                 ; tk64: un tope o un piso
+    MOV r2, r1
+    ADDI r2, -2
+    JZ r2, cve_n
+    JNZ r1, sal_x
     LD r3, r7, CX_OF
     LD r1, r3, 0
     CALL cp_dec
