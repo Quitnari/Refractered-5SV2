@@ -262,3 +262,8 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - La máquina (`maquina.c`, `hw.c`): escribir en CLOCK lo pone en cero, para poder practicar sin reiniciar.
 
 `./probar.sh practica` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+### tk64 (2026-12-27): el ejemplo mal escrito
+- Si un ejemplo está mal escrito, se da cuenta, dice cuál es y qué le da a él, y deja corregirlo.
+- Topes y pisos (`min(..., 900)`) sobre cuentas de varios pasos.
+
+`./probar.sh malescrito` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

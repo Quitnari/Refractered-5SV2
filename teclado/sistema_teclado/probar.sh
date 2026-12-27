@@ -25,6 +25,10 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  malescrito) # tk64: "50 mas 8 cada 100 metros empezados", con un ejemplo mal escrito (2022 228, y era 218): dice cual es ; escrito bien, encuentra la regla (= 154 para 1300 y = 162 para 1301)
+      ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n2660 266\n1212 154\n2022 228\n944 130\n2004 218\n1200 146\n811 122\n2128 226\n2220 234\n1026 138\n73 58\n\n2022 218\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
+  hasta) # tk64: "a personas en autos de b lugares, a c cada auto, hasta 900" (= 650 para 100 8 50 y = 900 para 140 4 60): un tope sobre una cuenta de varios pasos
+      ./maquina_k "$IMG" --teclas $'3\n6 5 74 148\n13 4 49 196\n34 8 25 125\n60 8 72 576\n83 6 24 336\n47 7 83 581\n93 3 67 900\n7 4 31 62\n20 3 78 546\n25 7 63 252\n56 6 39 390\n28 8 24 96\n104 4 46 900\n48 4 88 900\n75 7 86 900\n85 5 62 900\n\n100 8 50\n\n140 4 60\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   practica) # tk63: "un numero de 3 cifras al reves, en docenas y sueltos" no le sale: queda pendiente y prueba todo lo que sabe (medio minuto) ; despues aprende "3 cifras al reves" (= 714 para 417), practica solo con lo pendiente y le sale ; con 0 lo muestra (= 5906 para 417)
      for t in $'1\n555 4603\n554 3711\n401 808\n359 7905\n595 4907\n775 4801\n189 8109\n495 4906\n867 6400\n180 609\n177 6403\n307 5807\n397 6601\n175 4707\n\n\n' $'1\n946 649\n743 347\n414 414\n962 269\n864 468\n725 527\n161 161\n327 723\n777 777\n965 569\n992 299\n231 132\n\n417\n\n\n' $'0\n417\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Tengo/p;/Buscando\| - un problema/,$p'
@@ -77,6 +81,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

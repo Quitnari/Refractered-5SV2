@@ -920,3 +920,40 @@ Otro día, después de enseñarle otra cosa:
 **Tamaño:** primer bloque 16353 → 15308 palabras (quedan 1076); segundo, 5841 de 5888.
 
 `./probar.sh practica` lo muestra (tarda alrededor de un minuto).
+## tk64: el ejemplo mal escrito, y topes en cuentas largas (2026-12-27)
+Hasta tk63, un solo número mal escrito arruinaba todo: no encontraba nada, o encontraba una regla rebuscada que lo cumplía también. Ahora **se da cuenta y dice cuál es**:
+
+    Ninguna regla cumple los 14, pero esta cumple 13:
+       con estos pasos: b = (a + 99) div 100
+       y = 8*b + 50
+    El que no cumple: 2022 -> 228 (me da 218).
+    Si esta mal escrito, escribilo de nuevo (entradas y salida) ; si esta bien, Enter vacio:
+
+**Cómo.** El buscador de columnas recorre su lista mirando solo la mitad de los ejemplos, y después la otra mitad. Si hay uno mal escrito, alguna de las dos mitades está bien: de ahí sale la regla, y tiene que cumplir todos los demás menos uno. Vale con las mismas exigencias de siempre. También pregunta cuando ya encontró una regla, pero hay otra más corta que cumple todos menos uno. Y sirve para una corrección mal escrita.
+
+**Topes y pisos sobre cuentas de varios pasos**, con la misma idea (tapando los que tienen la salida mayor o la menor):
+
+    con estos pasos: d = (a + b - 1) div b ; f = c*d
+    y = min(f, 900)
+
+La regla con tope se guarda, se reconoce y se usa como paso de otras, como cualquiera.
+
+**Dos preguntas nuevas:** por un múltiplo justo, cuando "cajas empezadas" y "cajas enteras + 1" dan lo mismo en todos los ejemplos; y por la entrada en que el buscador y la voraz no coinciden.
+
+**Medición** (banco AR, escrito antes de implementar):
+
+| bien / mal / nada | tk63 | tk64 |
+|---|---|---|
+| un ejemplo mal escrito (30 tareas) | 0 / 1 / 29 | 27 / 0 / 3 |
+| las mismas, bien escritas | 28 / 1 / 1 | 29 / 0 / 1 |
+| topes y pisos (20) | 5 / 0 / 15 | 18 / 0 / 2 |
+| fuera de su alcance (20) y al azar (96) | | no señala a ninguno |
+| ningún múltiplo exacto (8) | 4 / 4 / 0 | 7 / 1 / 0 |
+
+- 699 sesiones contra tk63: ninguna regla ni respuesta cambia; en 10 pregunta por un ejemplo que está bien.
+
+**Límites:** encuentra un ejemplo mal escrito, no dos, y con 9 ejemplos o más. Si la regla de verdad no está a su alcance, a veces pregunta por un ejemplo que está bien: se contesta Enter y sigue.
+
+**Tamaño:** primer bloque 15308 → 16261 palabras (quedan 123); segundo, 5873 de 5888. No toca el arranque, el disco ni la máquina.
+
+`./probar.sh malescrito` y `./probar.sh hasta` lo muestran.
