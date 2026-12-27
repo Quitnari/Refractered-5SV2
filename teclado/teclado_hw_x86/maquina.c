@@ -10,7 +10,7 @@
  *       0xFF01 DISK_SEC   0xFF02 DISK_ADDR (DMA)
  *       0xFF10 CON_OUT    (escribir un carácter Unicode)
  *       0xFF20 POWER      (escribir = apagar)
- *       0xFF30 CLOCK      (leer = instrucciones ejecutadas)
+ *       0xFF30 CLOCK      (leer = instrucciones ejecutadas ; escribir = la cuenta vuelve a cero, y con ella el límite de pasos [tk63])
  *       0xFF40 KEY        (leer = siguiente tecla pulsada, o 0 si no hay; no bloquea. Enter = 10)
  *       0xFF41 KEY_WAIT   (leer = espera hasta que haya una tecla; cuenta como 1 instrucción; 0 solo si se cierra la entrada)
  *
@@ -134,7 +134,7 @@ int main(int argc, char **argv) {
 
     for (int i = 0; i < SECTOR; i++) mem[i] = (size_t)i < disco_n ? disco[i] : 0;
     uint32_t pc = 0;
-    uint64_t n = 0;
+    uint64_t n = 0, antes = 0;            /* pasos desde la última vez que se escribió CLOCK, y los de antes */
     while (encendida && n < max_pasos) {
         uint32_t w = mem[pc];
         pc = (pc + 1) & 0xFFFF;
@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
                 break; }
             case 28: {                                   /* ST */
                 uint32_t a = (r[rs] + simm) & 0xFFFF;
-                if (a >= 0xFF00) { pasos = n; dev_escribir(a, r[rd]); }
+                if (a >= 0xFF00) { pasos = n; dev_escribir(a, r[rd]); if (a == 0xFF30) { antes += n; n = 0; } }
                 else mem[a] = r[rd];
                 break; }
             case 1:  r[rd] = imm; break;                 /* LI */
@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
         }
         r[0] = 0;
     }
-    pasos = n;
+    pasos = antes + n;
     fflush(stdout);
     guardar(argv[1]);
     if (encendida) printf("\n[MÁQUINA] límite de %llu pasos alcanzado; disco guardado.\n", (unsigned long long)max_pasos);

@@ -255,3 +255,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Los métodos que ya tiene le sirven de piezas para armar otros más largos.
 
 `./probar.sh metodo` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk63 (2026-12-27): practicar solo
+- Lo que no puede resolver queda guardado como pendiente: sigue probando solo, y vuelve a probar cuando aprende algo nuevo.
+- Lo que aprende pasa a ser un paso más para armar reglas más largas.
+- La máquina (`maquina.c`, `hw.c`): escribir en CLOCK lo pone en cero, para poder practicar sin reiniciar.
+
+`./probar.sh practica` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

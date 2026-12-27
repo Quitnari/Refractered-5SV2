@@ -113,7 +113,7 @@ __attribute__((section(".text.kmain"))) void kmain(void){
         case 28:{ u32 a=(r[rs]+simm)&0xFFFF;
             if(a>=0xFF00){ u32 v=r[rd];
                 switch(a){ case 0xFF00: disco_cmd(v); break; case 0xFF01: dsec=v; break; case 0xFF02: ddir=v&0xFFFF; break;
-                           case 0xFF10: con(v); break; case 0xFF20: enc=0; break; default: break; }
+                           case 0xFF10: con(v); break; case 0xFF20: enc=0; break; case 0xFF30: n=0; break; default: break; }
             } else mem[a]=r[rd];
             break; }
         case 1:  r[rd]=imm; break;

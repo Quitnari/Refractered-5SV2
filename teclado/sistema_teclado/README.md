@@ -875,3 +875,48 @@ También: rectas de 2 y 3 entradas con multiplicadores de cualquier tamaño (`36
 **Tamaño:** 15221 → 16353 palabras (quedan 31). NO probado todavía en PC real.
 
 `./probar.sh metodo` lo muestra.
+## tk63: practicar solo (2026-12-27)
+Lo que no puede resolver ya no se pierde: **lo guarda, sigue probando solo, y vuelve a probar cuando aprende algo nuevo**. Y lo que aprende pasa a ser **un paso nuevo** para armar reglas más largas.
+
+    (no me sale: lo guardo como pendiente y sigo probando ; podes apagar cuando quieras) .......
+    [queda pendiente: vuelvo a probar cuando aprenda algo nuevo, o si lo escribis con mas ejemplos]
+
+Otro día, después de enseñarle otra cosa:
+
+    [guardado: ahora tengo 1 regla(s) para usar como paso de otras]
+    Practico con lo pendiente (podes apagar cuando quieras).
+     - un problema de 1 entrada(s), 14 ejemplos (el primero: 555 -> 4603)
+       me salio: la proxima vez contesta 0 a la primera pregunta y te lo muestro.
+
+**El buscador de columnas.** Con pasos (partir un número, juntar dos, cambiar de base, "1 si es múltiplo de"...) arma columnas nuevas y mira si la salida es una suma de ellas. Recorre una lista de 290 esqueletos, de lo más corto a lo más largo (hasta 6 pasos), y puede cortar y seguir otro día.
+
+    con estos pasos: c = 60*(a div 100) + a mod 100 ; d = b + c ; e = d div 60 ; f = d mod 60
+    y = 100*e + f
+
+**Cuándo acepta una regla.** Tiene que costar menos (en bits) que lo que explican los ejemplos, no tener pasos de más, y seguir en pie escondiendo cualquier par de ejemplos. Si hay otra que también cumple y da distinto, pregunta: "Probame con 136".
+
+**Lo aprendido es un paso.** Cada regla confirmada entra en los esqueletos como un paso más, entera o su comienzo, sobre las columnas que sean, y sus números se prueban primero. Guarda 16.
+
+**Pendientes.** Hasta 8, con sus ejemplos y por dónde iba la búsqueda. `0` en la primera pregunta: practica o muestra uno que ya salió. También sirve escribir el problema de nuevo, con los mismos ejemplos o con algunos más.
+
+**Medición** (banco AQ, escrito antes de implementar):
+| | tk62 | tk63 |
+|---|---|---|
+| 37 tareas nuevas, cada una con disco nuevo | 21 bien, 1 mal | **33 bien, 1 mal** |
+| 10 más hondas (hasta 5 pasos) | 1 bien, 1 mal | **8 bien, 1 mal** |
+| 16 que usan algo aprendido antes | 11 | **15** |
+| 192 con salidas al azar: reglas inventadas por el buscador nuevo | – | **0** |
+
+- 699 sesiones contra tk62: 666 con la misma regla y las mismas respuestas (cambian solo los avisos), 31 con las mismas respuestas por otro camino (21 de ellas, cadenas largas que ahora salen como una fórmula) y 2 que no tenían regla y ahora sí.
+- QEMU con BIOS, 5 arranques sobre el mismo disco.
+
+**Toca el arranque, el disco y la máquina** (nada probado en PC real):
+- segundo bloque de programa, sectores 104 a 126, que lee `tk_iniciar`;
+- 4 sectores más para lo que guarda (132 a 135);
+- `maquina.c` y `hw.c`: escribir en CLOCK lo pone en cero, para seguir practicando sin reiniciar. Con la máquina de antes anda igual, pero practica solo con lo que queda de cada arranque.
+
+**Límites:** las clases de paso y las listas se las dimos nosotros. No detecta un ejemplo mal escrito. No hace topes sobre cuentas de varios pasos. Una sesión sin regla tarda más (en el simulador, 20 a 40 segundos), y se puede apagar.
+
+**Tamaño:** primer bloque 16353 → 15308 palabras (quedan 1076); segundo, 5841 de 5888.
+
+`./probar.sh practica` lo muestra (tarda alrededor de un minuto).
