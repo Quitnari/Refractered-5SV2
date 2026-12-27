@@ -32,3 +32,10 @@ En el simulador, si la entrada es una terminal, se apaga el eco de la terminal y
 
 ## Nota (terminal, Ctrl-C y Ctrl-D)
 El simulador cambia el modo de la terminal solo cuando el programa pide una tecla (los kernels que no usan teclado no la tocan). Se restaura al salir, con Ctrl-C/kill (manejador de SIGINT/SIGTERM/SIGHUP) y con cierre normal. Ctrl-D se toma como fin de la entrada. Si alguna vez la terminal queda rara: `reset` o `stty sane`.
+
+## CLOCK se puede poner en cero (tk63, 2026-12-27)
+`ST rX, r0, 0xFF30` (escribir en CLOCK, con cualquier valor) vuelve a cero la cuenta de instrucciones, y con ella el límite de 2000 millones por arranque (`MAXP`, `--max-pasos`). Leer CLOCK sigue igual.
+- Para qué: que el modo teclado pueda seguir practicando con un problema pendiente sin tener que reiniciar la PC. El límite sigue protegiendo de un programa colgado: si no escribe en CLOCK, se corta igual que antes.
+- `hw.c` y `maquina.c`: un caso más cada uno. Los programas que no escriben en 0xFF30 (v3 a v6.2, eco y el modo teclado hasta tk62) se comportan igual: antes esa escritura se ignoraba.
+- El simulador informa y corta con la cuenta desde la última vez que se puso en cero.
+- Probado en el simulador y en QEMU con BIOS. NO probado todavía en PC real.

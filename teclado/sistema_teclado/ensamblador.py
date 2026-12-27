@@ -290,13 +290,21 @@ def main():
     palabras = [img.get(i, 0) for i in range(n)]
     with open(pos[1], "wb") as f:
         f.write(struct.pack(f"<{n}I", *palabras))
-    print(f"imagen: {pos[1]}  ({max(img) + 1} palabras usadas, {n // SECTOR} sectores)")
+    try:                                        # tk63: segundo bloque de programa (sectores B2_SEC a B2_FIN - 1), si lo hay
+        b2, b2f = asm.valor("B2_SEC") * SECTOR, asm.valor("B2_FIN") * SECTOR
+    except Error:
+        b2 = b2f = max(img) + 1
+    uno = max(x for x in img if x < b2) + 1
+    dos = f" + {max(img) + 1 - b2} en el segundo bloque" if b2 < b2f else ""
+    print(f"imagen: {pos[1]}  ({uno} palabras usadas{dos}, {n // SECTOR} sectores)")
     try:
         limite = asm.valor("VARS")
-        if max(img) + 1 > limite:
-            print(f"AVISO: el kernel ({max(img) + 1} palabras) invade la zona de datos (desde {limite})")
+        if uno > limite:
+            print(f"AVISO: el kernel ({uno} palabras) invade la zona de datos (desde {limite})")
     except Error:
         pass
+    if max(img) + 1 > b2f:
+        print(f"AVISO: el segundo bloque ({max(img) + 1 - b2} palabras) no entra en {b2f - b2}")
     if mapa:
         for k, v in sorted(asm.etq.items(), key=lambda x: x[1]):
             print(f"  {v:5d}  {k}")
