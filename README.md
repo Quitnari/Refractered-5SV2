@@ -267,3 +267,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Topes y pisos (`min(..., 900)`) sobre cuentas de varios pasos.
 
 `./probar.sh malescrito` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk65 (2026-12-27): con 5 ejemplos alcanza
+- Con pocos ejemplos escritos, lo demás lo pregunta él: "con 37 me da 720. Esta bien?" (Enter), o "Cuanto da con 37?".
+- Elige las entradas donde la regla se puede equivocar, y busca una segunda opinión antes de terminar.
+- La máquina (`maquina.c` y `hw.c`), dos veces más rápida.
+
+`./probar.sh charla` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

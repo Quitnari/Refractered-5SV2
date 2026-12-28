@@ -506,6 +506,8 @@ putsp:
     RET
 .if TECLADO
 puts:                           ; tk50: r1 = cadena empaquetada (4 letras por palabra, la primera en los bits bajos), termina en 0; usa r1..r4
+    LD r2, r0, PQ_MU            ; tk65: callado
+    JNZ r2, puts_x
     PUSH lr
     MOV r2, r1
 puts_l:
@@ -535,6 +537,7 @@ puts_o:
     JMP puts_l
 puts_f:
     POP lr
+puts_x:
     RET
 .else
 puts:                           ; r1 = dirección de cadena terminada en 0
@@ -9700,6 +9703,7 @@ tk_pn3:
     LI r1, 0
     ST r1, r0, TK_K
 tk_pe:
+    CALL pq_aviso               ; tk65: con 5 ya alcanza
     LI r1, str_tk2
     CALL puts
     LD r1, r0, TK_K
@@ -9748,16 +9752,21 @@ tk_pg:
     SLTI r3, TK_MAXEJ
     JNZ r3, tk_pe
 tk_res:                         ; ---- hay ejemplos: se busca la regla
-    LI r1, 0
-    ST r1, r0, SG_NH
+    ST r0, r0, SG_NH
+    CALL pq_ini                 ; tk65: con menos de 9, el resto lo pregunta el
     CALL tk_reservar
     CALL tk_buscar
+    JZ r1, tk_si
+tk_nq:
+    CALL pq_nada                ; tk65
     JZ r1, tk_si
     CALL pr_nuevo               ; tk63: queda como problema pendiente, y se practica con lo que queda de tiempo
     JNZ r1, tk_no
 tk_si:
     CALL tk_mostrar
 tk_pr:                          ; ---- probar con entradas nuevas
+    CALL pq_regla               ; tk65: la elige el?
+    JZ r1, tk_pu
     LI r1, str_tk8
     CALL puts
     CALL tk_linea
@@ -9805,6 +9814,8 @@ tk_w2:
 tk_ok1:
     CALL correr_cadena
 tk_ok2:
+    CALL pq_dice                ; tk65
+    JZ r1, tk_ok3
     LI r1, str_tka
     CALL puts
     LD r1, r0, CH+7
@@ -9812,15 +9823,22 @@ tk_ok2:
     CALL putnl
     LI r1, str_tkd
     CALL puts
+tk_ok3:
     CALL tk_linea
     MOV r2, r1
     ADDI r2, 1
     JZ r2, tk_eof
     JZ r1, tk_conf              ; Enter vacío: está bien
+    LD r2, r0, TKB              ; tk65: "si" tambien
+    ORI r2, 32
+    SEQI r2, 115
+    JNZ r2, tk_conf
     CALL tk_numeros
     LD r1, r0, TK_CNT
     ADDI r1, -1
     JZ r1, tk_cx
+    CALL pq_nose                ; tk65
+    JZ r1, tk_pr
     LI r1, str_tke
     CALL tk_err
     JMP tk_pr
@@ -9828,6 +9846,8 @@ tk_conf:                        ; la persona vio que la regla acierta: cuenta co
     LI r1, 1
     ST r1, r0, TK_CONF
     CALL pr_conf                ; tk63
+    CALL pq_bien                ; tk65: si la prueba la eligio el, un ejemplo mas, y sigue
+    JZ r1, tk_pr
     LD r1, r0, TK_HINT          ; tk31: si probo justo la entrada sugerida, su resultado pasa a ser un ejemplo mas
     JZ r1, tk_pr                ; (asi la busqueda puede achicar el hueco aunque la regla actual acierte)
     ADDI r1, -1
@@ -9855,6 +9875,7 @@ tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nu
     LD r2, r0, CH+7
     SUB r1, r2
     JZ r1, tk_conf
+    CALL pq_mal                 ; tk65
 tk_cx2:
     LD r2, r0, TK_K
     MOV r3, r2
@@ -9867,40 +9888,11 @@ tk_ca:
     LI r1, CA_REG
     LI r2, CA_RB
     CALL mt_guardar             ; copia de la regla actual, de los ejemplos y de como se muestra (tk62: por tabla)
-    LD r1, r0, TK_NIN
-    ADDI r1, 1                  ; r1 = palabras por ejemplo
-    LD r2, r0, TK_K
-    LD r3, r0, TK_NT
-    SUB r2, r3
-    MUL r2, r1
-    ADDI r2, MGEN+4             ; r2 = donde va el nuevo (al final del entrenamiento, antes de los reservados)
-    MUL r3, r1                  ; r3 = palabras de los reservados: se corren un ejemplo hacia arriba
-tk_cs:
-    JZ r3, tk_cg0
-    ADDI r3, -1
-    MOV r4, r2
-    ADD r4, r3
-    LD r5, r4, 0
-    ADD r4, r1
-    ST r5, r4, 0
-    JMP tk_cs
-tk_cg0:
-    LI r3, 0
-tk_cg:
-    LD r4, r3, TKS
-    ST r4, r2, 0
-    ADDI r2, 1
-    ADDI r3, 1
-    LD r4, r0, TK_NIN
-    SUB r4, r3
-    JNZ r4, tk_cg
-    LD r4, r0, TKN
-    ST r4, r2, 0                ; la salida correcta
-    LD r2, r0, TK_K
-    ADDI r2, 1
-    ST r2, r0, TK_K
-    CALL tk_buscar
+    CALL tk_agrega              ; tk65: aparte
+    CALL pq_busca
     JZ r1, tk_cok
+    LD r1, r0, PQ_ON            ; tk65: si pregunta el, el ejemplo queda, y pide otro
+    JNZ r1, tk_nq
     CALL pr_correc              ; tk63: el problema, con ese ejemplo, queda pendiente, y sigue probando
     JZ r1, tk_cok
     LD r2, r0, TK_K             ; con ese ejemplo no hay regla: se descarta y se restaura todo (sin buscar de nuevo)
@@ -10043,6 +10035,125 @@ tks_l:
     ADDI r2, 1
     ADDI r3, -1
     JNZ r3, tks_l
+    RET
+
+tk_agrega:                      ; un ejemplo mas (entradas TKS, salida TKN): al final del entrenamiento, antes de los reservados
+    LD r1, r0, TK_NIN
+    ADDI r1, 1                  ; r1 = palabras por ejemplo
+    LD r2, r0, TK_K
+    LD r3, r0, TK_NT
+    SUB r2, r3
+    MUL r2, r1
+    ADDI r2, MGEN+4             ; r2 = donde va el nuevo
+    MUL r3, r1                  ; r3 = palabras de los reservados: se corren un ejemplo hacia arriba
+tk_cs:
+    JZ r3, tk_cg0
+    ADDI r3, -1
+    MOV r4, r2
+    ADD r4, r3
+    LD r5, r4, 0
+    ADD r4, r1
+    ST r5, r4, 0
+    JMP tk_cs
+tk_cg0:
+    LI r3, 0
+tk_cg:
+    LD r4, r3, TKS
+    ST r4, r2, 0
+    ADDI r2, 1
+    ADDI r3, 1
+    LD r4, r0, TK_NIN
+    SUB r4, r3
+    JNZ r4, tk_cg
+    LD r4, r0, TKN
+    ST r4, r2, 0                ; la salida correcta
+    LD r2, r0, TK_K
+    ADDI r2, 1
+    ST r2, r0, TK_K
+    RET
+
+pq_huecos:                      ; tk65: PQ_Q, con cada entrada en el medio del hueco mas grande entre lo que se vio (si llega a 100, solo las dos ultimas cifras ; y si
+    LD r5, r0, TK_NIN           ;    ninguna pasa de 57, tambien entre la mayor y 59: horas y minutos)
+pqk_c:
+    ADDI r5, -1
+    LI r6, 0                    ; r6 = el hueco, r4 = el medio
+    LI r7, 65535
+    LD r1, r5, CR_MX
+    SLTI r1, 100
+    JNZ r1, pqk_0
+    LI r7, 100
+pqk_0:
+    LD r8, r0, CR_K
+    MOV r12, r5
+    MULI r12, 48                ; r12 = la columna
+pqk_i:
+    ADDI r8, -1
+    MOV r9, r12
+    ADD r9, r8
+    LD r9, r9, CR_V
+    MOD r9, r7                  ; r9 = uno ; r11 = cuanto falta hasta el que le sigue
+    LI r11, 65535
+    LD r10, r0, CR_K
+pqk_j:
+    ADDI r10, -1
+    MOV r1, r12
+    ADD r1, r10
+    LD r1, r1, CR_V
+    MOD r1, r7
+    SUB r1, r9                  ; (los menores dan un numero enorme)
+    ADDI r1, -1                 ; (y los iguales tambien)
+    MOV r2, r1
+    SLT r2, r11
+    JZ r2, pqk_n
+    MOV r11, r1
+pqk_n:
+    JNZ r10, pqk_j
+    MOV r1, r11
+    SLTI r1, 65535
+    JNZ r1, pqk_m
+    LI r11, 58                  ; (el mayor)
+    SUB r11, r9
+    MOV r1, r7
+    SEQI r1, 100
+    XORI r1, 1
+    MOV r2, r9
+    SLTI r2, 58
+    XORI r2, 1
+    OR r1, r2
+    JNZ r1, pqk_s
+pqk_m:
+    MOV r1, r6
+    SLT r1, r11
+    JZ r1, pqk_s
+    MOV r6, r11
+    MOV r4, r11
+    ADDI r4, 1
+    SHRI r4, 1
+    ADD r4, r9
+pqk_s:
+    JNZ r8, pqk_i
+    JZ r6, pqk_x                ; (no hay ninguno: queda como estaba)
+    LD r1, r5, PQ_Q
+    MOV r2, r1
+    MOD r2, r7
+    SUB r1, r2
+    ADD r1, r4
+    ST r1, r5, PQ_Q
+pqk_x:
+    JNZ r5, pqk_c
+    RET
+
+pq_rival:                       ; PQ_Q = la sugerencia (que deja de estar)
+    LD r1, r0, TK_HINT
+    ST r0, r0, TK_HINT
+    ADDI r1, -1
+    ST r1, r0, PQ_Q
+    LD r1, r0, TK_H2
+    ADDI r1, -1
+    ST r1, r0, PQ_Q+1
+    LD r1, r0, TK_H3
+    ADDI r1, -1
+    ST r1, r0, PQ_Q+2
     RET
 
 tk_reservar:                    ; con 6 ejemplos o más, 2 quedan reservados para PRUEBA (los últimos de MGEN)
@@ -14475,6 +14586,8 @@ tk_mostrar:
 tkm_r:
     CALL puts
 tkm_f:
+    LD r1, r0, PQ_ON            ; tk65: esa prueba la va a pedir el
+    JNZ r1, tkm_g
     LD r1, r0, TK_HINT
     JZ r1, tkm_g
     LI r1, str_drh1
@@ -17740,8 +17853,9 @@ str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no us
 tk_memoria:                     ; -> r1 = 0 si una aprendida cumple todos los ejemplos (quedo instalada); r1 = 1 si no (cadena intacta)
     PUSH lr
     ST r0, r0, LG_HIT           ; tk53
-    LD r1, r0, TK_NT
-    JZ r1, tkme_no              ; sin reservados (menos de 6 ejemplos): se busca como siempre
+    LD r1, r0, TK_K
+    SLTI r1, 5
+    JNZ r1, tkme_no             ; con menos de 5 ejemplos (tk65: antes 6) se busca como siempre
     LI r1, P_EST
     LI r2, MF_BK
     LI r3, 160
@@ -24313,6 +24427,8 @@ ct_duda:                        ; (fin de tk_buscar, con una regla ; lr guardado
     OR r1, r2
     LD r2, r0, CL_SUB           ; (ni en una busqueda interna)
     OR r1, r2
+    LD r2, r0, PQ_MU            ; (ni en la segunda opinion)
+    OR r1, r2
     JNZ r1, sal_0
     LD r1, r0, CR_PM            ; lo que cuesta: si es del buscador de columnas, su puntaje ; si no, segun sus instrucciones
     LD r2, r0, CR_ON
@@ -24419,8 +24535,831 @@ ctd_c:
 ;  tk63: SEGUNDO BLOQUE DE PROGRAMA.  Lo que no entra antes de VARS (0x4000): el sector n del disco va a la direccion n * 256, igual que
 ;  el primero, y lo lee tk_iniciar.  De 0x6800 a 0x7EFF (sectores 104 a 126) ; despues, la pila.
 ; =====================================================================
-.equ B2_SEC,  104
+.equ B2_SEC,  97
 .equ B2_FIN,  127
+.org 0x6100
+; =====================================================================
+;  tk65: CON POCOS EJEMPLOS, LO DEMAS LO PREGUNTA EL.  Si la persona escribe menos de 9, la sesion sigue como una charla:
+;  - sin regla, pide la salida de una entrada, "Cuanto da con 37?", y busca de nuevo ; hasta 14 ejemplos.  Despues, como siempre (queda pendiente y practica) ;
+;  - con una regla, la prueba la elige el: "con 37 me da 720. Esta bien?".  Si acerto, es un ejemplo mas y sigue la MISMA regla ; si no, se busca de nuevo.
+;    Alcanza con 7 ejemplos o mas en total y aciertos seguidos que juntos dicen 16 bits (cada uno, lo que dice una salida, hasta 5,5 ; si esa salida ya se vio en
+;    n de los K ejemplos, log2(K/n)), o con 6 seguidos, o con 3 si es una cadena sencilla de la voraz.  Antes de terminar, una segunda opinion (pq_segunda).
+;  Que entrada, con una regla: 1. donde no coincide con una rival ; 2. un borde de la regla (donde la salida deja de cambiar siempre lo mismo), los dos lados ;
+;  3. mas alla de lo que se vio: la mitad de lo menor, y terminadas en 59 y en 00 ; 4. una como las de los ejemplos.  Sin regla, siempre estas ultimas: el medio
+;  del hueco mas grande, el punto medio entre dos, o una mezcla.
+;  Una regla que ya conocia (de memoria): solo la 3 (y 7 ejemplos).  "n" es no se (o esa entrada no existe): a la segunda seguida no pregunta mas.
+; =====================================================================
+.equ PQ_ON,    0x5F00           ; 1 = pregunta el
+.equ PQ_OK,    0x5F01           ; lo que dicen los aciertos seguidos de la regla de ahora (en cuartos de bit) ...
+.equ PQ_C,     0x5F02           ; ... y cuantos son
+.equ PQ_NS,    0x5F03           ; "no se" seguidos
+.equ PQ_AU,    0x5F04           ; 1 = la prueba en curso la eligio el
+.equ PQ_YA,    0x5F05           ; 1 = ya explico por que pregunta
+.equ PQ_AT,    0x5F06           ; que ya busco: 1, 2 = mas alla de lo que se vio (pq_lejos), 4 = un borde de la regla de ahora ; 8 = contesto que no sabe
+.equ PQ_HB,    0x5F07           ; 1 = hay otra elegida, para despues ...
+.equ PQ_Q,     0x5F08           ; la entrada elegida (3)
+.equ PQ_X,     0x5F0C           ; la entrada que se prueba (3)
+.equ PQ_J,     0x5F10           ; (pq_borde) que entrada se mueve ...
+.equ PQ_T,     0x5F11           ; ... cuanto ...
+.equ PQ_R,     0x5F12           ; ... 1 = ya se sabe cuanto cambia siempre ...
+.equ PQ_DR,    0x5F13           ; ... cuanto ...
+.equ PQ_V,     0x5F14           ; ... y la salida anterior
+.equ PQ_I,     0x5F15
+.equ PQ_2A,    0x5F16           ; 1 = la regla de ahora ya paso la segunda opinion
+.equ PQ_MU,    0x5F17           ; 1 = puts no escribe, y ct_duda no pregunta
+.equ PQ_B,     0x5F18           ; ... cual (3)
+.equ PQ_S,     0x5F20           ; (segunda opinion) lo que da la regla en las entradas de sondeo (20)
+
+pq_ini:                         ; (ya estan los ejemplos escritos)
+    LI r2, 8
+pqi_l:
+    ADDI r2, -1
+    ST r0, r2, PQ_ON
+    JNZ r2, pqi_l
+    ST r0, r0, PQ_2A
+    LD r1, r0, TK_K
+    SLTI r1, 9
+    ST r1, r0, PQ_ON
+    RET
+
+pq_aviso:                       ; (va a pedir un ejemplo) ya hay 5?
+    LD r1, r0, TK_K
+    SEQI r1, 5
+    JZ r1, pqv_x
+    LI r1, str_pq7
+    JMP puts
+pq_puts:                        ; r1 = texto: no se escribe si pregunta el
+    LD r2, r0, PQ_ON
+    JZ r2, puts
+pqv_x:
+    RET
+
+pq_elige:                       ; una entrada para preguntar -> r1 = 0 si hay ; queda en PQ_Q
+    PUSH lr
+    CALL cr_ini
+    LD r1, r0, PQ_AU
+    SEQI r1, 0                  ; (sin regla, o tras un "no se", una como las de los ejemplos)
+    LD r2, r0, PQ_NS
+    OR r1, r2
+    JNZ r1, pqe_g
+    LD r1, r0, TK_HINT          ; 1. si la regla tiene una rival, donde no coinciden (una vez)
+    JZ r1, pqe_b
+    CALL pq_rival
+    CALL pq_esta
+    JNZ r1, pqe_v
+pqe_b:
+    LD r1, r0, PQ_HB            ; 2. un borde de la regla, y justo antes de ese borde
+    JZ r1, pqe_c
+    ST r0, r0, PQ_HB
+    LI r1, PQ_B
+    LI r2, PQ_Q
+    CALL pq_tres
+    JMP pqe_v
+pqe_c:
+    CALL pq_comun
+    LD r1, r0, PQ_AT
+    MOV r2, r1
+    ANDI r2, 4
+    JNZ r2, pqe_d
+    ORI r1, 4
+    ST r1, r0, PQ_AT
+    CALL pq_borde
+    JZ r1, pqe_v
+pqe_d:
+    LI r13, 1                   ; 3. mas alla de lo que se vio (hasta dos)
+    CALL pq_lejos
+    JZ r1, pqe_v
+    LI r13, 2
+    CALL pq_lejos
+    JZ r1, pqe_v
+    LD r1, r0, TK_K             ; ya alcanza?
+    SLTI r1, 7
+    LD r2, r0, PQ_OK
+    SLTI r2, 64
+    OR r1, r2
+    JZ r1, sal_1
+pqe_g:                          ; 4. si no, otra como las de los ejemplos
+    CALL pq_comun
+    POP lr
+    RET
+pqe_v:                          ; (si ahi da un disparate, esa entrada no existe: la que sigue)
+    CALL pq_sale
+    JNZ r1, sal_0
+    JMP pqe_b
+
+pq_sale:                        ; -> r1 = 1 si la regla da algo razonable en PQ_Q (r3 = cuanto)
+    PUSH lr
+    CALL pq_deq
+    CALL pq_corre
+    MOV r3, r1
+    LI r2, 60000
+    SLT r1, r2
+    POP lr
+    RET
+
+pq_comun:                       ; el punto medio entre dos ejemplos: todo dentro de lo que se vio, y todo nuevo -> r1 = 0 si hay ; queda en PQ_Q
+    PUSH lr
+    ST r0, r0, PQ_I
+pqe_l:
+    LD r4, r0, TK_K
+    ANDI r4, 3
+    LD r1, r0, PQ_NS
+    ADD r4, r1
+    LD r1, r0, PQ_I
+    ADD r4, r1
+    LD r1, r0, TK_K             ; (una vez si y otra no, una mezcla: a de un ejemplo y b de otro ; con regla, esa despues)
+    LD r2, r0, PQ_AU
+    OR r1, r2
+    LD r2, r0, PQ_I
+    ADD r1, r2
+    ANDI r1, 1
+    JNZ r1, pqe_m
+    LD r3, r0, CR_NV
+    JZ r3, pqe_m
+    MOD r4, r3
+    LI r1, PQ_Q
+    CALL pq_sonda
+    JMP pqe_p
+pqe_m:
+    CALL pq_medio
+    LD r1, r0, PQ_AT            ; (si contesto que no sabe, quiza esas entradas no existen: a menos b, con a mayor que b)
+    ANDI r1, 8
+    LD r2, r0, PQ_I
+    OR r1, r2
+    SLTI r1, 2
+    JZ r1, pqe_p
+    CALL pq_huecos
+pqe_p:
+    CALL pq_esta
+    JZ r1, pqe_n
+    LD r1, r0, PQ_AU
+    JZ r1, sal_0
+    CALL pq_sale
+    JZ r1, pqe_n
+    LD r1, r0, PQ_I
+    SLTI r1, 20
+    JZ r1, sal_0
+    MOV r1, r3
+    CALL pq_vista               ; ... con una salida que no este en los ejemplos (si no hay, cualquiera)
+    JZ r1, sal_0
+pqe_n:
+    LD r1, r0, PQ_I
+    ADDI r1, 1
+    ST r1, r0, PQ_I
+    SLTI r1, 40
+    JNZ r1, pqe_l
+    LD r5, r0, PQ_C             ; (entre los ejemplos no queda ninguna: 1, 2, 3 y 4.  La que sigue ; si ya acerto, una vez y media la mayor, mientras la salida entre)
+pqe_u:
+    LI r2, 3
+pqe_u1:
+    ADDI r2, -1
+    LD r1, r2, CR_MX
+    MOV r3, r1
+    SHRI r3, 1
+    JZ r5, pqe_u2
+    ADD r1, r3
+pqe_u2:
+    ADDI r1, 1
+    ST r1, r2, PQ_Q
+    JNZ r2, pqe_u1
+    JZ r5, sal_0
+    CALL pq_sale
+    JNZ r1, sal_0
+    LI r5, 0
+    JMP pqe_u
+
+pq_medio:                       ; r4 = cual -> PQ_Q = el punto medio entre dos ejemplos (las dos ultimas cifras aparte: entre 1035 y 1250, 1142)
+    LD r7, r0, CR_K
+    MOV r9, r4
+    MOD r9, r7                  ; r9 = uno
+    MOV r8, r4
+    DIV r8, r7
+    ADD r8, r9
+    ADDI r8, 1
+    MOD r8, r7                  ; r8 = otro
+    LI r6, 0
+pqm_l:
+    LD r1, r9, CR_V
+    LD r2, r8, CR_V
+    MOV r3, r1
+    MODI r3, 100
+    MOV r5, r2
+    MODI r5, 100
+    ADD r5, r3
+    SHRI r5, 1
+    DIVI r1, 100
+    DIVI r2, 100
+    ADD r1, r2
+    SHRI r1, 1
+    MULI r1, 100
+    ADD r1, r5
+    ST r1, r6, PQ_Q
+    ADDI r9, 48
+    ADDI r8, 48
+    ADDI r6, 1
+    MOV r1, r6
+    SEQI r1, 3
+    JZ r1, pqm_l
+    RET
+
+pq_vista:                       ; r1 = una salida -> r1 = cuantos ejemplos la tienen
+    LD r8, r0, CR_K
+    LI r3, 0
+pqw_l:
+    ADDI r8, -1
+    LD r2, r8, CR_Y
+    SUB r2, r1
+    SEQI r2, 0
+    ADD r3, r2
+    JNZ r8, pqw_l
+    MOV r1, r3
+    RET
+
+pq_resto:                       ; r5 = entrada -> r6, r7 = las mayores y las menores dos ultimas cifras de los ejemplos ; r9 = la menor ; r1 = 0 si llega a 100 o mas
+    MOV r3, r5
+    MULI r3, 48
+    LD r8, r0, CR_K
+    LI r6, 0
+    LI r7, 99
+    LI r9, 65535
+pqt_l:
+    LD r1, r3, CR_V
+    MOV r2, r1
+    SLT r2, r9
+    JZ r2, pqt_0
+    MOV r9, r1
+pqt_0:
+    MODI r1, 100
+    MOV r2, r6
+    SLT r2, r1
+    JZ r2, pqt_1
+    MOV r6, r1
+pqt_1:
+    MOV r2, r1
+    SLT r2, r7
+    JZ r2, pqt_2
+    MOV r7, r1
+pqt_2:
+    ADDI r3, 1
+    ADDI r8, -1
+    JNZ r8, pqt_l
+    LD r1, r5, CR_MX
+    SLTI r1, 100
+    RET
+
+pq_lejos:                       ; mas alla de lo que se vio (r13 = 1 y 2, una vez cada una) -> r1 = 0 si hay ; cambia PQ_Q
+    PUSH lr                     ;    entradas de 3 cifras o mas: una terminada en 59 y la siguiente en 00 (r13 = 2: al reves): horas y minutos se pasan de los 60 ahi
+    LD r2, r0, PQ_AT            ;    r13 = 1: ademas, la mitad de lo menor que se vio
+    MOV r1, r13
+    ORI r1, 8
+    AND r1, r2
+    JNZ r1, sal_1
+    OR r2, r13
+    ST r2, r0, PQ_AT
+    MOV r12, r13
+    LI r11, 0                   ; r11 = 1: algo cae afuera
+    LI r5, 0
+pqj_l:
+    CALL pq_resto
+    MOV r3, r13
+    SEQI r3, 1                  ; r3 = 1: con la mitad
+    MOV r2, r9
+    SLTI r2, 100
+    AND r2, r3
+    OR r1, r2
+    JNZ r1, pqj_b
+    LD r4, r5, PQ_Q
+    DIVI r4, 100
+    JZ r3, pqj_1
+    MOV r4, r9
+    DIVI r4, 100
+    ADDI r4, 1
+    SHRI r4, 1
+pqj_1:
+    MULI r4, 100
+    MOV r1, r12
+    ANDI r1, 1
+    ADDI r12, 1
+    JZ r1, pqj_0
+    ADDI r4, 59
+    SLTI r6, 58
+    OR r11, r6
+    JMP pqj_s
+pqj_0:
+    SLTI r7, 3
+    XORI r7, 1
+    OR r11, r7
+    JMP pqj_s
+pqj_b:                          ; (de menos de 100)
+    MOV r4, r9
+    SLTI r9, 4
+    XORI r9, 1
+    AND r3, r9
+    JZ r3, pqj_n
+    LI r11, 1
+    ADDI r4, 1
+    SHRI r4, 1
+pqj_s:
+    ST r4, r5, PQ_Q
+pqj_n:
+    ADDI r5, 1
+    LD r1, r0, TK_NIN
+    SUB r1, r5
+    JNZ r1, pqj_l
+    JZ r11, sal_1
+    CALL pq_esta
+    JZ r1, sal_1
+    JMP sal_0
+
+pq_borde:                       ; desde la entrada elegida, de a uno: donde deja de cambiar siempre lo mismo la salida? -> r1 = 0, y en PQ_Q esa entrada ; la de justo antes, en PQ_B
+    PUSH lr
+    ST r0, r0, PQ_J
+pqo_j:
+    CALL pq_deq
+    LD r5, r0, PQ_J             ; (a mitad de camino entre la menor y esa)
+    CALL pq_resto
+    LD r1, r5, PQ_X
+    ADD r1, r9
+    SHRI r1, 1
+    ST r1, r5, PQ_X
+    ST r0, r0, PQ_T
+    ST r0, r0, PQ_R
+    CALL pq_corre
+    ST r1, r0, PQ_V
+pqo_t:
+    LD r5, r0, PQ_J
+    LD r1, r5, PQ_X
+    ADDI r1, 1
+    ST r1, r5, PQ_X
+    LD r2, r5, CR_MX
+    SLT r2, r1
+    JNZ r2, pqo_n
+    LD r1, r0, PQ_T
+    ADDI r1, 1
+    ST r1, r0, PQ_T
+    SLTI r1, 200
+    JZ r1, pqo_n
+    CALL pq_corre
+    LD r2, r0, PQ_V
+    ST r1, r0, PQ_V
+    SUB r1, r2                  ; r1 = lo que cambio
+    LD r2, r0, PQ_R
+    JNZ r2, pqo_r
+    LD r2, r0, PQ_DR            ; dos veces seguidas lo mismo: eso es lo de siempre
+    ST r1, r0, PQ_DR
+    SUB r2, r1
+    LD r1, r0, PQ_T
+    SLTI r1, 2
+    OR r1, r2
+    SEQI r1, 0
+    ST r1, r0, PQ_R
+    JMP pqo_t
+pqo_r:
+    LD r2, r0, PQ_DR
+    SUB r1, r2
+    JZ r1, pqo_t
+    LD r5, r0, PQ_J             ; un borde
+    CALL pq_resto
+    LD r4, r5, PQ_X
+    JNZ r1, pqo_v               ; (menos de 100: vale)
+    MOV r1, r4                  ; con 3 cifras o mas, las dos ultimas, de los dos lados, no mayores que las que se vieron (si no, quiza no existe)
+    MODI r1, 100
+    MOV r2, r6
+    SLT r2, r1
+    JNZ r2, pqo_t
+    ADDI r1, 99
+    MODI r1, 100
+    SLT r6, r1
+    JNZ r6, pqo_t
+pqo_v:
+    LD r6, r5, PQ_Q
+    ST r4, r5, PQ_Q
+    CALL pq_esta
+    LD r5, r0, PQ_J
+    JNZ r1, pqo_s
+    ST r6, r5, PQ_Q             ; (ese ya es un ejemplo)
+    JMP pqo_t
+pqo_s:
+    ADDI r4, -1                 ; el de antes queda para la otra pregunta
+    ST r4, r5, PQ_X
+    LI r1, PQ_X
+    LI r2, PQ_B
+    CALL pq_tres
+    LI r5, PQ_B
+    CALL pq_est5                ; (si no es uno de los ejemplos)
+    ST r1, r0, PQ_HB
+    JMP sal_0
+pqo_n:
+    LD r1, r0, PQ_J
+    ADDI r1, 1
+    ST r1, r0, PQ_J
+    LD r2, r0, TK_NIN
+    SUB r1, r2
+    JNZ r1, pqo_j
+    JMP sal_1
+
+pq_esta:                        ; PQ_Q es uno de los ejemplos? -> r1 = 0 si
+    LI r5, PQ_Q
+pq_est5:                        ; (la que esta en r5)
+    LD r8, r0, CR_K
+pqa_l:
+    ADDI r8, -1
+    LD r1, r8, CR_V
+    LD r2, r5, 0
+    SUB r1, r2
+    LD r3, r0, TK_NIN
+    SLTI r3, 2
+    JNZ r3, pqa_1
+    LD r2, r8, CR_V+48
+    LD r7, r5, 1
+    SUB r2, r7
+    OR r1, r2
+    LD r3, r0, TK_NIN
+    SLTI r3, 3
+    JNZ r3, pqa_1
+    LD r2, r8, CR_V+96
+    LD r7, r5, 2
+    SUB r2, r7
+    OR r1, r2
+pqa_1:
+    JZ r1, pqa_f
+    JNZ r8, pqa_l
+pqa_f:
+    RET
+
+pq_deq:                         ; PQ_X = PQ_Q
+    LI r1, PQ_Q
+    LI r2, PQ_X
+pq_tres:
+    LI r3, 3
+    JMP copiar
+
+pq_corre:                       ; la regla, con la entrada PQ_X -> r1 = lo que da
+    PUSH lr
+    LI r2, 8
+pqx_z:
+    ADDI r2, -1
+    ST r0, r2, CH
+    JNZ r2, pqx_z
+    LD r3, r0, TK_NIN
+pqx_l:
+    ADDI r3, -1
+    LD r1, r3, PQ_X
+    ST r1, r3, CH
+    JNZ r3, pqx_l
+    CALL correr_cadena
+    LD r1, r0, CH+7
+    POP lr
+    RET
+
+pq_cual:                        ; escribe la entrada elegida
+    PUSH lr
+    LD r1, r0, PQ_Q
+    CALL putn
+    LD r1, r0, TK_NIN
+    SLTI r1, 2
+    JNZ r1, sal_x
+    CALL putsp
+    LD r1, r0, PQ_Q+1
+    CALL putn
+    LD r1, r0, TK_NIN
+    SLTI r1, 3
+    JNZ r1, sal_x
+    CALL putsp
+    LD r1, r0, PQ_Q+2
+    CALL putn
+    POP lr
+    RET
+
+pq_regla:                       ; (hay regla) hace falta probarla mas? -> r1 = 0, y la entrada en TKN ; 1 = que pruebe la persona, si quiere
+    PUSH lr
+    ST r0, r0, PQ_AU
+    LD r1, r0, PQ_ON
+    JZ r1, sal_1
+    LD r1, r0, TK_MET
+    SEQI r1, 10
+    JZ r1, pqr_0
+    CALL cr_ini                 ; (una que ya conocia) si los ejemplos dicen 21 bits, alcanza con mirar mas alla de lo que se vio (y 7 ejemplos)
+    CALL pq_dice4
+    LD r2, r0, TK_K
+    MUL r1, r2
+    SLTI r1, 84
+    JNZ r1, pqr_0
+    LI r1, 64
+    ST r1, r0, PQ_OK
+    ST r1, r0, PQ_2A
+    LD r1, r0, PQ_AT
+    ORI r1, 4
+    ST r1, r0, PQ_AT
+pqr_0:
+    LD r1, r0, CZ_ON            ; (la cruz no es una cadena: esa la prueba la persona)
+    JNZ r1, pqr_f
+    LD r1, r0, PQ_NS
+    SLTI r1, 2
+    JZ r1, pqr_f
+    LD r1, r0, TK_K
+    SLTI r1, 18
+    JZ r1, pqr_f
+    LI r1, 1
+    ST r1, r0, PQ_AU
+    CALL pq_elige
+    JZ r1, pqr_q
+    LD r1, r0, PQ_OK
+    SLTI r1, 64
+    JNZ r1, pqr_f
+    CALL pq_segunda
+    JNZ r1, pqr_f
+pqr_q:
+    LI r1, PQ_Q
+    LI r2, TKN
+    CALL pq_tres
+    JMP sal_0
+pqr_f:                          ; no pregunta mas: los ejemplos nuevos cuentan como los demas (2 reservados: la regla se puede guardar)
+    ST r0, r0, PQ_ON
+    ST r0, r0, PQ_AU
+    CALL tk_reservar
+    LD r2, r0, TK_NT
+    ST r2, r0, MGEN+3
+    LD r1, r0, TK_K
+    SUB r1, r2
+    ST r1, r0, MGEN+2
+    LD r1, r0, PQ_OK
+    SLTI r1, 64
+    JZ r1, pqr_c
+    LI r1, str_pq8
+    CALL puts
+    JMP sal_1
+pqr_c:
+    LI r1, 1
+    ST r1, r0, TK_CONF          ; (la persona ya dijo que esta bien, y en entradas que la regla no conocia)
+    LI r1, str_pq3
+    CALL puts
+    JMP sal_1
+
+pq_segunda:                     ; (la regla ya acerto lo que hace falta) con los ejemplos que hay ahora, saldria otra? si da distinto en una de las de sondeo, falta esa pregunta
+    PUSH lr                     ;    -> r1 = 0 ; la regla de ahora queda siempre (si no es, la persona lo va a decir)
+    LD r1, r0, PQ_2A
+    JNZ r1, sal_1
+    LI r1, 1
+    ST r1, r0, PQ_2A
+    CALL tk_reservar            ; (el orden de los ejemplos, y con el las entradas de sondeo, ya no cambian)
+    CALL cr_ini
+    LI r1, PQ_S
+    CALL pq_todas
+    LI r1, CA_REG               ; (la copia de las correcciones: ahora no la usa nadie, ct_duda no corre)
+    LI r2, CA_RB
+    CALL mt_guardar
+    LI r1, 1
+    ST r1, r0, PQ_MU            ; (callado)
+    ST r0, r0, RE_ON
+    CALL tk_buscar
+    PUSH r1
+    JNZ r1, pqg_1
+    CALL cr_ini
+    LI r1, PQ_S+20
+    CALL pq_todas
+    ST r0, r0, SG_NH
+    CALL pq_opina               ; (y el buscador de columnas, aunque la regla sea de otro metodo)
+pqg_1:
+    ST r0, r0, PQ_MU
+    LD r1, r0, TK_HINT          ; (la nueva tiene una rival?)
+    ST r1, r0, PQ_J
+    CALL pq_rival
+    LI r1, CA_REG
+    LI r2, CA_RB
+    CALL mt_volver
+    CALL cr_ini
+    POP r1
+    JNZ r1, sal_1
+    LD r3, r0, CR_NV
+pqg_l:
+    JZ r3, pqg_r
+    ADDI r3, -1
+    LD r1, r3, PQ_S
+    LD r2, r3, PQ_S+20
+    SUB r1, r2
+    JZ r1, pqg_l
+    MOV r4, r3
+    LI r1, PQ_Q
+    CALL pq_sonda
+    JMP sal_0
+pqg_r:                          ; (es la misma: donde no coincide con esa rival)
+    LD r1, r0, PQ_J
+    JZ r1, sal_1
+    CALL pq_esta
+    SEQI r1, 0
+    POP lr
+    RET
+
+pq_opina:
+    PUSH lr
+    JMP ct_opina
+
+pq_todas:                       ; r1 = donde: lo que da la regla en cada entrada de sondeo
+    PUSH lr
+    ST r1, r0, PQ_J
+    ST r0, r0, PQ_I
+pqh_l:
+    LD r4, r0, PQ_I
+    LD r1, r0, CR_NV
+    SUB r1, r4
+    JZ r1, sal_x
+    LI r1, PQ_X
+    CALL pq_sonda
+    CALL pq_corre
+    LD r4, r0, PQ_I
+    LD r2, r0, PQ_J
+    ADD r2, r4
+    ST r1, r2, 0
+    ADDI r4, 1
+    ST r4, r0, PQ_I
+    JMP pqh_l
+
+pq_sonda:                       ; r4 = cual de las de sondeo, r1 = adonde se copia
+    LD r2, r4, CR_V+20
+    ST r2, r1, 0
+    LD r2, r4, CR_V+68
+    ST r2, r1, 1
+    LD r2, r4, CR_V+116
+    ST r2, r1, 2
+    RET
+
+pq_dice:                        ; (la cadena ya corrio) si la prueba la eligio el, la pregunta -> r1 = 0
+    PUSH lr
+    LD r1, r0, PQ_AU
+    JZ r1, sal_1
+    LD r1, r0, PQ_YA
+    JNZ r1, pqd_1
+    LI r1, str_pq0
+    CALL puts
+pqd_1:
+    LI r1, 1
+    ST r1, r0, PQ_YA
+    LI r1, str_pq1
+    CALL puts
+    CALL pq_cual
+    LI r1, str_pq2
+    CALL puts
+    LD r1, r0, CH+7
+    CALL putn
+    LI r1, str_pq4
+    CALL puts
+    JMP sal_0
+
+pq_bien:                        ; (dijo que esta bien) si la prueba la eligio el: un acierto mas, y un ejemplo mas ; la regla sigue -> r1 = 0
+    PUSH lr
+    LD r1, r0, PQ_AU
+    JZ r1, sal_1
+    LD r1, r0, CH+7
+    ST r1, r0, TKN
+    CALL pq_vista
+    JZ r1, pqb_n
+    CALL cr_lg4                 ; (una salida que ya se vio en n de los K ejemplos dice log2(K/n))
+    PUSH r1
+    LD r1, r0, CR_K
+    CALL cr_lg4
+    POP r2
+    SUB r1, r2
+    JMP pqb_1
+pqb_n:
+    CALL pq_dice4
+pqb_1:
+    LD r2, r0, PQ_OK
+    ADD r2, r1
+    ST r2, r0, PQ_OK
+    LD r1, r0, PQ_C
+    ADDI r1, 1
+    ST r1, r0, PQ_C
+    MOV r4, r1
+    SLTI r4, 3
+    XORI r4, 1
+    SLTI r1, 6                  ; (con 6 aciertos seguidos tambien alcanza: si las salidas son 0 y 1, cada uno dice poco ...
+    JZ r1, pqb_2
+    LD r1, r0, TK_MET           ;  ... y con 3, si es una cadena sencilla: contando los escritos, 10 bits mas de lo que cuesta, a 8 por modulo)
+    SEQI r1, 1
+    AND r4, r1
+    LI r5, NSLOT
+    LI r6, 40
+pqb_s:
+    ADDI r5, -1
+    LD r1, r5, P_EST
+    SEQI r1, 0
+    XORI r1, 1
+    SHLI r1, 5
+    ADD r6, r1
+    JNZ r5, pqb_s
+    CALL pq_dice4
+    LD r2, r0, TK_K
+    MUL r1, r2
+    SLT r1, r6
+    XORI r1, 1
+    AND r1, r4
+    JZ r1, pqb_3
+pqb_2:
+    LI r1, 64
+    ST r1, r0, PQ_OK
+pqb_3:
+    ST r0, r0, PQ_NS
+    CALL tk_agrega
+    JMP sal_0
+
+pq_dice4:                       ; -> r1 = lo que dice una salida nueva, en cuartos de bit (hasta 5,5 bits: hacen falta 3 o mas)
+    LD r1, r0, CR_LGD
+    MOV r2, r1
+    SLTI r2, 22
+    JNZ r2, pqb_x
+    LI r1, 22
+pqb_x:
+    RET
+
+pq_mal:                         ; (la persona dio otra salida) la regla no era: nada acerto todavia
+    LD r1, r0, PQ_AT
+    ANDI r1, 8                  ; (la que venga tiene sus bordes, y lo que se vio llega mas lejos)
+    ST r1, r0, PQ_AT
+    ST r0, r0, PQ_2A
+    ST r0, r0, PQ_HB
+    ST r0, r0, PQ_OK
+    ST r0, r0, PQ_C
+    ST r0, r0, PQ_NS
+    ST r0, r0, PQ_YA
+    ST r0, r0, PQ_AU
+    RET
+
+pq_nose:                        ; (no contesto un numero) -> r1 = 0 si la prueba la habia elegido el: que elija otra
+    LD r1, r0, PQ_AU
+    SEQI r1, 0
+    JNZ r1, pqv_x
+pq_nos1:
+    LD r2, r0, PQ_NS
+    ADDI r2, 1
+    ST r2, r0, PQ_NS
+    LD r2, r0, PQ_AT            ; (quiza esa entrada no existe: mas alla de lo que se vio no pregunta mas)
+    ORI r2, 8
+    ST r2, r0, PQ_AT
+    RET
+
+pq_busca:                       ; (con un ejemplo mas) -> r1 = 0 si hay regla
+    PUSH lr
+    LD r1, r0, PQ_ON
+    JZ r1, pqs_1
+    ST r0, r0, RE_ON            ; (con cada ejemplo, todo de nuevo: puede salir algo mas sencillo)
+    ST r0, r0, CLOCK            ; (y con todo el tiempo)
+    CALL tk_reservar
+pqs_1:
+    CALL tk_buscar
+    POP lr
+    RET
+
+pq_nada:                        ; (ninguna regla cumple) si pregunta el, y hay menos de 14 ejemplos: pide otro y busca de nuevo -> r1 = 0 si salio
+    PUSH lr
+    ST r0, r0, PQ_AU
+    CALL pq_mal
+pqn_l:
+    LD r1, r0, PQ_ON
+    JZ r1, sal_1
+    LD r1, r0, TK_K
+    SLTI r1, 14
+    JZ r1, sal_1
+    LD r1, r0, PQ_NS
+    SLTI r1, 2
+    JZ r1, sal_1
+    CALL pq_elige
+    JNZ r1, sal_x
+    LI r1, str_pq5
+    CALL puts
+    CALL pq_cual
+    LI r1, str_pq6
+    CALL puts
+    CALL tk_linea
+    ADDI r1, 1
+    JZ r1, sal_1                ; (se cerro la entrada)
+    CALL tk_numeros
+    LD r1, r0, TK_CNT
+    SEQI r1, 1
+    JNZ r1, pqn_1
+    CALL pq_nos1
+    JMP pqn_l
+pqn_1:
+    ST r0, r0, PQ_NS
+    LI r1, PQ_Q
+    LI r2, TKS
+    CALL pq_tres
+    CALL tk_agrega
+    CALL pq_busca
+    JNZ r1, pqn_l
+    POP lr
+    RET
+
+str_pq0:    .str "Con pocos ejemplos puede ser casualidad: "
+str_pq1:    .str "con "
+str_pq2:    .str " me da "
+str_pq3:    .str "(acerto entradas nuevas: creo que es esta)\n"
+str_pq8:    .str "(todavia no estoy seguro)\n"
+str_pq4:    .str ". Esta bien? (Enter = si; si no, la salida correcta; n = no se): "
+str_pq5:    .str "Con estos no me alcanza. Cuanto da con "
+str_pq6:    .str "? (n o Enter = no se): "
+str_pq7:    .str "(ya puedo empezar: Enter vacio, y lo demas lo pregunto yo)\n"
+
 .org 0x6800
 ; =====================================================================
 ;  tk62: METODOS PROPIOS.  Cuando nada sirve, el sistema arma otra manera de mirar los datos: columnas nuevas hechas con las
@@ -25212,6 +26151,10 @@ mp_hay:                         ; -> r1 = 0 si vale la pena: no es una busqueda 
     LD r2, r0, MP_FA            ;    y 4 salidas distintas o mas (con 2 o 3 es un escalon o una tabla: partir en k encaja de casualidad)
     SHRI r2, 1
     ADDI r2, 8
+    LD r1, r0, PQ_ON            ; tk65: si pregunta el, recien con 11 (con pocos ejemplos salen casuales)
+    JZ r1, mph_1
+    LI r2, 11
+mph_1:
     LD r3, r0, TK_K
     MOV r1, r3
     SLT r1, r2
@@ -25400,7 +26343,7 @@ mp_buscar:                      ; (cuando nada sirvio) arma un metodo nuevo: r1 
 mpb_2:
     PUSH r1
     LI r1, str_mp0
-    CALL puts
+    CALL pq_puts                ; tk65: (no, si va a pedir otro ejemplo)
     POP r1
     JNZ r1, mpb_3
     ST r0, r0, MP_FA
@@ -29534,9 +30477,10 @@ cr_corta:                       ; antes que lo aprendido, lo mas corto de la lis
     POP lr
     RET
 
-cr_vale:                        ; -> r1 = 0 si vale la pena: 8 ejemplos, 4 salidas distintas, y no es una busqueda interna ; deja MP_DY
+cr_vale:                        ; -> r1 = 0 si vale la pena: 6 ejemplos (tk65: antes 8), 4 salidas distintas, y no es una busqueda interna ; deja MP_DY
     ST r0, r0, MP_FA
-    JMP mp_hay
+    LI r2, 6
+    JMP mph_1
 
 cr_dicen:                       ; los ejemplos, en columnas -> r1 = 0 si dicen bastante como para que el buscador vaya antes que lo de siempre
     PUSH lr

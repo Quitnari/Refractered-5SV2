@@ -957,3 +957,49 @@ La regla con tope se guarda, se reconoce y se usa como paso de otras, como cualq
 **Tamaño:** primer bloque 15308 → 16261 palabras (quedan 123); segundo, 5873 de 5888. No toca el arranque, el disco ni la máquina.
 
 `./probar.sh malescrito` y `./probar.sh hasta` lo muestran.
+
+## tk65: con 5 ejemplos alcanza, lo demás lo pregunta él (2026-12-27)
+Hasta tk64 había que inventar y escribir de 9 a 14 ejemplos. Ahora alcanza con **5** (o 3 o 4, preguntando más): los que faltan los elige él, y casi siempre se contestan con Enter.
+
+Por ejemplo, "50 más 8 cada 100 metros empezados", con 5 ejemplos escritos (`./probar.sh charla`):
+
+    Con estos no me alcanza. Cuanto da con 2258? (n o Enter = no se): 234
+    Encontre una regla:
+       con estos pasos: b = a div 100
+       y = 8*b + 58
+    Con pocos ejemplos puede ser casualidad: con 2000 me da 218. Esta bien? (Enter = si; si no, la salida correcta; n = no se): 210
+    Encontre una regla:
+       con estos pasos: b = (a + 99) div 100
+       y = 8*b + 50
+    con 1201 me da 154. Esta bien? (...)
+    con 1200 me da 146. Esta bien? (...)
+    con 2048 me da 218. Esta bien? (...)
+    ...
+    (acerto entradas nuevas: creo que es esta)
+
+- **Sin regla todavía**: "Con estos no me alcanza. Cuanto da con 37?". Hasta 14 ejemplos; si no sale, queda pendiente, como siempre.
+- **Con una regla**: "con 37 me da 720. Esta bien?". Enter (o "si") = sí; un número = la salida correcta, y busca de nuevo; "n" = no sé, o esa entrada no existe.
+- **Qué pregunta**: dónde no coincide con una regla rival; los bordes de la regla (donde pasa de caja, de hora o de tramo), de los dos lados; un poco más allá de lo que se vio; y entradas como las de los ejemplos, en los huecos más grandes.
+- **Cuándo alcanza**: con 7 ejemplos o más en total, cuando acertó entradas que no había visto por 16 bits (unas 3 a 6). Antes de terminar busca una segunda opinión, callado; si hay otra regla que da distinto en algún lado, pregunta por esa entrada.
+- Con una regla que ya conocía, solo un par de preguntas.
+- **Con 9 ejemplos escritos o más todo sigue como antes.**
+
+**La máquina, dos veces más rápida** (`maquina.c` y `hw.c`): cada palabra de programa se separa una sola vez y queda lista; si se escribe encima, se separa de nuevo. Mismos pasos, mismo contrato. Medido: una búsqueda larga, 18,3 → 8,1 segundos en el simulador; `hw.c`, compilado como programa de 32 bits, 21,1 → 10,7.
+
+**Medición** (banco AS, escrito antes de implementar):
+
+| bien / mal / nada | tk64 | tk65 |
+|---|---|---|
+| 30 tareas de todos los días, 5 ejemplos escritos | 17 / 1 / 12 | **30 / 0 / 0** |
+| las mismas, 14 ejemplos escritos | 30 / 0 / 0 | **30 / 0 / 0** |
+| 20 sencillas, 4 ejemplos escritos | 17 / 2 / 1 | **20 / 0 / 0** |
+| 10 tareas, la persona no sabe contestar ninguna pregunta | 5 / 0 / 5 | **5 / 0 / 5** |
+| 15 tareas, una respuesta mal escrita (tk64 casi no pregunta: es como la 1) | 8 / 1 / 6 | **11 / 0 / 4** |
+
+- 699 sesiones contra tk64: las 662 con 9 ejemplos o más, idénticas letra por letra.
+
+**Límites:** una regla casi igual a la de verdad puede pasar todas las preguntas; si los 5 ejemplos caen todos en un mismo tramo y el otro queda lejos, no se entera.
+
+**Tamaño:** primer bloque 16360 de 16384 palabras (quedan 24); el código nuevo, 762 de 768, en un lugar que nadie usaba (0x6100, sectores 97 a 99). Cambian `kernel.asm`, `maquina.c`, `hw.c` y la imagen de arranque.
+
+`./probar.sh pocos` y `./probar.sh charla` lo muestran. Los casos viejos con menos de 9 ejemplos (`doble`, `mayor`, `corregir`...) ahora contestan las preguntas.
