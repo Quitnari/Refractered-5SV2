@@ -8,16 +8,17 @@ caso="$1"
 IMG=$(mktemp /tmp/disco_teclado_XXXXXX.img); trap 'rm -f "$IMG"' EXIT
 cp disco_teclado.img "$IMG"      # se trabaja en una copia: el programa guarda su memoria en el disco
 case "$caso" in
-  doble)   T=$'1\n1 2\n2 4\n3 6\n5 10\n\n7\n\n' ;;
-  mayor)   T=$'2\n3 5 5\n9 2 9\n4 4 4\n1 7 7\n8 6 8\n\n6 11\n\n' ;;
-  suma3)   T=$'3\n1 2 3 6\n2 2 2 6\n5 1 0 6\n4 4 4 12\n0 0 7 7\n3 0 1 4\n\n1 1 1\n\n' ;;   # con 6 o más ejemplos el sistema reserva 2 para comprobar (con 4 memorizaba)
-  impar)   T=$'1\n3 1\n4 0\n7 1\n10 0\n5 1\n\n9\n\n' ;;
-  menor)   T=$'2\n1 5 1\n6 2 0\n3 3 0\n0 9 1\n\n2 8\n\n' ;;
-  corregir) T=$'2\n1 1 2\n2 2 4\n3 3 6\n\n5 3\n8\n\n' ;;   # primero cree que es el doble; lo corregimos
-  factorial) T=$'1\n1 1\n2 2\n3 6\n4 24\n5 120\n\n6\n\n' ;;   # un bucle: x! (hasta 15)
-  sumatoria) T=$'1\n1 1\n2 3\n3 6\n4 10\n5 15\n\n6\n\n' ;;  # un bucle: 1+2+...+x (hasta 15)
+  # con menos de 9 ejemplos escritos, lo demas lo pregunta el (tk65): los Enter que siguen dicen que esta bien
+  doble)   T=$'1\n1 2\n2 4\n3 6\n5 10\n\n\n\n\n7\n\n' ;;
+  mayor)   T=$'2\n3 5 5\n9 2 9\n4 4 4\n1 7 7\n8 6 8\n\n\n\n\n\n\n6 11\n\n' ;;
+  suma3)   T=$'3\n1 2 3 6\n2 2 2 6\n5 1 0 6\n4 4 4 12\n0 0 7 7\n3 0 1 4\n\n\n\n\n\n\n1 1 1\n\n' ;;   # con 6 o más ejemplos el sistema reserva 2 para comprobar (con 4 memorizaba)
+  impar)   T=$'1\n3 1\n4 0\n7 1\n10 0\n5 1\n\n\n\n\n\n\n\n9\n\n' ;;
+  menor)   T=$'2\n1 5 1\n6 2 0\n3 3 0\n0 9 1\n\n\n\n\n\n\n\n\n2 8\n\n' ;;
+  corregir) T=$'2\n1 1 2\n2 2 4\n3 3 6\n\n3\n\n\n\n\n\n5 3\n\n' ;;   # primero cree que es el doble ; pregunta por 1 2, y lo corregimos (3)
+  factorial) T=$'1\n1 1\n2 2\n3 6\n4 24\n5 120\n\n\n\n\n6\n\n' ;;   # un bucle: x! (hasta 15)
+  sumatoria) T=$'1\n1 1\n2 3\n3 6\n4 10\n5 15\n\n\n\n\n6\n\n' ;;  # un bucle: 1+2+...+x (hasta 15)
   memoria) # sesion 1 ensena el cubo; sesion 2 (mismo disco) pide a^3+b^3, que sin memoria no se encuentra
-     ./maquina_k "$IMG" --teclas $'1\n1 1\n2 8\n3 27\n4 64\n5 125\n6 216\n7 343\n8 512\n\n3\n\n\n' | sed -n '/Encontre/,$p'
+     ./maquina_k "$IMG" --teclas $'1\n1 1\n2 8\n3 27\n4 64\n5 125\n6 216\n7 343\n8 512\n\n\n\n\n3\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: a^3 + b^3 -----"
      ./maquina_k "$IMG" --teclas $'2\n1 2 9\n2 3 35\n3 1 28\n0 4 64\n5 5 250\n2 2 16\n3 4 91\n1 1 2\n4 0 64\n2 5 133\n\n3 3\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
   metodos) # tk51: tres sesiones seguidas con reglas del mismo tipo (a*x + una constante grande, que se deduce de los datos):
@@ -25,6 +26,10 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  pocos) # tk65: "300 por dia y 5 por kilometro" con 5 ejemplos: lo demas lo pregunta el, y alcanza con Enter (= 2300 para 6 100)
+      ./maquina_k "$IMG" --teclas $'2\n2 150 1350\n5 420 3600\n3 80 1300\n7 610 5150\n4 260 2500\n\n\n\n\n\n6 100\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
+  charla) # tk65: "50 mas 8 cada 100 metros empezados" con 5 ejemplos: pide uno (2258: 234), pregunta por un multiplo justo (2000: 210, y le daba 218), y acierta los demas (= 154 para 1300 y = 162 para 1301)
+      ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n1212 154\n944 130\n\n234\n210\n\n\n\n\n\n\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   malescrito) # tk64: "50 mas 8 cada 100 metros empezados", con un ejemplo mal escrito (2022 228, y era 218): dice cual es ; escrito bien, encuentra la regla (= 154 para 1300 y = 162 para 1301)
       ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n2660 266\n1212 154\n2022 228\n944 130\n2004 218\n1200 146\n811 122\n2128 226\n2220 234\n1026 138\n73 58\n\n2022 218\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   hasta) # tk64: "a personas en autos de b lugares, a c cada auto, hasta 900" (= 650 para 100 8 50 y = 900 para 140 4 60): un tope sobre una cuenta de varios pasos
@@ -78,9 +83,9 @@ case "$caso" in
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
      done; exit 0 ;;
   reconoce) # tk50: sesion 1 ensena 3a+7; sesion 2 (mismo disco) la misma regla con otros ejemplos: la reconoce de la memoria y no la busca
-     ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n9\n\n\n' | sed -n '/Encontre/,$p'
+     ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
-     ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+     ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

@@ -31,7 +31,10 @@
 #define MEMSZ 65536
 
 static uint32_t mem[MEMSZ];
-static uint32_t r[16];
+static uint32_t r[17];               /* la 17 recibe lo que se escribe en r0 */
+typedef struct { const void *h; uint32_t imm; uint8_t rd, rs; } Sep;   /* una instrucción ya separada */
+static Sep sep[MEMSZ + 1];
+static uint8_t lista[MEMSZ];         /* 1 = la palabra de esa dirección ya está separada en sep[] */
 static uint32_t *disco = NULL;
 static size_t disco_n = 0;           /* palabras */
 static uint32_t dsec = 0, ddir = 0;
@@ -133,68 +136,78 @@ int main(int argc, char **argv) {
     cargar(argv[1]);
 
     for (int i = 0; i < SECTOR; i++) mem[i] = (size_t)i < disco_n ? disco[i] : 0;
-    uint32_t pc = 0;
-    uint64_t n = 0, antes = 0;            /* pasos desde la última vez que se escribió CLOCK, y los de antes */
-    while (encendida && n < max_pasos) {
-        uint32_t w = mem[pc];
-        pc = (pc + 1) & 0xFFFF;
-        n++;
-        uint32_t op = w >> 24, rd = (w >> 20) & 15, rs = (w >> 16) & 15, imm = w & 0xFFFF;
-        uint32_t simm = (imm & 0x8000) ? (imm | 0xFFFF0000u) : imm;   /* extensión de signo */
-        switch (op) {
-            case 27: {                                   /* LD */
-                uint32_t a = (r[rs] + simm) & 0xFFFF;
-                if (a >= 0xFF00) {
-                    pasos = n;
-                    r[rd] = (a == 0xFF30) ? (uint32_t)(pasos & 0xFFFFFFFFu) : (a == 0xFF40) ? leer_tecla(0) : (a == 0xFF41) ? leer_tecla(1) : 0;
-                } else r[rd] = mem[a];
-                break; }
-            case 28: {                                   /* ST */
-                uint32_t a = (r[rs] + simm) & 0xFFFF;
-                if (a >= 0xFF00) { pasos = n; dev_escribir(a, r[rd]); if (a == 0xFF30) { antes += n; n = 0; } }
-                else mem[a] = r[rd];
-                break; }
-            case 1:  r[rd] = imm; break;                 /* LI */
-            case 2:  r[rd] = imm << 16; break;           /* LUI */
-            case 3:  r[rd] = r[rs]; break;               /* MOV */
-            case 4:  r[rd] += r[rs]; break;              /* ADD */
-            case 5:  r[rd] -= r[rs]; break;              /* SUB */
-            case 6:  r[rd] *= r[rs]; break;              /* MUL */
-            case 7:  r[rd] &= r[rs]; break;              /* AND */
-            case 8:  r[rd] |= r[rs]; break;              /* OR */
-            case 9:  r[rd] ^= r[rs]; break;              /* XOR */
-            case 10: r[rd] <<= (r[rs] & 31); break;      /* SHL */
-            case 11: r[rd] >>= (r[rs] & 31); break;      /* SHR */
-            case 12: r[rd] = r[rs] ? r[rd] % r[rs] : 0; break;   /* MOD */
-            case 13: r[rd] = r[rd] < r[rs]; break;       /* SLT (sin signo) */
-            case 14: r[rd] = r[rd] == r[rs]; break;      /* SEQ */
-            case 15: r[rd] = r[rs] ? r[rd] / r[rs] : 0; break;   /* DIV */
-            case 16: r[rd] += simm; break;               /* ADDI (con signo) */
-            case 17: r[rd] *= imm; break;                /* MULI */
-            case 18: r[rd] &= imm; break;                /* ANDI */
-            case 19: r[rd] |= imm; break;                /* ORI */
-            case 20: r[rd] ^= imm; break;                /* XORI */
-            case 21: r[rd] <<= (imm & 31); break;        /* SHLI */
-            case 22: r[rd] >>= (imm & 31); break;        /* SHRI */
-            case 23: r[rd] = imm ? r[rd] % imm : 0; break;       /* MODI */
-            case 24: r[rd] = r[rd] < imm; break;         /* SLTI */
-            case 25: r[rd] = r[rd] == imm; break;        /* SEQI */
-            case 26: r[rd] = imm ? r[rd] / imm : 0; break;       /* DIVI */
-            case 29: pc = (pc + simm) & 0xFFFF; break;   /* JMP */
-            case 30: if (r[rd] == 0) pc = (pc + simm) & 0xFFFF; break;   /* JZ */
-            case 31: if (r[rd] != 0) pc = (pc + simm) & 0xFFFF; break;   /* JNZ */
-            case 32: r[14] = pc; pc = imm; break;        /* CALL */
-            case 33: r[14] = pc; pc = r[rs] & 0xFFFF; break;     /* CALLR */
-            case 34: pc = r[14] & 0xFFFF; break;         /* RET */
-            case 35: pc = r[rs] & 0xFFFF; break;         /* JR */
-            case 0:  encendida = 0; break;               /* HALT */
-            default:
-                printf("\n[MÁQUINA] instrucción ilegal 0x%08x en 0x%04x\n", w, (pc - 1) & 0xFFFF);
-                encendida = 0;
-        }
-        r[0] = 0;
-    }
-    pasos = antes + n;
+    uint64_t quedan = max_pasos, antes = 0;       /* pasos que quedan hasta el límite, y los de antes de la última vez que se escribió CLOCK */
+    /* tk65: cada palabra de programa se separa una sola vez (que instruccion es, registros, numero) y queda lista para la proxima ; si se escribe
+     * en esa direccion, se separa de nuevo.  La maquina hace lo mismo que antes, en menos de la mitad del tiempo. */
+    static const void *const T[36] = { &&L_HALT, &&L_LI, &&L_LI, &&L_MOV, &&L_ADD, &&L_SUB, &&L_MUL, &&L_AND, &&L_OR, &&L_XOR, &&L_SHL, &&L_SHR, &&L_MOD, &&L_SLT, &&L_SEQ, &&L_DIV,
+        &&L_ADDI, &&L_MULI, &&L_ANDI, &&L_ORI, &&L_XORI, &&L_SHLI, &&L_SHRI, &&L_MODI, &&L_SLTI, &&L_SEQI, &&L_DIVI, &&L_LD, &&L_ST, &&L_JMP, &&L_JZ, &&L_JNZ, &&L_CALL, &&L_CALLR, &&L_RET, &&L_JR };
+    for (int i = 0; i < 65536; i++) sep[i].h = &&L_SEPARAR;
+    sep[65536].h = &&L_VUELTA;                       /* despues de la ultima direccion viene la 0 */
+    Sep *ip = sep, *d;                               /* ip = la que sigue (el pc) ; d = la que se ejecuta */
+#define SIGUE do { if (__builtin_expect(quedan == 0, 0)) goto fin; quedan--; d = ip++; goto *d->h; } while (0)
+#define RD r[d->rd]
+#define RS r[d->rs]
+#define N (max_pasos - quedan)                       /* pasos desde la ultima vez que se escribio CLOCK */
+#define PC ((uint32_t)(ip - sep) & 0xFFFF)
+    SIGUE;
+L_VUELTA: ip = sep + 1; d = sep; goto *d->h;
+L_SEPARAR: {
+        uint32_t a = (uint32_t)(d - sep), w = mem[a], op = w >> 24, rd = (w >> 20) & 15, imm = w & 0xFFFF, simm = (imm & 0x8000) ? (imm | 0xFFFF0000u) : imm;
+        lista[a] = 1; d->rs = (w >> 16) & 15; d->rd = rd;
+        if (op >= 36) { d->h = &&L_ILEGAL; d->imm = w; goto *d->h; }
+        d->h = T[op];
+        if (rd == 0 && op != 28 && op != 30 && op != 31) d->rd = 16;       /* r0 es siempre 0: lo que se escribe ahi se pierde (ST, JZ y JNZ lo leen) */
+        d->imm = op == 2 ? imm << 16 : op == 16 || op == 27 || op == 28 ? simm : op >= 29 && op <= 31 ? (a + 1 + simm) & 0xFFFF : op == 21 || op == 22 ? imm & 31 : imm;
+        goto *d->h; }
+L_LI:   RD = d->imm; SIGUE;                          /* LI y LUI */
+L_MOV:  RD = RS; SIGUE;
+L_ADD:  RD += RS; SIGUE;
+L_SUB:  RD -= RS; SIGUE;
+L_MUL:  RD *= RS; SIGUE;
+L_AND:  RD &= RS; SIGUE;
+L_OR:   RD |= RS; SIGUE;
+L_XOR:  RD ^= RS; SIGUE;
+L_SHL:  RD <<= (RS & 31); SIGUE;
+L_SHR:  RD >>= (RS & 31); SIGUE;
+L_MOD:  RD = RS ? RD % RS : 0; SIGUE;
+L_SLT:  RD = RD < RS; SIGUE;                         /* sin signo */
+L_SEQ:  RD = RD == RS; SIGUE;
+L_DIV:  RD = RS ? RD / RS : 0; SIGUE;
+L_ADDI: RD += d->imm; SIGUE;                         /* con signo */
+L_MULI: RD *= d->imm; SIGUE;
+L_ANDI: RD &= d->imm; SIGUE;
+L_ORI:  RD |= d->imm; SIGUE;
+L_XORI: RD ^= d->imm; SIGUE;
+L_SHLI: RD <<= d->imm; SIGUE;
+L_SHRI: RD >>= d->imm; SIGUE;
+L_MODI: RD = d->imm ? RD % d->imm : 0; SIGUE;
+L_SLTI: RD = RD < d->imm; SIGUE;
+L_SEQI: RD = RD == d->imm; SIGUE;
+L_DIVI: RD = d->imm ? RD / d->imm : 0; SIGUE;
+L_LD: { uint32_t a = (RS + d->imm) & 0xFFFF;
+        if (__builtin_expect(a >= 0xFF00, 0)) RD = (a == 0xFF30) ? (uint32_t)N : (a == 0xFF40) ? leer_tecla(0) : (a == 0xFF41) ? leer_tecla(1) : 0; else RD = mem[a];
+        SIGUE; }
+L_ST: { uint32_t a = (RS + d->imm) & 0xFFFF, v = RD;
+        if (__builtin_expect(a >= 0xFF00, 0)) {
+            dev_escribir(a, v);
+            if (a == 0xFF00 && v == 1) for (int i = 0; i < SECTOR; i++) { uint32_t q = (ddir + i) & 0xFFFF; if (lista[q]) { lista[q] = 0; sep[q].h = &&L_SEPARAR; } }
+            if (a == 0xFF30) { antes += N; quedan = max_pasos; }
+            if (!encendida) goto fin;
+        } else { mem[a] = v; if (__builtin_expect(lista[a], 0)) { lista[a] = 0; sep[a].h = &&L_SEPARAR; } }
+        SIGUE; }
+L_JMP:  ip = sep + d->imm; SIGUE;
+L_JZ:   if (RD == 0) ip = sep + d->imm; SIGUE;
+L_JNZ:  if (RD != 0) ip = sep + d->imm; SIGUE;
+L_CALL: r[14] = PC; ip = sep + d->imm; SIGUE;
+L_CALLR: r[14] = PC; ip = sep + (RS & 0xFFFF); SIGUE;
+L_RET:  ip = sep + (r[14] & 0xFFFF); SIGUE;
+L_JR:   ip = sep + (RS & 0xFFFF); SIGUE;
+L_HALT: encendida = 0; goto fin;
+L_ILEGAL:
+    printf("\n[MÁQUINA] instrucción ilegal 0x%08x en 0x%04x\n", d->imm, (uint32_t)(d - sep));
+    encendida = 0;
+fin:
+    pasos = antes + N;
     fflush(stdout);
     guardar(argv[1]);
     if (encendida) printf("\n[MÁQUINA] límite de %llu pasos alcanzado; disco guardado.\n", (unsigned long long)max_pasos);

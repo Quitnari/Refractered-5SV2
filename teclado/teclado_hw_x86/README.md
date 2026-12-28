@@ -39,3 +39,12 @@ El simulador cambia el modo de la terminal solo cuando el programa pide una tecl
 - `hw.c` y `maquina.c`: un caso más cada uno. Los programas que no escriben en 0xFF30 (v3 a v6.2, eco y el modo teclado hasta tk62) se comportan igual: antes esa escritura se ignoraba.
 - El simulador informa y corta con la cuenta desde la última vez que se puso en cero.
 - Probado en el simulador y en QEMU con BIOS. NO probado todavía en PC real.
+
+## La máquina, dos veces más rápida (tk65, 2026-12-27)
+`hw.c` y `maquina.c` ejecutan lo mismo que antes, instrucción por instrucción y paso por paso, en menos de la mitad del tiempo.
+- Antes, cada vez que ejecutaba una palabra la separaba de nuevo (qué instrucción es, qué registros, qué número) y elegía qué hacer con un `switch`. Ahora la separa **una sola vez** y la deja lista en una tabla (`sep[]`), con la dirección del código que la ejecuta.
+- **Si se escribe en una dirección que ya estaba separada** (el kernel se modifica a sí mismo, o se lee un sector del disco encima), esa palabra se separa de nuevo la próxima vez.
+- Lo que se escribe en `r0` va a un registro de más (`r[16]`) que nadie lee: `r0` sigue siendo siempre 0.
+- La tabla ocupa 0,8 MB arriba del primer megabyte (`.bss`, donde ya estaba la memoria de la máquina).
+- Medido: una búsqueda larga, 18,3 → 8,1 segundos en el simulador; `hw.c`, compilado como programa de 32 bits, 21,1 → 10,7.
+- El contrato no cambia: mismos dispositivos, mismo límite de pasos (`MAXP`), mismos mensajes. NO probado todavía en PC real.
