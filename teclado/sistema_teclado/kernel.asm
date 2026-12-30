@@ -9229,7 +9229,7 @@ gd_l:
 
 tk_iniciar:                     ; estado mínimo: biblioteca sembrada y pesos; la misión vive en MGEN
     PUSH lr
-    LI r2, B2_SEC               ; tk63: el segundo bloque del programa (el sector n va a la direccion n * 256, como los que lee el cargador)
+    LI r2, 65                   ; tk63: el resto del programa (el sector n va a la direccion n * 256, como los que lee el cargador) ; tk66: tambien del 65 al 67
 tki_b:
     ST r2, r0, DISK_SEC
     MOV r1, r2
@@ -9238,6 +9238,11 @@ tki_b:
     LI r1, 1
     ST r1, r0, DISK_CMD
     ADDI r2, 1
+    MOV r1, r2
+    SEQI r1, 68
+    JZ r1, tki_b2
+    LI r2, B2_SEC
+tki_b2:
     MOV r1, r2
     SLTI r1, B2_FIN
     JNZ r1, tki_b
@@ -9389,6 +9394,8 @@ tks_lg:
     CALL lg_guardar             ; tk53: no entra en P_RLIB: se guarda tal como se encontro
     JZ r1, tks_x
 tks_n5:
+    LD r1, r0, MI_GU            ; tk66: se guardo con nombre
+    JNZ r1, tks_x
     LI r1, str_tkp5             ; no era de las que se pueden recordar (o ya estaba): no hay nada que guardar
     CALL puts
     JMP tks_x
@@ -9668,12 +9675,15 @@ tk_pn0:
     CALL puts
 tk_pn:
     CALL pr_inicio              ; tk63: reglas para usar como paso, y problemas pendientes
+    CALL mi_inicio              ; tk66: las misiones con nombre
 tk_pq:
-    LI r1, str_tk1
-    CALL puts
+    CALL mi_pregunta
+tk_pq2:
     CALL tk_linea
     ADDI r1, 1
     JZ r1, tk_eof
+    CALL mi_lee                 ; tk66: escribio un nombre?
+    JNZ r1, mi_nom
     CALL tk_numeros
     LD r1, r0, TK_CNT
     ADDI r1, -1
@@ -9760,6 +9770,8 @@ tk_res:                         ; ---- hay ejemplos: se busca la regla
 tk_nq:
     CALL pq_nada                ; tk65
     JZ r1, tk_si
+    LD r1, r0, MI_US            ; tk66
+    JNZ r1, mi_falla
     CALL pr_nuevo               ; tk63: queda como problema pendiente, y se practica con lo que queda de tiempo
     JNZ r1, tk_no
 tk_si:
@@ -9767,13 +9779,12 @@ tk_si:
 tk_pr:                          ; ---- probar con entradas nuevas
     CALL pq_regla               ; tk65: la elige el?
     JZ r1, tk_pu
-    LI r1, str_tk8
-    CALL puts
-    CALL tk_linea
+    CALL mi_pide                ; tk66
+    CALL mi_linea
     MOV r2, r1
     ADDI r2, 1
     JZ r2, tk_eof
-    JZ r1, tk_fin
+    JZ r1, mi_fin               ; tk66: con nombre se guarda entera
     CALL tk_numeros
     LD r1, r0, TK_CNT
     LD r2, r0, TK_NIN
@@ -9816,6 +9827,8 @@ tk_ok1:
 tk_ok2:
     CALL pq_dice                ; tk65
     JZ r1, tk_ok3
+    LD r1, r0, MI_US            ; tk66: usando una que ya sabia, no pregunta si esta bien
+    JNZ r1, mi_da
     LI r1, str_tka
     CALL puts
     LD r1, r0, CH+7
@@ -9828,11 +9841,11 @@ tk_ok3:
     MOV r2, r1
     ADDI r2, 1
     JZ r2, tk_eof
-    JZ r1, tk_conf              ; Enter vacío: está bien
+    JZ r1, pq_enter             ; Enter vacío: está bien
     LD r2, r0, TKB              ; tk65: "si" tambien
     ORI r2, 32
     SEQI r2, 115
-    JNZ r2, tk_conf
+    JNZ r2, pq_enter
     CALL tk_numeros
     LD r1, r0, TK_CNT
     ADDI r1, -1
@@ -13491,7 +13504,7 @@ pm_sm:
     LI r1, str_qsm
     JMP pm_p
 pm_mx:
-    LD r1, r0, TD_N
+    LD r1, r0, TK_NIN           ; (tk66: TD_N es de la busqueda, y una con nombre se muestra sin buscar)
     SEQI r1, 3
     JNZ r1, pm_mx3
     LI r1, str_qmx
@@ -13500,7 +13513,7 @@ pm_mx3:
     LI r1, str_qmx3
     JMP pm_p
 pm_mn:
-    LD r1, r0, TD_N
+    LD r1, r0, TK_NIN           ; (tk66: TD_N es de la busqueda, y una con nombre se muestra sin buscar)
     SEQI r1, 3
     JNZ r1, pm_mn3
     LI r1, str_qmn
@@ -24429,6 +24442,8 @@ ct_duda:                        ; (fin de tk_buscar, con una regla ; lr guardado
     OR r1, r2
     LD r2, r0, PQ_MU            ; (ni en la segunda opinion)
     OR r1, r2
+    LD r2, r0, MI_US            ; (ni corrigiendo una que ya sabia: ese ejemplo es el que se acaba de corregir)
+    OR r1, r2
     JNZ r1, sal_0
     LD r1, r0, CR_PM            ; lo que cuesta: si es del buscador de columnas, su puntaje ; si no, segun sus instrucciones
     LD r2, r0, CR_ON
@@ -24537,6 +24552,698 @@ ctd_c:
 ; =====================================================================
 .equ B2_SEC,  97
 .equ B2_FIN,  127
+.tope 0x4000                    ; (tk66) VARS
+
+.org 0x4108
+; (tk66, otra parte: aprender mientras se usa)
+.equ MI_E,     0x4ED0           ; la entrada que se corrigio (3)
+.equ MI_I,     0x4ED3
+.equ MI_KM,    0x4EE0           ; los ejemplos de ahora (96, como MGEN), mientras vuelve la regla de antes
+
+mi_suma:                        ; -> r1 = la suma de control de la mision que esta en MI_BUF (778 palabras) y de su lugar en el directorio (r6: nombre, entradas, ejemplos)
+    LI r1, 0
+    LI r2, 778
+mis_l:
+    ADDI r2, -1
+    LI r3, MI_BUF
+    ADD r3, r2
+    LD r3, r3, 0
+    MULI r1, 3
+    ADD r1, r3
+    JNZ r2, mis_l
+    LI r2, 9
+mis_d:
+    MOV r3, r6
+    ADD r3, r2
+    LD r3, r3, 0
+    MULI r1, 3
+    ADD r1, r3
+    ADDI r2, -1
+    JNZ r2, mis_d
+    RET
+
+mi_saca:                        ; hay 15 ejemplos o mas? saca de los que la regla cumple, uno si y otro no, hasta que queden 12 (asi entran los nuevos)
+    PUSH lr
+    LD r1, r0, TK_K
+    SLTI r1, 15
+    LD r2, r0, CZ_ON
+    OR r1, r2
+    JNZ r1, sal_x
+    LD r1, r0, CH+7             ; (lo ultimo que contesto hace falta despues)
+    PUSH r1
+    ST r0, r0, MI_I
+msa_l:
+    LD r1, r0, TK_K
+    MOV r2, r1
+    SLTI r2, 13
+    LD r3, r0, MI_I
+    SLT r3, r1
+    XORI r3, 1
+    OR r2, r3
+    JNZ r2, msa_f
+    CALL msa_dir
+    MOV r1, r5
+    LI r2, PQ_X
+    CALL pq_tres
+    CALL pq_corre
+    CALL msa_dir
+    LD r2, r0, MI_I
+    ADDI r2, 1
+    ST r2, r0, MI_I
+    MOV r3, r5
+    ADD r3, r6
+    LD r2, r3, -1               ; la salida del ejemplo
+    SUB r2, r1
+    JNZ r2, msa_l               ; (este no lo cumple: queda)
+    LD r4, r0, TK_K             ; los que siguen, un lugar para abajo
+    MUL r4, r6
+    ADDI r4, MGEN+4
+msa_c:
+    MOV r2, r3
+    SUB r2, r4
+    JZ r2, msa_s
+    LD r2, r3, 0
+    ST r2, r5, 0
+    ADDI r3, 1
+    ADDI r5, 1
+    JMP msa_c
+msa_s:
+    LD r2, r0, TK_K
+    ADDI r2, -1
+    ST r2, r0, TK_K
+    JMP msa_l
+msa_f:
+    POP r1
+    ST r1, r0, CH+7
+    POP lr
+    RET
+msa_dir:                        ; -> r5 = donde esta el ejemplo MI_I, r6 = palabras por ejemplo ; no usa r1
+    LD r6, r0, TK_NIN
+    ADDI r6, 1
+    LD r5, r0, MI_I
+    MUL r5, r6
+    ADDI r5, MGEN+4
+    RET
+
+mi_cerca:                       ; (pq_comun, corrigiendo una que ya sabia) r4 = cual -> PQ_Q = cerca de la entrada que se corrigio: un cuarto (o la mitad) de camino
+    LD r7, r0, CR_K             ;    hacia otro ejemplo, o lo mismo para el otro lado: ahi es donde la regla no sabe
+    MOV r9, r4
+    SHRI r9, 1
+    MOV r11, r9
+    ANDI r11, 1
+    XORI r11, 1
+    ADDI r11, 1                 ; r11 = 2: un cuarto ; 1: la mitad
+    MOD r9, r7
+    ANDI r4, 1
+    LI r6, 0
+mce_l:
+    LD r1, r6, MI_E
+    LD r2, r9, CR_V
+    MOV r5, r1
+    SLT r5, r2                  ; r5 = 1: el otro es mayor
+    MOV r3, r2
+    SUB r3, r1
+    JNZ r5, mce_1
+    MOV r3, r1
+    SUB r3, r2
+mce_1:
+    ADDI r3, 3
+    SHR r3, r11
+    XOR r5, r4
+    JZ r5, mce_2
+    ADD r1, r3
+    JMP mce_4
+mce_2:
+    MOV r2, r1
+    SLT r2, r3
+    JZ r2, mce_3
+    MOV r3, r1
+mce_3:
+    SUB r1, r3
+mce_4:
+    ST r1, r6, PQ_Q
+    ADDI r9, 48
+    ADDI r6, 1
+    MOV r1, r6
+    SEQI r1, 3
+    JZ r1, mce_l
+    JMP pqe_p
+
+mi_falla:                       ; (tk_nq) con esos ejemplos no sale: vuelve la regla de antes, y los ejemplos nuevos quedan para la proxima
+    LI r1, MGEN
+    LI r2, MI_KM
+    LI r3, 96
+    CALL copiar
+    LI r1, 1
+    CALL mi_datos
+    LI r1, CA_REG
+    LI r2, MI_BUF
+    CALL mt_volver
+    LI r1, MI_KM
+    LI r2, MGEN
+    LI r3, 96
+    CALL copiar
+    ST r0, r0, PQ_ON
+    LI r1, str_mi14
+    CALL puts
+    JMP tk_pr
+str_mi14:   .str "(con esos todavia no me sale: sigo con la de antes, y me los guardo)\n"
+
+pq_reves:                       ; (pq_elige) hay una entrada que en ningun ejemplo es la mas grande, y podria serlo? una asi: ella en lo mayor que se vio, y las
+    PUSH lr                     ;    otras en lo menor -> r1 = 0 si hay, en PQ_Q.  Hasta ahi "a - b" y "la distancia entre a y b" dan lo mismo ; y "el mayor
+    LD r2, r0, PQ_AT            ;    de los tres" y "el mayor de a y b" tambien.  (con ese ejemplo ya lo fue: no la repite)
+    MOV r12, r2
+    ANDI r12, 24
+    MOV r1, r12
+    SEQI r1, 24                 ; (contesto que no sabe, y ya la hizo)
+    JNZ r1, sal_1
+    ANDI r12, 8
+    SEQI r12, 0                 ; r12 = 1: todavia no contesto "no se"
+    ORI r2, 16
+    ST r2, r0, PQ_AT
+    LD r10, r0, TK_NIN
+pqu_e:
+    JZ r10, sal_1
+    ADDI r10, -1                ; r10 = la que se mira
+    LD r8, r0, CR_K
+pqu_l:
+    ADDI r8, -1
+    LI r7, 0                    ; r7 = la mas grande de las otras, en este ejemplo
+    LD r5, r0, TK_NIN
+pqu_o:
+    ADDI r5, -1
+    MOV r3, r5
+    MULI r3, 48
+    ADD r3, r8
+    LD r2, r3, CR_V
+    MOV r1, r5
+    SUB r1, r10
+    JNZ r1, pqu_1
+    MOV r6, r2                  ; r6 = ella
+    LI r2, 0
+pqu_1:
+    MOV r1, r7
+    SLT r1, r2
+    JZ r1, pqu_2
+    MOV r7, r2
+pqu_2:
+    JNZ r5, pqu_o
+    SLT r7, r6
+    JNZ r7, pqu_e               ; en este es la mas grande: no
+    JNZ r8, pqu_l
+    LD r11, r10, CR_MX          ; r11 = lo mayor que se vio de ella
+    LD r5, r0, TK_NIN
+pqu_q:
+    ADDI r5, -1
+    ST r11, r5, PQ_Q
+    MOV r1, r5
+    SUB r1, r10
+    JZ r1, pqu_3
+    CALL pq_resto               ; r9 = la menor de esa entrada ; o un tercio, si ella no llega al doble ("b - a" y "b mod a" son lo mismo ahi) ;
+    MOV r2, r9                  ;    si ya dijo "no se" (a la mitad de lo menor: quiza no existe), solo si hace falta para que sea la mas grande
+    SHL r2, r12
+    SLT r2, r11
+    JNZ r2, pqu_p
+    MOV r2, r12                 ;    (y ahi, la mitad y no un tercio: menos lejos)
+    ADDI r2, 2
+    ADDI r9, 2
+    DIV r9, r2
+pqu_p:
+    ST r9, r5, PQ_Q
+    SLT r9, r11                 ; (se cruzan?)
+    JZ r9, pqu_e
+pqu_3:
+    JNZ r5, pqu_q
+    JMP sal_0
+
+pq_enter:                       ; Enter: esta bien ; si la pregunta era abierta ("Cuanto da con ..."), no sabe
+    CALL pq_abre
+    JZ r1, tk_conf
+    CALL pq_nos1
+    JMP tk_pr
+
+pq_medio:                       ; r4 = cual -> PQ_Q = el punto medio entre dos ejemplos (las dos ultimas cifras aparte: entre 1035 y 1250, 1142)
+    LD r7, r0, CR_K
+    MOV r9, r4
+    MOD r9, r7                  ; r9 = uno
+    MOV r8, r4
+    DIV r8, r7
+    ADD r8, r9
+    ADDI r8, 1
+    MOD r8, r7                  ; r8 = otro
+    LI r6, 0
+pqm_l:
+    LD r1, r9, CR_V
+    LD r2, r8, CR_V
+    MOV r3, r1
+    MODI r3, 100
+    MOV r5, r2
+    MODI r5, 100
+    ADD r5, r3
+    SHRI r5, 1
+    DIVI r1, 100
+    DIVI r2, 100
+    ADD r1, r2
+    SHRI r1, 1
+    MULI r1, 100
+    ADD r1, r5
+    ST r1, r6, PQ_Q
+    ADDI r9, 48
+    ADDI r8, 48
+    ADDI r6, 1
+    MOV r1, r6
+    SEQI r1, 3
+    JZ r1, pqm_l
+    RET
+
+
+.tope 0x4200
+
+.org 0x4230
+; =====================================================================
+;  tk66: MISIONES CON NOMBRE.  Lo que la persona ensena se guarda entero con un nombre, y otro dia alcanza con escribir ese nombre para usarlo:
+;  "cajas" -> "cajas (entradas ; ...): 50" -> "= 450".  Se corrige usandola: "no", y cuanto tenia que dar ; busca de nuevo con los ejemplos de siempre y ese.
+;  Una mision es todo lo que hace falta para usar la regla, mostrarla y corregirla: la tabla CA_REG (778 palabras, la misma de las correcciones, con los
+;  ejemplos adentro), en 4 sectores ; hay lugar para 16, y un directorio (sector 136) con el nombre, las entradas, los ejemplos y una suma de control.
+; =====================================================================
+.equ MI_DIR,   0xEEF0           ; el directorio: 16 lugares de 16 palabras: marca (0 = libre), nombre (5 palabras, 20 letras), 0, entradas, ejemplos, reservados, suma
+.equ MI_SEC,   136              ; su sector ; la mision i, en MI_SEC + 4 + 4 * i
+.equ MI_MAR,   0x4E494D
+.equ MI_BUF,   0xB000           ; una mision (4 sectores) ; (fuera de una busqueda no lo usa nadie)
+.equ MI_NOM,   0x4EC0           ; el nombre de esta sesion (5 palabras y un 0) ; 0 = no tiene
+.equ MI_T,     0x4EC6           ; el nombre que se acaba de escribir (5 y un 0)
+.equ MI_US,    0x4ECC           ; 1 = se esta usando una que ya sabia
+.equ MI_CA,    0x4ECD           ; 1 = cambio
+.equ MI_BO,    0x4ECE           ; 1 = empezaba con - (olvidarla)
+.equ MI_N,     0x4ECF           ; cual de las 16
+.equ MI_GU,    0x4ED4           ; no 0 = en esta sesion se guardo con nombre
+
+mi_dirs:                        ; r1 = 1 leer, 2 escribir: el directorio
+    LI r2, MI_SEC
+    LI r3, MI_DIR
+    LI r4, 1
+mi_disco:                       ; r2 = sector, r3 = direccion, r4 = cuantos
+    ST r2, r0, DISK_SEC
+    ST r3, r0, DISK_ADDR
+    ST r1, r0, DISK_CMD
+    ADDI r2, 1
+    ADDI r3, 256
+    ADDI r4, -1
+    JNZ r4, mi_disco
+    RET
+mi_datos:                       ; r1 = 1 leer, 2 escribir: la mision MI_N
+    LD r2, r0, MI_N
+    SHLI r2, 2
+    ADDI r2, MI_SEC+4
+    LI r3, MI_BUF
+    LI r4, 4
+    JMP mi_disco
+
+mi_inicio:                      ; al arrancar: que sabe hacer
+    PUSH lr
+    LI r1, 1
+    CALL mi_dirs
+    LI r6, MI_DIR
+    LI r5, 0
+mii_l:
+    LD r1, r6, 0
+    LIW r2, MI_MAR
+    SUB r1, r2
+    JZ r1, mii_s
+    ST r0, r6, 0                ; (sin la marca, no hay nada)
+    JMP mii_n
+mii_s:
+    ST r0, r6, 6
+    LI r1, str_mi0
+    JZ r5, mii_p
+    LI r1, str_mi1
+mii_p:
+    CALL puts
+    MOV r1, r6
+    ADDI r1, 1
+    CALL puts
+    ADDI r5, 1
+mii_n:
+    ADDI r6, 16
+    MOV r1, r6
+    LI r2, MI_DIR+256
+    SUB r1, r2
+    JNZ r1, mii_l
+    JZ r5, sal_x
+    LI r1, str_mi2
+    CALL puts
+    POP lr
+    RET
+
+mi_pregunta:                    ; la primera pregunta (con algo que ya sabe, tambien vale un nombre)
+    LI r1, str_tk1
+    LI r2, MI_DIR
+mip_l:
+    LD r3, r2, 0
+    JNZ r3, mip_s
+    ADDI r2, 16
+    MOV r3, r2
+    LI r4, MI_DIR+256
+    SUB r3, r4
+    JNZ r3, mip_l
+    JMP puts
+mip_s:
+    LI r1, str_mi3
+    JMP puts
+
+mi_lee:                         ; la linea que se escribio: es un nombre? -> r1 = 0 no (solo numeros) ; queda en MI_T, en minusculas
+    LI r2, 6
+mil_z:
+    ADDI r2, -1
+    ST r0, r2, MI_T
+    JNZ r2, mil_z
+    ST r0, r0, MI_BO
+    LD r4, r0, TK_LEN
+mil_f:                          ; r4 = donde termina, sin los espacios del final
+    JZ r4, mil_x
+    LD r1, r4, TKB-1
+    SEQI r1, 32
+    JZ r1, mil_0
+    ADDI r4, -1
+    JMP mil_f
+mil_0:
+    LI r3, 0
+mil_i:                          ; r3 = donde empieza
+    LD r1, r3, TKB
+    SEQI r1, 32
+    ADD r3, r1
+    JNZ r1, mil_i
+    LD r1, r3, TKB
+    SEQI r1, 45
+    ST r1, r0, MI_BO
+    ADD r3, r1
+    LI r5, 0                    ; r5 = letras, r6 = 1: hay algo que no es numero
+    LI r6, 0
+mil_l:
+    MOV r1, r3
+    SLT r1, r4
+    JZ r1, mil_e
+    LD r1, r3, TKB
+    ADDI r3, 1
+    MOV r2, r1
+    ADDI r2, -48
+    SLTI r2, 10
+    MOV r7, r1
+    SEQI r7, 32
+    OR r2, r7
+    XORI r2, 1
+    OR r6, r2
+    MOV r2, r1                  ; mayusculas
+    ADDI r2, -65
+    SLTI r2, 26
+    SHLI r2, 5
+    ADD r1, r2
+    MOV r2, r5
+    SLTI r2, 20
+    JZ r2, mil_l
+    MOV r2, r5
+    ANDI r2, 3
+    SHLI r2, 3
+    SHL r1, r2
+    MOV r2, r5
+    SHRI r2, 2
+    LD r7, r2, MI_T
+    OR r7, r1
+    ST r7, r2, MI_T
+    ADDI r5, 1
+    JMP mil_l
+mil_e:
+    MOV r1, r6
+    RET
+mil_x:
+    LI r1, 0
+    RET
+
+mi_busca:                       ; el nombre MI_T -> r1 = 1 si esta: MI_N, y r6 = su lugar en el directorio
+    LI r5, 16
+    LI r6, MI_DIR+256
+mib_l:
+    ADDI r6, -16
+    ADDI r5, -1
+    LD r1, r6, 0
+    JZ r1, mib_n
+    LI r4, 5
+mib_p:
+    MOV r2, r6
+    ADD r2, r4
+    LD r2, r2, 0
+    LD r3, r4, MI_T-1
+    SUB r2, r3
+    JNZ r2, mib_n
+    ADDI r4, -1
+    JNZ r4, mib_p
+    ST r5, r0, MI_N
+    LI r1, 1
+    RET
+mib_n:
+    JNZ r5, mib_l
+    LI r1, 0
+    RET
+
+mi_guarda_nom:                  ; MI_NOM = MI_T
+    LI r1, MI_T
+    LI r2, MI_NOM
+mi_seis:
+    LI r3, 6
+    JMP copiar
+
+; ---- (sigue modo_teclado: saltos, no llamadas)
+mi_nom:                         ; en la primera pregunta escribio un nombre
+    CALL mi_busca
+    LD r2, r0, MI_BO
+    JNZ r2, mi_olvida
+    JNZ r1, mi_usa
+mi_nose:                        ; no la sabe: queda anotado, para cuando la aprenda
+    CALL mi_guarda_nom
+    LI r1, str_mi4
+    CALL puts
+    JMP tk_pq2
+mi_olvida:
+    ST r0, r0, MI_NOM           ; (si antes habia escrito uno que no sabia, ya no va)
+    JZ r1, tk_pq
+    ST r0, r6, 0
+    LI r1, 2
+    CALL mi_dirs
+    LI r1, str_mi5
+    CALL puts
+    JMP tk_pq
+mi_usa:
+    LI r1, 1
+    CALL mi_datos
+    CALL mi_suma
+    LD r2, r6, 10
+    SUB r1, r2
+    ST r0, r6, 0
+    JNZ r1, mi_nose             ; (se arruino en el disco)
+    LIW r1, MI_MAR
+    ST r1, r6, 0
+    LI r1, CA_REG
+    LI r2, MI_BUF
+    CALL mt_volver
+    LD r1, r6, 7
+    ST r1, r0, TK_NIN
+    LD r1, r6, 8
+    ST r1, r0, TK_K
+    LD r1, r6, 9
+    ST r1, r0, TK_NT
+    LI r1, NMIS
+    ST r1, r0, P_MIS
+    LI r1, 1
+    ST r1, r0, MI_US
+    CALL mi_guarda_nom
+    LI r1, MI_NOM
+    CALL puts
+    LI r1, str_mi6
+    CALL puts
+    CALL tk_ver
+    JMP tk_pr
+
+mi_pide:                        ; (tk_pr) pide una entrada
+    LD r1, r0, MI_US
+    JNZ r1, mid_1
+    LI r1, str_tk8
+    JMP puts
+mid_1:
+    PUSH lr
+    LI r1, MI_NOM
+    CALL puts
+    LI r1, str_mi7
+    CALL puts
+    POP lr
+    RET
+
+mi_linea:                       ; (tk_pr) lee la entrada ; usando una que ya sabia, "no" es que lo ultimo estaba mal
+    PUSH lr
+    CALL tk_linea
+    LD r2, r0, TK_LEN
+    SEQI r2, 0
+    LD r3, r0, MI_US
+    SEQI r3, 0
+    OR r2, r3
+    JNZ r2, mln_x
+    LD r2, r0, TKB
+    ORI r2, 32
+    SEQI r2, 110
+    JNZ r2, mi_no
+mln_x:
+    POP lr
+    RET
+mi_no:
+    POP lr                      ; (vuelve a modo_teclado, no a tk_pr)
+    CALL mi_saca
+    LI r1, TKS
+    LI r2, MI_E
+    CALL pq_tres
+    LI r1, str_mi8
+    CALL puts
+    CALL tk_linea
+    ADDI r1, 1
+    JZ r1, tk_eof
+    CALL tk_numeros
+    LD r1, r0, TK_CNT
+    SEQI r1, 1
+    JZ r1, tk_pr
+    LI r1, 1
+    ST r1, r0, PQ_ON
+    ST r1, r0, MI_CA
+    JMP tk_cx
+
+mi_da:                          ; (tk_ok2) usando una que ya sabia: lo que da, sin preguntar si esta bien ; y si alguna entrada cae fuera de lo que mostraron los ejemplos
+    LI r1, str_tka
+    CALL puts
+    LD r1, r0, CH+7
+    CALL putn
+    LD r8, r0, TK_NIN
+    MOV r9, r8
+    ADDI r9, 1                  ; r9 = palabras por ejemplo
+mia_c:
+    ADDI r8, -1
+    LD r7, r8, TKS              ; r7 = la entrada ; r5 = 1: algun ejemplo la tiene o es menor ; r6 = 1: o es mayor
+    LI r5, 0
+    LI r6, 0
+    LD r4, r0, TK_K
+    MOV r3, r8
+    ADDI r3, MGEN+4
+mia_l:
+    LD r1, r3, 0
+    MOV r2, r7
+    SLT r2, r1                  ; entrada < ejemplo
+    OR r6, r2
+    SLT r1, r7                  ; ejemplo < entrada
+    OR r5, r1
+    OR r1, r2
+    XORI r1, 1                  ; iguales
+    OR r5, r1
+    OR r6, r1
+    ADD r3, r9
+    ADDI r4, -1
+    JNZ r4, mia_l
+    AND r5, r6
+    JZ r5, mia_f
+    JNZ r8, mia_c
+    JMP mia_x
+mia_f:
+    LI r1, str_mi9
+    CALL puts
+mia_x:
+    CALL putnl
+    JMP tk_pr
+
+mi_fin:                         ; (Enter vacio en tk_pr, con una regla) guardarla con nombre
+    LD r1, r0, MI_US
+    JZ r1, mif_1
+    LD r1, r0, MI_CA
+    JNZ r1, mif_g
+    ST r0, r0, TK_CONF          ; usada y sin cambios: nada que guardar
+    JMP tk_fin
+mif_1:
+    LD r1, r0, MI_NOM
+    JNZ r1, mif_g
+    LI r1, str_mi10
+    CALL puts
+    CALL tk_linea
+    ADDI r1, 1
+    JZ r1, mif_e
+    CALL mi_lee
+    JZ r1, tk_fin
+    CALL mi_guarda_nom
+    JMP mif_g
+mif_e:                          ; (se cerro la entrada)
+    CALL putnl
+    JMP tk_fin
+mif_g:
+    LI r1, MI_NOM               ; el lugar que ya tenia, o uno libre
+    LI r2, MI_T
+    CALL mi_seis
+    CALL mi_busca
+    JNZ r1, mif_h
+    LI r5, 0
+    LI r6, MI_DIR
+mif_l:
+    LD r1, r6, 0
+    JZ r1, mif_n
+    ADDI r6, 16
+    ADDI r5, 1
+    MOV r1, r5
+    SEQI r1, 16
+    JZ r1, mif_l
+    LI r1, str_mi11
+    CALL puts
+    JMP tk_fin
+mif_n:
+    ST r5, r0, MI_N
+mif_h:
+    LI r1, CA_REG
+    LI r2, MI_BUF
+    CALL mt_guardar
+    LI r1, 2
+    CALL mi_datos
+    LIW r1, MI_MAR
+    ST r1, r6, 0
+    LI r1, MI_NOM
+    MOV r2, r6
+    ADDI r2, 1
+    CALL mi_seis
+    LD r1, r0, TK_NIN
+    ST r1, r6, 7
+    LD r1, r0, TK_K
+    ST r1, r6, 8
+    LD r1, r0, TK_NT
+    ST r1, r6, 9
+    CALL mi_suma
+    ST r1, r6, 10
+    LI r1, 2
+    CALL mi_dirs
+    ST r1, r0, MI_GU            ; (2)
+    LI r1, str_mi12
+    CALL puts
+    LI r1, MI_NOM
+    CALL puts
+    LI r1, str_mi13
+    CALL puts
+    JMP tk_fin
+
+str_mi0:    .str "Se hacer: "
+str_mi1:    .str ", "
+str_mi2:    .str ". (escribi el nombre y la uso ; con un - adelante la olvido)\n"
+str_mi3:    .str "Cuantas entradas tiene tu problema (1, 2 o 3 ; o el nombre de algo que ya se hacer)? "
+str_mi4:    .str "No se hacer eso todavia. Ensename: Cuantas entradas tiene (1, 2 o 3)? "
+str_mi5:    .str "[olvidada]\n"
+str_mi6:    .str ":\n"
+str_mi7:    .str " (entradas ; Enter = terminar ; no = esta mal): "
+str_mi8:    .str "Cuanto tenia que dar? "
+str_mi9:    .str " (fuera de lo que vi)"
+str_mi10:   .str "Como se llama? (para usarla otro dia ; Enter = sin nombre): "
+str_mi11:   .str "No me queda lugar: olvida alguna (- y el nombre).\n"
+str_mi12:   .str "[guardada: "
+str_mi13:   .str "]\n"
+.tope 0x4400
+
 .org 0x6100
 ; =====================================================================
 ;  tk65: CON POCOS EJEMPLOS, LO DEMAS LO PREGUNTA EL.  Si la persona escribe menos de 9, la sesion sigue como una charla:
@@ -24555,7 +25262,7 @@ ctd_c:
 .equ PQ_NS,    0x5F03           ; "no se" seguidos
 .equ PQ_AU,    0x5F04           ; 1 = la prueba en curso la eligio el
 .equ PQ_YA,    0x5F05           ; 1 = ya explico por que pregunta
-.equ PQ_AT,    0x5F06           ; que ya busco: 1, 2 = mas alla de lo que se vio (pq_lejos), 4 = un borde de la regla de ahora ; 8 = contesto que no sabe
+.equ PQ_AT,    0x5F06           ; que ya busco: 1, 2 = mas alla de lo que se vio (pq_lejos), 4 = un borde de la regla de ahora ; 8 = contesto que no sabe ; 16 = al reves (pq_reves)
 .equ PQ_HB,    0x5F07           ; 1 = hay otra elegida, para despues ...
 .equ PQ_Q,     0x5F08           ; la entrada elegida (3)
 .equ PQ_X,     0x5F0C           ; la entrada que se prueba (3)
@@ -24632,6 +25339,8 @@ pqe_d:
     LI r13, 2
     CALL pq_lejos
     JZ r1, pqe_v
+    CALL pq_reves               ; tk66: esa se pregunta aunque ahi de un disparate ("a - b", con a menor que b)
+    JZ r1, sal_0
     LD r1, r0, TK_K             ; ya alcanza?
     SLTI r1, 7
     LD r2, r0, PQ_OK
@@ -24667,6 +25376,8 @@ pqe_l:
     ADD r4, r1
     LD r1, r0, PQ_I
     ADD r4, r1
+    LD r1, r0, MI_US            ; tk66
+    JNZ r1, mi_cerca
     LD r1, r0, TK_K             ; (una vez si y otra no, una mezcla: a de un ejemplo y b de otro ; con regla, esa despues)
     LD r2, r0, PQ_AU
     OR r1, r2
@@ -24727,40 +25438,6 @@ pqe_u2:
     JNZ r1, sal_0
     LI r5, 0
     JMP pqe_u
-
-pq_medio:                       ; r4 = cual -> PQ_Q = el punto medio entre dos ejemplos (las dos ultimas cifras aparte: entre 1035 y 1250, 1142)
-    LD r7, r0, CR_K
-    MOV r9, r4
-    MOD r9, r7                  ; r9 = uno
-    MOV r8, r4
-    DIV r8, r7
-    ADD r8, r9
-    ADDI r8, 1
-    MOD r8, r7                  ; r8 = otro
-    LI r6, 0
-pqm_l:
-    LD r1, r9, CR_V
-    LD r2, r8, CR_V
-    MOV r3, r1
-    MODI r3, 100
-    MOV r5, r2
-    MODI r5, 100
-    ADD r5, r3
-    SHRI r5, 1
-    DIVI r1, 100
-    DIVI r2, 100
-    ADD r1, r2
-    SHRI r1, 1
-    MULI r1, 100
-    ADD r1, r5
-    ST r1, r6, PQ_Q
-    ADDI r9, 48
-    ADDI r8, 48
-    ADDI r6, 1
-    MOV r1, r6
-    SEQI r1, 3
-    JZ r1, pqm_l
-    RET
 
 pq_vista:                       ; r1 = una salida -> r1 = cuantos ejemplos la tienen
     LD r8, r0, CR_K
@@ -24833,8 +25510,11 @@ pqj_l:
     JZ r3, pqj_1
     MOV r4, r9
     DIVI r4, 100
+    MOV r2, r4
     ADDI r4, 1
     SHRI r4, 1
+    SUB r2, r4                  ; (tk66: la mitad cae afuera)
+    OR r11, r2
 pqj_1:
     MULI r4, 100
     MOV r1, r12
@@ -25184,10 +25864,29 @@ pq_sonda:                       ; r4 = cual de las de sondeo, r1 = adonde se cop
     ST r2, r1, 2
     RET
 
+pq_abre:                        ; tk66: (la cadena ya corrio) la prueba la eligio el, y ahi la resta bajo de cero? -> r1 != 0: la pregunta es abierta
+    LD r1, r0, PQ_AU
+    JZ r1, pqa_x
+    LD r1, r0, CH+7             ; (de 2^24 para arriba: un numero grande que si puede ser, como 9! = 362880, se pregunta como siempre)
+    SHRI r1, 24
+pqa_x:
+    RET
+
+pq_cuanto:                      ; "Cuanto da con ...? "
+    PUSH lr
+    LI r1, str_pqc
+    CALL puts
+    CALL pq_cual
+    LI r1, str_pq6
+    CALL puts
+    JMP sal_0
+
 pq_dice:                        ; (la cadena ya corrio) si la prueba la eligio el, la pregunta -> r1 = 0
     PUSH lr
     LD r1, r0, PQ_AU
     JZ r1, sal_1
+    CALL pq_abre
+    JNZ r1, pqd_a
     LD r1, r0, PQ_YA
     JNZ r1, pqd_1
     LI r1, str_pq0
@@ -25204,6 +25903,9 @@ pqd_1:
     CALL putn
     LI r1, str_pq4
     CALL puts
+    JMP sal_0
+pqd_a:
+    CALL pq_cuanto
     JMP sal_0
 
 pq_bien:                        ; (dijo que esta bien) si la prueba la eligio el: un acierto mas, y un ejemplo mas ; la regla sigue -> r1 = 0
@@ -25318,7 +26020,10 @@ pqn_l:
     LD r1, r0, PQ_ON
     JZ r1, sal_1
     LD r1, r0, TK_K
-    SLTI r1, 14
+    LD r2, r0, MI_US            ; (tk66: corrigiendo una que ya sabia, hasta 19)
+    MULI r2, 5
+    ADDI r2, 14
+    SLT r1, r2
     JZ r1, sal_1
     LD r1, r0, PQ_NS
     SLTI r1, 2
@@ -25327,9 +26032,7 @@ pqn_l:
     JNZ r1, sal_x
     LI r1, str_pq5
     CALL puts
-    CALL pq_cual
-    LI r1, str_pq6
-    CALL puts
+    CALL pq_cuanto
     CALL tk_linea
     ADDI r1, 1
     JZ r1, sal_1                ; (se cerro la entrada)
@@ -25356,9 +26059,12 @@ str_pq2:    .str " me da "
 str_pq3:    .str "(acerto entradas nuevas: creo que es esta)\n"
 str_pq8:    .str "(todavia no estoy seguro)\n"
 str_pq4:    .str ". Esta bien? (Enter = si; si no, la salida correcta; n = no se): "
-str_pq5:    .str "Con estos no me alcanza. Cuanto da con "
+str_pq5:    .str "Con estos no me alcanza. "
+str_pqc:    .str "Cuanto da con "
 str_pq6:    .str "? (n o Enter = no se): "
 str_pq7:    .str "(ya puedo empezar: Enter vacio, y lo demas lo pregunto yo)\n"
+
+.tope 0x6400                    ; (tk66) desde ahi es memoria de trabajo: TKLD, P2
 
 .org 0x6800
 ; =====================================================================
@@ -31334,4 +32040,5 @@ cre_s3:
     .word 0x40073942, 0x0000044D, 0x000005A1, 0x400635B4, 0x40C6B6B4, 0x40008DAD, 0x40000DA3   ; tSayS=yMM JSaySa0 Sa0JSa0 tRpJJD tRpR=JJD tJJSaxSa0 tSaxJSax
     .word 0
 fin_bloque2:
+.tope 0x7F00                    ; (tk66) la pila
 .endif

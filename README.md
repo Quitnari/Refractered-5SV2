@@ -274,3 +274,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - La máquina (`maquina.c` y `hw.c`), dos veces más rápida.
 
 `./probar.sh charla` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk66 (2026-12-29): misiones con nombre
+- Lo que se le enseña se guarda con un nombre, y otro día alcanza con escribirlo para usarlo, sin ejemplos.
+- Se corrige usándolo: "no", y cuánto tenía que dar; busca la regla que cumple todo y la guarda con el mismo nombre.
+- Con 5 ejemplos pregunta también al revés ("a - b" o la distancia entre los dos).
+
+`./probar.sh nombre` y `./probar.sh corrige` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

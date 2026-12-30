@@ -26,6 +26,16 @@ case "$caso" in
      for t in $'1\n0 1234\n1 1271\n2 1308\n3 1345\n4 1382\n5 1419\n6 1456\n7 1493\n8 1530\n9 1567\n10 1604\n11 1641\n\n13\n\n\n' $'1\n0 999\n1 1052\n2 1105\n3 1158\n4 1211\n5 1264\n6 1317\n7 1370\n8 1423\n9 1476\n10 1529\n11 1582\n\n13\n\n\n' $'1\n0 4321\n1 4350\n2 4379\n3 4408\n4 4437\n5 4466\n6 4495\n7 4524\n8 4553\n9 4582\n10 4611\n11 4640\n\n13\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,/en resumen\|deducida/p'
      done; exit 0 ;;
+  nombre) # tk66: "300 por dia y 5 por kilometro" queda guardada con el nombre "alquiler" ; en otro arranque alcanza con escribir el nombre (= 2300 para 6 100), y avisa si una entrada cae fuera de lo que vio
+     for t in $'2\n2 150 1350\n5 420 3600\n3 80 1300\n7 610 5150\n4 260 2500\n\n\n\n\n\n\nalquiler\n' $'alquiler\n6 100\n2 9000\n\n'; do
+       echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Se hacer\|^Encontre/,$p'
+     done; exit 0 ;;
+  corrige) # tk66: "9 por viaje" se guarda con nombre ; usandola, 77 da 693 y era 400 (hasta 400 por mes): "no", 400, y aprende el tope (= 400 para 50 y = 396 para 44) ; en otro arranque ya lo sabe (= 180, = 400, = 400)
+     for t in $'1\n12 108\n30 270\n5 45\n21 189\n38 342\n\n\n\n\n\n\n\nviajes\n' $'viajes\n20\n77\nno\n400\n400\n\n\n\n\n\n\n50\n44\n\n' $'viajes\n20\n90\n45\n\n'; do
+       echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Se hacer\|^Encontre/,$p'
+     done; exit 0 ;;
+  distancia) # tk66: la distancia entre dos numeros, con 5 ejemplos que tienen todos el primero mas grande: da "a - b", y ahi no se sabe si es eso o la distancia: pregunta al reves (8 52: 44), y le sale (= 35 para 10 45 y para 45 10)
+      ./maquina_k "$IMG" --teclas $'2\n15 4 11\n60 52 8\n75 23 52\n38 23 15\n77 35 42\n\n\n44\n\n\n\n\n10 45\n\n45 10\n\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   pocos) # tk65: "300 por dia y 5 por kilometro" con 5 ejemplos: lo demas lo pregunta el, y alcanza con Enter (= 2300 para 6 100)
       ./maquina_k "$IMG" --teclas $'2\n2 150 1350\n5 420 3600\n3 80 1300\n7 610 5150\n4 260 2500\n\n\n\n\n\n6 100\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   charla) # tk65: "50 mas 8 cada 100 metros empezados" con 5 ejemplos: pide uno (2258: 234), pregunta por un multiplo justo (2000: 210, y le daba 218), y acierta los demas (= 154 para 1300 y = 162 para 1301)
@@ -86,6 +96,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
