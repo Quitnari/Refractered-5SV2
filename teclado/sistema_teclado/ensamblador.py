@@ -12,6 +12,7 @@ Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / 
             .salidas_cortas (desde ahí,  [LI r1, 0|1] ; POP lr ; RET  seguidos y sin etiqueta en el medio son un salto a
                 sal_x, sal_0 o sal_1, que están escritos antes en el programa: 1 palabra en vez de 3 a 4)
             .empaquetar (desde ahí, cada .str guarda 4 letras por palabra, la primera en los bits bajos; letras <= 255)
+            .tope expr (lo escrito desde el último .org no puede pasar de esa dirección: si pasa, no ensambla) [tk66]
 Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
 """
 import re
@@ -169,6 +170,9 @@ class Ensamblador:
                             pc += len(s) + 1
                     elif d == ".empaquetar":
                         self.empaquetar = True
+                    elif d == ".tope":
+                        if pc > self.ev(resto):
+                            raise Error(f"el bloque pasa de {resto} por {pc - self.ev(resto)} palabras")
                     elif d == ".salidas_cortas":
                         self.cortas = True
                     else:
@@ -294,8 +298,15 @@ def main():
         b2, b2f = asm.valor("B2_SEC") * SECTOR, asm.valor("B2_FIN") * SECTOR
     except Error:
         b2 = b2f = max(img) + 1
-    uno = max(x for x in img if x < b2) + 1
-    dos = f" + {max(img) + 1 - b2} en el segundo bloque" if b2 < b2f else ""
+    try:
+        limite = asm.valor("VARS")
+    except Error:
+        limite = b2
+    if limite in img and limite - 1 in img:     # el primer bloque sigue de largo
+        limite = b2
+    uno = max(x for x in img if x < min(limite, b2)) + 1
+    medio = [x for x in img if limite <= x < b2]      # tk66: codigo en lugares libres de la zona de datos
+    dos = (f" + {len(medio)} en la zona de datos" if medio else "") + (f" + {max(img) + 1 - b2} en el segundo bloque" if b2 < b2f else "")
     print(f"imagen: {pos[1]}  ({uno} palabras usadas{dos}, {n // SECTOR} sectores)")
     try:
         limite = asm.valor("VARS")

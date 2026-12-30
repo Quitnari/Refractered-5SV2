@@ -1003,3 +1003,35 @@ Por ejemplo, "50 más 8 cada 100 metros empezados", con 5 ejemplos escritos (`./
 **Tamaño:** primer bloque 16360 de 16384 palabras (quedan 24); el código nuevo, 762 de 768, en un lugar que nadie usaba (0x6100, sectores 97 a 99). Cambian `kernel.asm`, `maquina.c`, `hw.c` y la imagen de arranque.
 
 `./probar.sh pocos` y `./probar.sh charla` lo muestran. Los casos viejos con menos de 9 ejemplos (`doble`, `mayor`, `corregir`...) ahora contestan las preguntas.
+
+## tk66: misiones con nombre: se enseñan una vez y se usan siempre (2026-12-29)
+Hasta tk65, para usar una regla otro día había que volver a escribir ejemplos. Ahora se le pone un nombre, y alcanza con escribirlo:
+
+    Se hacer: alquiler, cajas. (escribi el nombre y la uso ; con un - adelante la olvido)
+    Cuantas entradas tiene tu problema (1, 2 o 3 ; o el nombre de algo que ya se hacer)? alquiler
+    alquiler:
+       slot 0: deducida de los datos: y = 5*b + 300*a
+    alquiler (entradas ; Enter = terminar ; no = esta mal): 6 100
+    = 2300
+
+- El nombre se pregunta al terminar ("Como se llama?"), o se escribe al empezar: si no lo conoce, "No se hacer eso todavia. Ensename", y queda con ese nombre.
+- **Aprende mientras se usa**: "no", y cuánto tenía que dar. Pregunta un poco cerca de donde falló, encuentra la regla que cumple todo, y la guarda con el mismo nombre. Si todavía no le sale, sigue con la de antes y se guarda los ejemplos nuevos.
+- Si una entrada cae fuera de lo que mostraron los ejemplos, lo dice: "(fuera de lo que vi)".
+- Con 5 ejemplos, dos preguntas más: la mitad de lo menor que se vio, y una con la entrada que **nunca fue la más grande** ("a - b" o la distancia entre los dos: `./probar.sh distancia`).
+- Sirve para **cualquier clase de regla**, también las que no se podían recordar (topes, cruz, bucles).
+- Hasta 16, en sectores del disco que nadie usaba (136 a 203), con suma de control: lo que se arruina no se usa.
+
+**Medición** (banco AT, escrito antes de implementar; la primera corrida es la ciega, y después de verla agregué las dos preguntas):
+| | tk65 (hay que volver a escribir 5 ejemplos) | tk66, primera corrida (ciega) | tk66 final |
+|---|---|---|---|
+| 1. 28 misiones: se enseñan un día y se usan otro (5 consultas): todo bien | 28 de 28; 25,2 números escritos y 2,9 preguntas | **26 de 28**; 9,5 números escritos (solo las consultas), ninguna pregunta | **28 de 28**; 9,5 números escritos (solo las consultas), ninguna pregunta |
+| 2. la vida de 4 personas (18 días cada una, 6 misiones): usos bien, y números escritos por uso | 47 de 48; 19,0 | **47 de 48**; 4,7 | **48 de 48**; 4,7 |
+| 3. lo que se enseñó no mostraba todo: la persona la corrige usándola; al día siguiente, todo bien | no se puede | **8 de 8** (48 de 48 consultas) | **8 de 8** (48 de 48 consultas) |
+| 4. nombres raros / nombres parecidos que no existen |  | 8 de 8 / 5 de 5 no usa otra | 8 de 8 / 5 de 5 no usa otra |
+| 5. 17 misiones: avisa, no rompe las otras, y olvida la que se le pide |  | sí | sí |
+
+**Tamaño:** primer bloque 16373 de 16384 palabras (quedan 11); el código nuevo, 699 palabras en lugares libres de la zona de datos (0x4108 y 0x4230, sectores 65 a 67). Toca el disco y el arranque (lee 4 sectores más); no toca la máquina.
+
+El ensamblador tiene una directiva nueva, `.tope`: si un bloque pasa de esa dirección, no ensambla.
+
+`./probar.sh nombre` y `./probar.sh corrige` lo muestran.
