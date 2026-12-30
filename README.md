@@ -296,3 +296,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - En el banco nuevo (ciego): 16 de 16 cuentas escritas, 8 de 8 con una parte que faltaba, 7 de 8 con algo mal y corregido, y 13 de 14 armadas con ejemplos solos, sin ninguna mal.
 
 `./probar.sh grande`, `cambio` y `armar` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk69 (2026-12-30): un robot que aprende probando
+- `robot`: prueba fuerzas, mira cuánto avanzó y arma la regla él mismo; después llega a las marcas que le dan. Nadie le contesta nada.
+- Si le cambian el piso o la batería sin avisarle, se da cuenta y aprende de nuevo.
+- En el banco nuevo (ciego): en 22 de 24 mundos que no conocía llegó a las 8 marcas a la primera, después de unas 9,9 pruebas. Corregido lo que falló, en 72 de 72 mundos nuevos.
+
+`./probar.sh robot`, `robot2` y `cuerpo` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

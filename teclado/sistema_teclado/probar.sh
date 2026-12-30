@@ -34,6 +34,12 @@ case "$caso" in
      for t in $'1\n12 108\n30 270\n5 45\n21 189\n38 342\n\n\n\n\n\n\nviajes\n' $'viajes\n20\n77\nno\n400\n\n400\n\n\n\n\n\n\n50\n44\n\n' $'viajes\n20\n90\n45\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Se hacer\|^Encontre/,$p'
      done; exit 0 ;;
+  robot) # tk69: un robot en un pasillo inventado (el 7: avanza 10 por cada fuerza, menos 33, y no lo sabe): prueba, aprende, y llega a las marcas ; en la sexta le cambian el piso sin avisarle (14 por cada fuerza), se da cuenta, y aprende de nuevo
+      ./maquina_k "$IMG" --teclas $'robot\n7\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+  robot2) # tk69: lo mismo, con fuerza y tiempo (el 8)
+      ./maquina_k "$IMG" --teclas $'robot\n8\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+  cuerpo) # tk69: el mundo es de verdad: el robot dice que hace ("> 12 : ") y le contestan cuanto avanzo (aca, 5 por cada fuerza, menos 8 ; y desde la cuarta meta, 7) ; las metas tambien se las dan
+      ./maquina_k "$IMG" --teclas $'robot\n\n1\n60\n27\n82\n142\n217\n292\n12\n252\n177\n100\n102\n2\n37\n37\n200\n202\n2\n90\n132\n118\n55\n153\n27\n146\n111\n104\n41\n150\n153\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   grande) # tk68: escribe "total = alquiler + luz" con el disco vacio: le faltan las dos, se las ensenan ahi mismo, y sigue (= 1845 para 3 40 100 y = 2660 para 6 100 45)
       ./maquina_k "$IMG" --teclas $'total = alquiler + luz\n2\n7 95 2575\n4 52 1460\n7 157 2885\n5 151 2255\n5 108 2040\n\n\n\n\n\n1\n67 514\n22 199\n150 1095\n135 990\n124 913\n\n\n\n\n\n3 40 100\n6 100 45\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   cambio) # tk68: aprende "luz" (7 por a, mas 45), y sin apagar la usa: ahora sale 9 por a ; pregunta si lo de antes sigue igual, y la aprende de nuevo (= 745 para 100, y despues = 1845 para 200)
@@ -104,6 +110,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 cuerpo grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
