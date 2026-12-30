@@ -281,3 +281,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Con 5 ejemplos pregunta también al revés ("a - b" o la distancia entre los dos).
 
 `./probar.sh nombre` y `./probar.sh corrige` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk67 (2026-12-30): aprende la forma, no solo los números
+- Una cuenta parecida a otra que ya sabe, con otros números, sale con menos ejemplos y menos preguntas.
+- Viene entrenado: trae 135 formas, casi todas aprendidas por él mismo con las tareas viejas.
+- En el banco nuevo (ciego): 27 → 29 de 30 tareas, 7,9 → 6,4 preguntas y la mitad de los pasos; y una parecida a otra que ya sabe, con solo 3 ejemplos, 9 → 11 de 12.
+
+`./probar.sh forma` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

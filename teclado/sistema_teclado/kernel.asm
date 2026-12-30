@@ -9246,6 +9246,7 @@ tki_b2:
     MOV r1, r2
     SLTI r1, B2_FIN
     JNZ r1, tki_b
+    CALL cf_inicio              ; tk67: lo que en el disco va en otro lado
     CALL tk_cargar              ; ¿hay memoria de una sesión anterior? (se lee a un búfer, no se pisa nada)
     ST r1, r0, TK_HAY
     LI r1, 0
@@ -10237,6 +10238,8 @@ tk_buscar:                      ; arma la misión en MGEN con los ejemplos carga
     CALL tk_memoria             ; tk50: si una regla aprendida cumple todos los ejemplos, no se busca
     JZ r1, tkb_okx
     CALL pr_ya                  ; tk63: un problema pendiente, escrito de nuevo: sigue desde donde quedo ; si ya estaba resuelto, su regla
+    JZ r1, tkb_okx
+    CALL cf_buscar              ; tk67: la forma de algo que ya sabe, con otros numeros
     JZ r1, tkb_okx
     LD r1, r0, RE_ON            ; tk54..tk56: el metodo (12 proporcion, 13 condicional) que ya sirvio en esta sesion se prueba primero
     JZ r1, tkb_mt
@@ -23630,6 +23633,9 @@ ct_corto:                       ; (cr_punt: CR_PP = lo que cuesta decir la regla
     LD r1, r0, CR_K
     ADD r1, r5
     ADDI r1, 24
+    LD r3, r0, CF_ON            ; (tk67: con una forma conocida, 32 mas)
+    SHLI r3, 5
+    ADD r1, r3
     SLT r1, r6
     JNZ r1, cts_f
 cts_1:
@@ -24550,7 +24556,7 @@ ctd_c:
 ;  tk63: SEGUNDO BLOQUE DE PROGRAMA.  Lo que no entra antes de VARS (0x4000): el sector n del disco va a la direccion n * 256, igual que
 ;  el primero, y lo lee tk_iniciar.  De 0x6800 a 0x7EFF (sectores 104 a 126) ; despues, la pila.
 ; =====================================================================
-.equ B2_SEC,  97
+.equ B2_SEC,  95
 .equ B2_FIN,  127
 .tope 0x4000                    ; (tk66) VARS
 
@@ -25243,6 +25249,825 @@ str_mi11:   .str "No me queda lugar: olvida alguna (- y el nombre).\n"
 str_mi12:   .str "[guardada: "
 str_mi13:   .str "]\n"
 .tope 0x4400
+
+; ===== tk67 (otra parte) =====
+.equ CF_ON,    0x5F50           ; 1 = se esta probando una forma
+.equ CF_HA,    0x5F51           ; la regla instalada salio de una forma ...
+.equ CF_PU,    0x5F52           ; ... y lo que cuesta decirla (bits)
+.equ CF_ST,    0x5F53           ; la forma: donde estan sus pasos, cuantos, las columnas de la suma (bits)
+.equ CF_N,     0x5F54
+.equ CF_MA,    0x5F55
+.equ CF_M,     0x5F56           ; que columnas (en base CP_N0)
+.equ CF_NV,    0x5F57           ; nivel
+.equ CF_NP,    0x5F58           ; cuantos numeros distintos tiene
+.equ CF_F,     0x5F59           ; la de fabrica que sigue
+.equ CF_L,     0x5F5A
+.equ CF_P,     0x5F5B           ; que numero cambia, y por cual ; y el segundo
+.equ CF_X,     0x5F5C
+.equ CF_Q,     0x5F5D
+.equ CF_Y,     0x5F5E
+.equ CF_V,     0x5F60           ; los numeros de la forma (12) ...
+.equ CF_W,     0x5F6C           ; ... y los que se prueban (12)
+.equ CR_GD,    0x5F5F           ; (cr_lgd) el divisor comun de lo que se separan las salidas
+.equ CF_PAS,   260000000
+.equ CF_L0,    0x5E1E           ; desde que paso se hace ; (estas dos, lejos de PQ_S: las entradas de sondeo son hasta 28, y su segunda tabla llega a 0x5F4F)
+.equ CF_FI,    0x5E1F           ; en que paso entra el numero que cambia (99: no se sabe)
+.equ CF_CN,    0x3A1            ; clases con numero: partir, multiplo, el mayor con un numero, cambio de base, i * k + j
+.equ CF_CJ,    0x21E            ; clases con otra columna: dividir, juntar, producto, mayor o distancia, i * k + j
+.org 0x5F78
+cf_inicio:                      ; (al arrancar) lo que en el disco va en otro lado: las formas de fabrica (0x8000), y parte del programa (0x5900, 0xF000)
+    LI r2, 4
+cfi_l:
+    ADDI r2, -1
+    LD r1, r2, cfi_s
+    ST r1, r0, DISK_SEC
+    LD r1, r2, cfi_d
+    ST r1, r0, DISK_ADDR
+    LI r1, 1
+    ST r1, r0, DISK_CMD
+    JNZ r2, cfi_l
+    RET
+cfi_s:      .word CF_SEC, CF_SEC+1, CF_SEC+2, 89
+cfi_d:      .word 0x8000, 0x8100, 0xF000, 0x5900
+
+cf_dec:                         ; el paso CF_L de la forma -> CS_*, con las columnas y los numeros de ahora -> r1 = 0 si puede ser
+    PUSH lr
+    LD r1, r0, CF_ST
+    LD r2, r0, CF_L
+    ADD r1, r2
+    LD r1, r1, 0
+    CALL cp_dec
+    MOV r6, r1                  ; r6 = clase
+    LI r2, CF_CN
+    SHR r2, r1
+    ANDI r2, 1
+    JZ r2, cfd_c
+    LD r7, r0, CS_K             ; r7, r8 = los de la forma
+    LD r8, r0, CS_C
+    MOV r1, r7
+    CALL cf_n
+    ST r1, r0, CS_K
+    MOV r9, r1                  ; r9 = el de ahora
+    JNZ r6, cfd_o
+    JZ r8, cfd_o                ; (partir sin corrimiento: tambien es un numero, 0)
+    ADDI r1, -1                 ; partir: el corrimiento sigue siendo k - 1, o k / 2
+    MOV r2, r7
+    ADDI r2, -1
+    SUB r2, r8
+    JZ r2, cfd_s
+    MOV r1, r9
+    SHRI r1, 1
+    MOV r2, r7
+    SHRI r2, 1
+    SUB r2, r8
+    JZ r2, cfd_s
+cfd_o:
+    MOV r1, r8
+    CALL cf_n
+    MOV r2, r1
+    SEQI r6, KR
+    JNZ r6, cfd_s
+    SLT r2, r9                  ; (uno propio: menor que k)
+    JZ r2, sal_1
+cfd_s:
+    ST r1, r0, CS_C
+cfd_c:
+    LD r1, r0, CS_I
+    CALL cp_col
+    ST r1, r0, CS_I
+    LD r2, r0, CS_KD
+    LI r1, CF_CJ
+    SHR r1, r2
+    ANDI r1, 1
+    JZ r1, cfd_j
+    LD r1, r0, CS_J
+    CALL cp_col
+cfd_j:
+    ST r1, r0, CS_J
+    JMP sal_0
+
+cf_n:                           ; r1 = un numero de la forma -> r1 = el de ahora ; si no estaba, a la lista ; usa r2, r3
+    LI r2, 0
+cfq_l:
+    LD r3, r0, CF_NP
+    SUB r3, r2
+    JZ r3, cfq_n
+    LD r3, r2, CF_V
+    SUB r3, r1
+    JZ r3, cfq_e
+    ADDI r2, 1
+    JMP cfq_l
+cfq_e:
+    LD r3, r0, CF_P             ; (el que esta cambiando: en que paso entra)
+    SUB r3, r2
+    JNZ r3, cfq_f
+    LD r3, r0, CF_FI
+    SLTI r3, 16
+    JNZ r3, cfq_f
+    LD r3, r0, CF_L
+    ST r3, r0, CF_FI
+cfq_f:
+    LD r1, r2, CF_W
+    RET
+cfq_n:
+    MOV r3, r2                  ; (hasta 12)
+    SLTI r3, 12
+    JZ r3, cfq_x
+    ST r1, r2, CF_V
+    ST r1, r2, CF_W
+    ADDI r2, 1
+    ST r2, r0, CF_NP
+cfq_x:
+    RET
+cf_tiempo:                      ; -> r1 = 1 si queda tiempo
+    LD r1, r0, CLOCK
+    LD r2, r0, CR_TOP
+    SLT r1, r2
+    RET
+
+cf_lista:                       ; r1 = cual -> r1 = ese numero (0: no hay mas) ; nivel 2: todos, de 2 a 1023 ; si no, los de lo aprendido y los comunes
+    LD r2, r0, CF_NV
+    SEQI r2, 2
+    JZ r2, cfl_c
+    ADDI r1, 2
+    MOV r2, r1
+    SHRI r2, 10
+    JNZ r2, cfl_0
+    RET
+cfl_c:
+    LD r2, r0, LB_NN
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, cfl_d
+    LD r1, r1, LB_NU
+    RET
+cfl_d:
+    SUB r1, r2
+    MOV r3, r1
+    SLTI r3, CR_LFC
+    JZ r3, cfl_0
+    LD r1, r1, CR_LFN
+    RET
+cfl_0:
+    LI r1, 0
+    RET
+
+.tope 0x6000
+
+
+.equ CF_SEC,   70               ; (en el disco: sectores que no usa nadie, entre los del programa)
+.equ CF_SEN,   3                ; las sencillas, al principio de CF_FAB
+.org 0x5900
+; ===== tk67: aprender la forma, no solo los numeros =====
+; Una FORMA son los pasos de una regla de columnas (que clase, que columnas) con los numeros libres.  Las aprendidas (LB_*) van primero ; despues
+; las de fabrica (CF_FAB): las que este mismo sistema aprendio al entrenarlo.  Con pocos ejemplos se prueba cada forma, con cada manera de elegir
+; columnas: con sus numeros (nivel 0), con uno distinto de los comunes (1), con uno cualquiera (2), con dos (3).  La suma final sale de la cuenta.
+cf_buscar:                      ; (tk_buscar, antes que lo demas, si pregunta el) una forma conocida, con otros numeros? -> r1 = 0 si hay (instalada)
+    PUSH lr
+    LD r1, r0, PQ_ON
+    LD r2, r0, PQ_MU
+    SLT r2, r1                  ; (pregunta el, y no es la segunda opinion)
+    JZ r2, sal_1
+    LD r1, r0, CF_HA            ; (si la regla que fallo era de aca, no se insiste con ese metodo)
+    JZ r1, cfb_1
+    ST r0, r0, RE_ON
+    ST r0, r0, CF_HA
+cfb_1:
+    CALL cr_ini
+    ST r0, r0, CR_ARB
+    ST r0, r0, CR_ET
+    LI r1, 1
+    ST r1, r0, CF_ON
+    LIW r1, CF_PAS
+    CALL cr_limite
+    LI r1, 0
+cfb_n:                          ; cada nivel
+    ST r1, r0, CF_NV
+    LI r1, CF_FAB
+    ST r1, r0, CF_F
+    ST r0, r0, CR_IX
+cfb_f:                          ; cada forma
+    CALL cf_abre
+    JZ r1, cfb_0
+    SEQI r1, 2
+    JNZ r1, cfb_s
+    JMP cfb_c
+cfb_0:
+    ST r0, r0, CF_M
+cfb_m:                          ; cada manera de elegir las columnas
+    LD r8, r0, CF_M
+    LD r4, r0, CP_NI
+    LD r2, r0, CP_N0
+    CALL cpm_e                  ; -> CP_MP ; r1 = 0 si son distintas ; r8 = 0 si no se paso
+    JNZ r1, cfb_x
+    JNZ r8, cfb_c
+    CALL cf_numeros
+    JNZ r1, cfb_s
+cfb_x:
+    LD r1, r0, CF_M
+    ADDI r1, 1
+    ST r1, r0, CF_M
+    JMP cfb_m
+cfb_c:
+    LD r1, r0, CR_IX
+    ADDI r1, 1
+    ST r1, r0, CR_IX
+    JMP cfb_f
+cfb_s:                          ; fin del nivel, o del tiempo
+    LD r1, r0, CR_HAY
+    JNZ r1, cfb_h
+    CALL cf_tiempo
+    JZ r1, cfb_z
+    LD r1, r0, CF_NV
+    ADDI r1, 1
+    MOV r2, r1
+    SLTI r2, 4
+    JNZ r2, cfb_n
+cfb_z:
+    ST r0, r0, CF_ON
+    JMP sal_1
+cfb_h:
+    ST r0, r0, CF_ON
+    LD r1, r0, CR_SX            ; (la forma de la mejor) una suma o un producto: esas las encuentra lo de siempre
+    ST r0, r0, CR_SX
+    LD r2, r0, LB_N
+    SUB r1, r2
+    JZ r1, cfb_l
+    SLTI r1, CF_SEN
+    JNZ r1, sal_1
+    LD r1, r0, CR_BE
+    SHRI r1, 12
+    SEQI r1, 1
+    JZ r1, cfb_i
+cfb_l:                          ; una suma de 2 o 3 entradas, con algun signo menos: esa si (lo de siempre puede decir "3a - 2b" como "(3a + 61b) mod 63")
+    LD r1, r0, CR_NI
+    SLTI r1, 2
+    JNZ r1, sal_1
+    LD r2, r0, CR_BE+1
+    ANDI r2, 1023
+cfb_k:
+    LD r3, r2, CR_BE+1
+    OR r1, r3
+    ADDI r2, -1
+    JNZ r2, cfb_k
+    SHRI r1, 27
+    ANDI r1, 1
+    JZ r1, sal_1
+cfb_i:
+    CALL cr_pone
+    JNZ r1, sal_1
+    LI r1, 16
+    ST r1, r0, TK_MET
+    ST r1, r0, CF_HA
+    LD r1, r0, CR_PM
+    ST r1, r0, CF_PU
+    LI r1, str_cf1
+    CALL puts
+    JMP sal_0
+
+cf_abre:                        ; la forma CR_IX: CF_ST pasos, CF_N cuantos, CP_NI entradas, CF_MA columnas de la suma (bits) y sus numeros
+    PUSH lr                     ;    -> r1 = 0 ; 1: aca no sirve ; 2: no hay mas
+    LD r1, r0, CR_NI
+    ST r1, r0, CP_N0
+    LD r7, r0, CR_IX
+    LD r2, r0, LB_N
+    MOV r1, r7
+    SLT r1, r2
+    JZ r1, cfa_f
+    LD r3, r7, LB_P             ; una regla aprendida: sus pasos, sin la suma final
+    LD r4, r7, LB_F             ; r4 = los multiplicadores, con su columna
+    LD r6, r3, 0
+    MOV r5, r6
+    SHRI r5, 8
+    ANDI r5, 15
+    SHRI r6, 12
+    ADDI r6, -1
+    ADDI r3, 1
+    MOV r1, r4
+    SUB r1, r3
+    SUB r1, r6
+    SEQI r1, 1
+    JZ r1, sal_1                ; (con una suma en el medio, no)
+    MOV r1, r6
+    SLTI r1, 8
+    JZ r1, sal_1                ; (ni con mas de 7 pasos: no entran en el recorrido)
+    LD r8, r4, -1
+    ANDI r8, 1023
+    LI r2, 0
+cfa_m:
+    LD r1, r4, 0
+    SHRI r1, 28
+    LI r7, 1
+    SHL r7, r1
+    OR r2, r7
+    ADDI r4, 1
+    ADDI r8, -1
+    JNZ r8, cfa_m
+    JMP cfa_g
+cfa_f:                          ; de fabrica: [pasos << 20 | entradas << 16 | columnas de la suma], pasos
+    LD r3, r0, CF_F
+    LD r2, r3, 0
+    LI r1, 2
+    JZ r2, sal_x
+    ADDI r3, 1
+    MOV r5, r2
+    SHRI r5, 16
+    ANDI r5, 3
+    MOV r6, r2
+    SHRI r6, 20
+    MOV r1, r3
+    ADD r1, r6
+    ST r1, r0, CF_F
+    ANDI r2, 0xFFFF
+cfa_g:
+    ST r2, r0, CF_MA
+    ST r3, r0, CF_ST
+    ST r5, r0, CP_NI
+    ST r6, r0, CF_N
+    LD r1, r0, CP_N0
+    SLT r1, r5                  ; (necesita mas entradas)
+    JNZ r1, sal_x
+    ST r0, r0, CF_NP
+cfa_n:                          ; sus numeros, sin repetir
+    ST r1, r0, CF_L
+    LD r2, r0, CF_N
+    SUB r2, r1
+    JZ r2, sal_0
+    CALL cf_dec
+    LD r1, r0, CF_L
+    ADDI r1, 1
+    JMP cfa_n
+
+cf_numeros:                     ; la forma, con esas columnas y los numeros del nivel CF_NV -> r1 = 1 si se acabo el tiempo
+    PUSH lr
+    ST r0, r0, CF_L0
+    LD r1, r0, CF_NV
+    JNZ r1, cfn_0
+    CALL cf_una
+    JMP cfn_t
+cfn_0:
+    ST r0, r0, CF_P
+cfn_p:                          ; cada uno de sus numeros
+    ST r0, r0, CF_L0
+    LI r1, 99
+    ST r1, r0, CF_FI
+    LD r7, r0, CF_P
+    LD r1, r0, CF_NP
+    SUB r1, r7
+    JZ r1, sal_0
+    ST r0, r0, CF_X
+cfn_x:
+    LD r1, r0, CF_X
+    CALL cf_lista
+    JZ r1, cfn_q
+    LD r7, r0, CF_P
+    ST r1, r7, CF_W
+    LD r1, r0, CF_NV
+    SEQI r1, 3
+    JNZ r1, cfn_2
+    CALL cf_una
+    LD r2, r0, CF_FI            ; r2 = el paso donde entra ese numero (si no llego, falla sin el: otro)
+    MOV r3, r2
+    SLTI r3, 16
+    JZ r3, cfn_q
+    ST r2, r0, CF_L0
+    LD r3, r0, CF_NV
+    ADDI r3, -2
+    JNZ r3, cfn_y
+    JNZ r1, cfn_q               ; (nivel 2: van subiendo ; si ya es mayor que lo que parte, los que siguen tampoco)
+    LD r3, r0, CF_ST
+    ADD r3, r2
+    LD r3, r3, 0
+    SHRI r3, 28
+    SEQI r3, KR                 ; (los de un cambio de base, solo los comunes)
+    JNZ r3, cfn_q
+    JMP cfn_y
+cfn_2:                          ; y otro mas
+    LD r1, r0, CF_P
+cfn_3:
+    ADDI r1, 1
+    ST r1, r0, CF_Q
+    LD r2, r0, CF_NP
+    SUB r2, r1
+    JZ r2, cfn_y
+    ST r0, r0, CF_Y
+cfn_4:
+    LD r1, r0, CF_Y
+    CALL cf_lista
+    JZ r1, cfn_5
+    LD r7, r0, CF_Q
+    ST r1, r7, CF_W
+    CALL cf_una
+    LD r1, r0, CF_Y
+    ADDI r1, 1
+    ST r1, r0, CF_Y
+    JMP cfn_4
+cfn_5:
+    LD r1, r0, CF_Q             ; (vuelve al suyo)
+    LD r2, r1, CF_V
+    ST r2, r1, CF_W
+    JMP cfn_3
+cfn_y:
+    CALL cf_tiempo
+    JZ r1, sal_1
+    LD r1, r0, CF_X
+    ADDI r1, 1
+    ST r1, r0, CF_X
+    JMP cfn_x
+cfn_q:
+    LD r7, r0, CF_P
+    LD r1, r7, CF_V
+    ST r1, r7, CF_W
+    ADDI r7, 1
+    ST r7, r0, CF_P
+    JMP cfn_p
+cfn_t:
+    CALL cf_tiempo
+    XORI r1, 1
+    POP lr
+    RET
+
+
+.tope 0x5A00
+
+.org 0x8000, 0x4600
+CF_FAB:                         ; [pasos << 20 | entradas << 16 | columnas de la suma], pasos ; termina en 0
+    .word 0x00010001    ; 1:F(a)
+    .word 0x00120004, 0x20100C00    ; 2:Jab3 F(c)
+    .word 0x00120007, 0x20100C00    ; 2:Jab3 F(abc)
+    .word 0x00110006, 0x00000007    ; 1:Sa F(bc)
+    .word 0x00110002, 0x0000741E    ; 1:Sa^ F(b)
+    .word 0x00230018, 0x20100C00, 0x20200C00    ; 3:Jab3 Jac3 F(de)
+    .word 0x0021000C, 0x8000F064, 0x0100003C    ; 1:Ra Sb F(cd) #011
+    .word 0x00220018, 0x20100C00, 0x0200000A    ; 2:Jab3 Sc F(de)
+    .word 0x00110002, 0x0000000C    ; 1:Sa F(b)
+    .word 0x00110002, 0x00003019    ; 1:Sa~ F(b)
+    .word 0x0022003C, 0x00000064, 0x01000064    ; 2:Sa Sb F(cdef) #00
+    .word 0x0021001C, 0x0000003C, 0x0100003C    ; 1:Sa Sb F(cde) #00
+    .word 0x00110006, 0x00002009    ; 1:Sa^ F(bc)
+    .word 0x00120004, 0x10100400    ; 2:Dab1 F(c)
+    .word 0x00120004, 0x40101000    ; 2:Xab4 F(c)
+    .word 0x00220018, 0x20100000, 0x02000007    ; 2:Jab0 Sc F(de)
+    .word 0x00220018, 0x0000000C, 0x21200C00    ; 2:Sa Jbc3 F(de)
+    .word 0x0021001A, 0x00000018, 0x02000006    ; 1:Sa Sc F(bde)
+    .word 0x00120004, 0x10100000    ; 2:Dab0 F(c)
+    .word 0x00220008, 0x20100C00, 0x02018C64    ; 2:Jab3 Sc^ F(d)
+    .word 0x00320030, 0x8000F064, 0x21200000, 0x0300003C    ; 2:Ra Jbc0 Sd F(ef) #011
+    .word 0x00110002, 0x20000C00    ; 1:Jaa3 F(b)
+    .word 0x00210004, 0x90000002, 0x01001C08    ; 1:Laa Sb^ F(c)
+    .word 0x00210004, 0x90000002, 0x0100000A    ; 1:Laa Sb F(c)
+    .word 0x00320020, 0x90000002, 0x02001C08, 0x31300C00    ; 2:Laa Sc^ Mbd F(e)
+    .word 0x00320020, 0x90000002, 0x0200000A, 0x31300C00    ; 2:Laa Sc Mbd F(e)
+    .word 0x00330060, 0x20100C00, 0x22300000, 0x04000014    ; 3:Jab3 Jcd0 Se F(fg)
+    .word 0x00220009, 0x20100C00, 0x02000064    ; 2:Jab3 Sc F(ad)
+    .word 0x00230020, 0x10100400, 0x22300C00    ; 3:Dab1 Jcd3 F(f)
+    .word 0x00220018, 0x20100400, 0x02000007    ; 2:Jab1 Sc F(de)
+    .word 0x00320070, 0x20100C00, 0x0200003C, 0x0300003C    ; 2:Jab3 Sc Sd F(efg) #00
+    .word 0x00330060, 0x20100000, 0x22300000, 0x0400003C    ; 3:Jab0 Jcd0 Se F(fg)
+    .word 0x00110003, 0x20000C00    ; 1:Jaa3 F(ab)
+    .word 0x0021001C, 0x00000005, 0x01000004    ; 1:Sa Sb F(cde)
+    .word 0x00220008, 0x20100000, 0x02002C0C    ; 2:Jab0 Sc^ F(d)
+    .word 0x0021001A, 0x0000C864, 0x02000032    ; 1:Sa~ Sc F(bde)
+    .word 0x00120005, 0x20100C00    ; 2:Jab3 F(ac)
+    .word 0x00110004, 0x00000009    ; 1:Sa F(c)
+    .word 0x00120007, 0x40101000    ; 2:Xab4 F(abc)
+    .word 0x0021000C, 0x8000F064, 0x0100001E    ; 1:Ra Sb F(cd)
+    .word 0x00210014, 0x00000064, 0x0100000C    ; 1:Sa Sb F(ce)
+    .word 0x00310020, 0x0000000A, 0x0100000A, 0x22300C00    ; 1:Sa Sb Jcd3 F(f) #00
+    .word 0x00320070, 0x20100000, 0x0200000A, 0x0300000A    ; 2:Jab0 Sc Sd F(efg) #00
+    .word 0x0022000C, 0x20100C00, 0x00006019    ; 2:Jab3 Sa^ F(cd)
+    .word 0x00420060, 0x8000F064, 0x8100F064, 0x22300000, 0x0400003C    ; 2:Ra Rb Jcd0 Se F(fg) #01011
+    .word 0x00220010, 0x0000A82B, 0x21200C00    ; 2:Sa^ Jbc3 F(e)
+    .word 0x00220018, 0x40101400, 0x0200000C    ; 2:Xab5 Sc F(de)
+    .word 0x00330070, 0x20100000, 0x03000008, 0x22400C00    ; 3:Jab0 Sd Jce3 F(efg)
+    .word 0x00330048, 0x20100C00, 0x22200C00, 0x04000803    ; 3:Jab3 Jcc3 Se^ F(dg)
+    .word 0x004300C0, 0x8000F064, 0x21200C00, 0x23400000, 0x0500003C    ; 3:Ra Jbc3 Jde0 Sf F(gh) #011
+    .word 0x00330060, 0x0000000C, 0x21300C00, 0x22400C00    ; 3:Sa Jbd3 Jce3 F(fg)
+    .word 0x00330060, 0x00001807, 0x20100C00, 0x22300C00    ; 3:Sa^ Jab3 Jcd3 F(fg)
+    .word 0x00310074, 0x0000000A, 0x0100000A, 0x0300000A    ; 1:Sa Sb Sd F(cefg) #000
+    .word 0x00110006, 0x0000180C    ; 1:Sa~ F(bc)
+    .word 0x00120004, 0x40101400    ; 2:Xab5 F(c)
+    .word 0x00110004, 0x00002C0C    ; 1:Sa^ F(c)
+    .word 0x00120008, 0x10100000    ; 2:Dab0 F(d)
+    .word 0x00220008, 0x20100000, 0x02000402    ; 2:Jab0 Sc~ F(d)
+    .word 0x00220008, 0x20100C00, 0x02000002    ; 2:Jab3 Sc F(d)
+    .word 0x00230010, 0x20100C00, 0x13200000    ; 3:Jab3 Ddc0 F(e)
+    .word 0x00330020, 0x20100C00, 0x22300000, 0x0400CC34    ; 3:Jab3 Jcd0 Se^ F(f)
+    .word 0x00230010, 0x20100C00, 0x22300C00    ; 3:Jab3 Jcd3 F(e)
+    .word 0x00330028, 0x20100C00, 0x22300C00, 0x04000064    ; 3:Jab3 Jcd3 Se F(df)
+    .word 0x00330020, 0x20100C00, 0x22300C00, 0x040003E8    ; 3:Jab3 Jcd3 Se F(f)
+    .word 0x00330020, 0x90100002, 0x22300C00, 0x04000002    ; 3:Lab Jcd3 Se F(f) #00
+    .word 0x0021000C, 0x8000F064, 0x0100783C    ; 1:Ra Sb~ F(cd) #011
+    .word 0x0021000E, 0x00000002, 0x20200C00    ; 1:Sa Jac3 F(bcd)
+    .word 0x00310018, 0x0000000A, 0x21100C00, 0x22200C00    ; 1:Sa Jbb3 Jcc3 F(de)
+    .word 0x00210008, 0x00000064, 0x21200C00    ; 1:Sa Jbc3 F(d)
+    .word 0x00310030, 0x00000064, 0x21200C00, 0x0300000C    ; 1:Sa Jbc3 Sd F(ef)
+    .word 0x0021000E, 0x0000000A, 0x22200C00    ; 1:Sa Jcc3 F(bcd)
+    .word 0x0021000A, 0x0000000A, 0x22200C00    ; 1:Sa Jcc3 F(bd)
+    .word 0x0021000C, 0x0000000A, 0x0100000A    ; 1:Sa Sb F(cd) #00
+    .word 0x00210018, 0x0000000C, 0x01000004    ; 1:Sa Sb F(de)
+    .word 0x00410040, 0x0000000A, 0x0100000A, 0x22300C00, 0x24500C00    ; 1:Sa Sb Jcd3 Jef3 F(g) #00
+    .word 0x00310078, 0x00000005, 0x01000002, 0x02000002    ; 1:Sa Sb Sc F(defg) #011
+    .word 0x00310030, 0x0000000A, 0x0100000A, 0x0300000A    ; 1:Sa Sb Sd F(ef) #000
+    .word 0x0021001A, 0x00000803, 0x02000002    ; 1:Sa^ Sc F(bde)
+    .word 0x00110003, 0x50000006    ; 1:Za F(ab)
+    .word 0x00120005, 0x10100000    ; 2:Dab0 F(ac)
+    .word 0x0012000D, 0x10100000    ; 2:Dab0 F(acd)
+    .word 0x00320070, 0x20100400, 0x0200000A, 0x03000005    ; 2:Jab1 Sc Sd F(efg)
+    .word 0x00320068, 0x20100400, 0x02000032, 0x04000014    ; 2:Jab1 Sc Se F(dfg)
+    .word 0x00220008, 0x20100400, 0x02018C64    ; 2:Jab1 Sc^ F(d)
+    .word 0x00320068, 0x20100C00, 0x02000032, 0x04000014    ; 2:Jab3 Sc Se F(dfg)
+    .word 0x00220018, 0x90100010, 0x0200000A    ; 2:Lab Sc F(de)
+    .word 0x00220018, 0x9010003C, 0x0200003C    ; 2:Lab Sc F(de) #00
+    .word 0x00220008, 0x9010000C, 0x0200741E    ; 2:Lab Sc^ F(d)
+    .word 0x00320030, 0x8000F064, 0x21200800, 0x0300003C    ; 2:Ra Jbc2 Sd F(ef) #011
+    .word 0x00320010, 0x8000F064, 0x21200C00, 0x0300003C    ; 2:Ra Jbc3 Sd F(e) #011
+    .word 0x00320030, 0x80000C04, 0x21200C00, 0x03000003    ; 2:Ra Jbc3 Sd F(ef) #011
+    .word 0x00420060, 0x8000F064, 0x8100F064, 0x22300800, 0x0400003C    ; 2:Ra Rb Jcd2 Se F(fg) #01011
+    .word 0x00320030, 0x00000003, 0x20100C00, 0x21200C00    ; 2:Sa Jab3 Jbc3 F(ef)
+    .word 0x0022001C, 0x0000000A, 0x21200C00    ; 2:Sa Jbc3 F(cde)
+    .word 0x00320030, 0x00000004, 0x21200C00, 0x21300C00    ; 2:Sa Jbc3 Jbd3 F(ef)
+    .word 0x00320022, 0x00000064, 0x21300C00, 0x22300C00    ; 2:Sa Jbd3 Jcd3 F(bf)
+    .word 0x0032001C, 0x0000000A, 0x21300C00, 0x22300C00    ; 2:Sa Jbd3 Jcd3 F(cde)
+    .word 0x0022001C, 0x00000011, 0x01000017    ; 2:Sa Sb F(cde)
+    .word 0x00220028, 0x0000000A, 0x0100000A    ; 2:Sa Sb F(df) #00
+    .word 0x00320040, 0x0000000A, 0x0100000A, 0x43501000    ; 2:Sa Sb Xdf4 F(g) #00
+    .word 0x00320040, 0x00001406, 0x02001406, 0x21400C00    ; 2:Sa^ Sc^ Jbe3 F(g) #00
+    .word 0x00330060, 0x10100000, 0x20200C00, 0x22300C00    ; 3:Dab0 Jac3 Jcd3 F(fg)
+    .word 0x00330020, 0x20100000, 0x22300000, 0x04000003    ; 3:Jab0 Jcd0 Se F(f)
+    .word 0x00330060, 0x20100000, 0x22300C00, 0x0400000C    ; 3:Jab0 Jcd3 Se F(fg)
+    .word 0x00230030, 0x20100400, 0x13200000    ; 3:Jab1 Ddc0 F(ef)
+    .word 0x00230010, 0x20100C00, 0x13200400    ; 3:Jab3 Ddc1 F(e)
+    .word 0x00330060, 0x20100C00, 0x22300400, 0x0400000A    ; 3:Jab3 Jcd1 Se F(fg)
+    .word 0x004301C0, 0x20100C00, 0x22300C00, 0x0400000C, 0x0500000C    ; 3:Jab3 Jcd3 Se Sf F(ghi) #00
+    .word 0x00330020, 0x20100C00, 0x7300000A, 0x22400C00    ; 3:Jab3 Nd Jce3 F(f)
+    .word 0x004300C0, 0x8000F064, 0x21200000, 0x23400000, 0x0500003C    ; 3:Ra Jbc0 Jde0 Sf F(gh) #011
+    .word 0x004300C0, 0x8000F064, 0x21200000, 0x23400400, 0x0500003C    ; 3:Ra Jbc0 Jde1 Sf F(gh) #011
+    .word 0x004300C0, 0x8000F064, 0x8100F064, 0x23400800, 0x15200000    ; 3:Ra Rb Jde2 Dfc0 F(gh) #0101
+    .word 0x00430040, 0x8000F064, 0x8100F064, 0x23400800, 0x22500C00    ; 3:Ra Rb Jde2 Jcf3 F(g) #0101
+    .word 0x003301F8, 0x00000064, 0x01000064, 0x02000064    ; 3:Sa Sb Sc F(defghi) #000
+    .word 0x00330150, 0x0000000A, 0x0100000A, 0x0200000A    ; 3:Sa Sb Sc F(egi) #000
+    .word 0x00310024, 0x00000006, 0x12000400, 0x21300C00    ; 1:Sa Dca1 Jbd3 F(cf)
+    .word 0x00310036, 0x00000004, 0x22200C00, 0x03000007    ; 1:Sa Jcc3 Sd F(bcef)
+    .word 0x00310078, 0x00000019, 0x00000018, 0x01000019    ; 1:Sa Sa Sb F(defg) #010
+    .word 0x0021001A, 0x00000019, 0x02003018    ; 1:Sa Sc~ F(bde)
+    .word 0x00210008, 0x0000EC3C, 0x71000003    ; 1:Sa^ Nb F(d)
+    .word 0x00110002, 0x50000005    ; 1:Za F(b)
+    .word 0x0012000A, 0x10100400    ; 2:Dab1 F(bd)
+    .word 0x00120008, 0x10100400    ; 2:Dab1 F(d)
+    .word 0x00220010, 0x20100000, 0x02000005    ; 2:Jab0 Sc F(e)
+    .word 0x00320048, 0x20100000, 0x020F9FE8, 0x04002009    ; 2:Jab0 Sc^ Se^ F(dg)
+    .word 0x00520074, 0x20100C00, 0x50000003, 0x20300C00, 0x21300C00, 0x22300C00    ; 2:Jab3 Za Jad3 Jbd3 Jcd3 F(cefg)
+    .word 0x00320010, 0x80000803, 0x21200400, 0x13000000    ; 2:Ra Jbc1 Dda0 F(e)
+    .word 0x00420041, 0x8001900A, 0x8101900A, 0x22300C00, 0x04000064    ; 2:Ra Rb Jcd3 Se F(ag) #01011
+    .word 0x0032004C, 0x0000000A, 0x0100000A, 0x23500C00    ; 2:Sa Sb Jdf3 F(cdg) #00
+    .word 0x00220010, 0x00000402, 0x21200C00    ; 2:Sa~ Jbc3 F(e)
+    .word 0x0032000A, 0x50000402, 0x21200C00, 0x20200C00    ; 2:Za Jbc3 Jac3 F(bd)
+    .word 0x00330020, 0x20100000, 0x22300000, 0x04000803    ; 3:Jab0 Jcd0 Se^ F(f)
+    .word 0x004300C0, 0x8000F064, 0x21300800, 0x22400800, 0x0500003C    ; 3:Ra Jbd2 Jce2 Sf F(gh) #011
+    .word 0x00330062, 0x00000002, 0x21400C00, 0x22400C00    ; 3:Sa Jbe3 Jce3 F(bfg)
+    .word 0x00430034, 0x50000002, 0x21300C00, 0x22300C00, 0x20300C00    ; 3:Za Jbd3 Jcd3 Jad3 F(cef)
+    .word 0
+.tope 0x8200
+
+.org 0xF000, 0x4800
+cf_una:                         ; la forma con los numeros CF_W: hace las columnas, y mira si la salida es su suma ; si vale, cr_anota -> r1 = 1: con uno mayor, tampoco
+    PUSH lr
+    LD r1, r0, CF_L0            ; (los pasos de antes de donde entra el numero que cambia ya estan hechos)
+    LD r2, r1, CR_LN
+    LD r3, r1, CR_LF
+    JNZ r1, cfu_0
+    LD r2, r0, CR_NI
+    LI r3, 0
+cfu_0:
+    ST r2, r0, CR_NC
+    ST r3, r0, CR_FL
+cfu_l:
+    ST r1, r0, CF_L
+    LD r2, r0, CF_N
+    ST r2, r0, CR_LEN
+    SUB r2, r1
+    JZ r2, cfu_f
+    CALL cf_dec
+    JNZ r1, sal_x               ; (el corrimiento no llega a k)
+    LD r7, r0, CF_L             ; (queda escrito como un nivel del recorrido: lo que sigue es lo de siempre)
+    LD r1, r0, CS_KD
+    SEQI r1, KR                 ; (un cambio de base de algo que siempre es menor no hace nada: sobra)
+    JZ r1, cfu_1
+    CALL cfu_c
+    JNZ r1, sal_x
+cfu_1:
+    LD r1, r0, CS_KD
+    LI r2, CF_CJ
+    SHR r2, r1
+    ANDI r2, 1
+    SHLI r2, 12
+    OR r1, r2
+    ST r1, r7, CR_GN
+    LD r1, r0, CS_I
+    ST r1, r7, CR_PI
+    LD r1, r0, CS_J
+    ST r1, r7, CR_PJ
+    LD r1, r0, CS_K
+    ST r1, r7, CR_TK
+    LD r1, r0, CS_C
+    ST r1, r7, CR_TC
+    LD r1, r0, CR_NC
+    ST r1, r7, CR_LN
+    LD r1, r0, CR_FL
+    ST r1, r7, CR_LF
+    CALL cr_paso
+    JNZ r1, cfu_n
+    LD r1, r0, CF_L
+    ADDI r1, 1
+    JMP cfu_l
+cfu_n:
+    LD r1, r0, CS_KD            ; partir en mas de lo que hay?
+    JNZ r1, sal_0
+    CALL cfu_c
+    JMP sal_x
+cfu_f:
+    CALL cr_criba
+    JMP sal_0
+
+cfu_c:                          ; -> r1 = 1 si el numero es mayor que todo lo que hay en la columna
+    LD r1, r0, CS_I
+    LD r1, r1, CR_MX
+    LD r2, r0, CS_K
+    SLT r1, r2
+    RET
+
+cf_junta:                       ; (cr_junta) con una forma: las columnas de su suma, y las entradas que no usa ; de la ultima a la primera -> r3 = cuantas ; r1 = 0 si no son mas de 7
+    LI r3, 0
+    LD r6, r0, CR_NC
+cfj_l:
+    ADDI r6, -1                 ; r6 = columna ; r4 = cual es en la forma
+    LD r4, r0, CP_NI
+cfj_e:
+    ADDI r4, -1
+    LD r1, r4, CP_MP
+    SUB r1, r6
+    JZ r1, cfj_m
+    JNZ r4, cfj_e
+    MOV r4, r6
+    LD r1, r0, CP_N0
+    SLT r4, r1
+    JNZ r4, cfj_s               ; (una entrada que la forma no usa)
+    MOV r4, r6
+    SUB r4, r1
+    LD r1, r0, CP_NI
+    ADD r4, r1
+cfj_m:
+    LD r1, r0, CF_MA
+    SHR r1, r4
+    ANDI r1, 1
+    JZ r1, cfj_n
+cfj_s:
+    MOV r1, r6
+    MULI r1, 48
+    ADDI r1, CR_V
+    ST r1, r3, CR_PT
+    ST r6, r3, CR_ID
+    ADDI r3, 1
+cfj_n:
+    JNZ r6, cfj_l
+    MOV r1, r3                  ; (como cr_junta: hasta 7 ; CR_PT y CR_ID tienen 8 lugares, y el ultimo es para la salida)
+    SHRI r1, 3
+    RET
+
+cf_punt:                        ; (cr_punt) con una forma: cuesta decir cual, que columnas, y los numeros que cambian (1 cada uno que no) ; la suma, como siempre
+    LD r9, r0, CR_FL            ; r9 = columnas que se usan: en otro paso, o en la suma
+    SHRI r9, 16
+    LD r6, r0, CR_M
+cfp_u:
+    ADDI r6, -1
+    LD r2, r6, CR_ID
+    LI r1, 1
+    SHL r1, r2
+    OR r9, r1
+    JNZ r6, cfp_u
+    LD r7, r0, CF_N
+cfp_a:                          ; cada paso que parte
+    JZ r7, cfp_i
+    ADDI r7, -1
+    LD r1, r7, CR_GN
+    JNZ r1, cfp_a
+    LD r5, r7, CR_LN            ; r5 = la columna de su cociente
+    LD r1, r7, CR_TC
+    JNZ r1, cfp_v
+    MOV r8, r7                  ; partir lo ya partido, sin usar ningun resto, es partir una vez sola (y en un numero cualquiera): no vale
+cfp_q:
+    JZ r8, cfp_v
+    ADDI r8, -1
+    LD r1, r8, CR_GN
+    LD r2, r8, CR_TC
+    OR r1, r2
+    JNZ r1, cfp_q
+    LD r2, r8, CR_LN
+    LD r1, r7, CR_PI
+    SUB r1, r2
+    JNZ r1, cfp_q
+    MOV r1, r9
+    SHR r1, r2
+    MOV r2, r9
+    SHR r2, r5
+    OR r1, r2
+    ANDI r1, 2
+    JZ r1, sal_1
+cfp_v:                          ; con otro numero: si el cociente da solo dos valores, puede ser un corte y no algo que se repite: que pregunte mas
+    LD r1, r0, CF_NV
+    JZ r1, cfp_a
+    MULI r5, 48
+    LD r3, r5, CR_V             ; r3, r4 = los dos primeros distintos
+    MOV r4, r3
+    LD r6, r0, CR_K
+    ADD r6, r5
+cfp_w:
+    ADDI r6, -1
+    LD r1, r6, CR_V
+    MOV r2, r1
+    SUB r2, r3
+    JZ r2, cfp_x
+    MOV r2, r1
+    SUB r2, r4
+    JZ r2, cfp_x
+    MOV r2, r3
+    SUB r2, r4
+    JNZ r2, cfp_a               ; tres: bien
+    MOV r4, r1
+cfp_x:
+    MOV r1, r6
+    SUB r1, r5
+    JNZ r1, cfp_w
+    JMP sal_1
+cfp_i:
+    ST r0, r0, CR_NVI
+    LD r1, r0, CR_IX
+    CALL cr_bits
+    ST r1, r0, CR_PP
+    LD r1, r0, CF_M
+    CALL cr_bits
+    CALL cpu_mas
+    LD r7, r0, CF_NP
+cfp_l:
+    JZ r7, cfp_s
+    ADDI r7, -1
+    LD r1, r7, CF_W
+    CALL cr_num
+    LD r2, r7, CF_W
+    LD r3, r7, CF_V
+    SUB r2, r3
+    JNZ r2, cfp_c
+    LI r1, 1
+cfp_c:
+    CALL cpu_mas
+    JMP cfp_l
+
+cfp_s:                          ; una sola columna: lo que se separan las salidas ya dice el multiplicador (CR_GD), y la constante es correrla
+    LD r1, r0, CR_M
+    SEQI r1, 1
+    JZ r1, cpu_f
+    LD r1, r0, CR_PP
+    ST r1, r0, CR_PS
+    LD r1, r0, CR_MU
+    CALL cr_abs
+    LD r3, r0, CR_GD
+    MOV r2, r3
+    MOD r2, r1
+    JNZ r2, cpu_f
+    DIV r3, r1
+    MOV r1, r3
+    ADDI r1, -1
+    CALL cr_bits
+    ADDI r1, 4
+    CALL cpu_mas
+    JMP cpu_e
+
+cf_umbral:                      ; (pq_bien) con cuanto alcanza con 3 aciertos: lo que cuesta la regla mas 10 bits (en cuartos) -> r6 ; r1 = 1 si vale para esta
+    LD r1, r0, CF_HA
+    JZ r1, cfv_1
+    LD r1, r0, TK_MET
+    SEQI r1, 16
+    LD r6, r0, CF_PU
+    SHLI r6, 2
+    ADDI r6, 40
+    RET
+cfv_1:
+    LD r1, r0, TK_MET           ; (tk65: una cadena sencilla de la voraz, a 8 bits por modulo)
+    SEQI r1, 1
+    LI r5, NSLOT
+    LI r6, 40
+cfv_2:
+    ADDI r5, -1
+    LD r2, r5, P_EST
+    SEQI r2, 0
+    XORI r2, 1
+    SHLI r2, 5
+    ADD r6, r2
+    JNZ r5, cfv_2
+    RET
+str_cf1:    .str "(ya conozco esa forma: cambian los numeros)\n"
+.tope 0xF100
 
 .org 0x6100
 ; =====================================================================
@@ -25938,18 +26763,8 @@ pqb_1:
     SLTI r1, 6                  ; (con 6 aciertos seguidos tambien alcanza: si las salidas son 0 y 1, cada uno dice poco ...
     JZ r1, pqb_2
     LD r1, r0, TK_MET           ;  ... y con 3, si es una cadena sencilla: contando los escritos, 10 bits mas de lo que cuesta, a 8 por modulo)
-    SEQI r1, 1
+    CALL cf_umbral              ; tk67
     AND r4, r1
-    LI r5, NSLOT
-    LI r6, 40
-pqb_s:
-    ADDI r5, -1
-    LD r1, r5, P_EST
-    SEQI r1, 0
-    XORI r1, 1
-    SHLI r1, 5
-    ADD r6, r1
-    JNZ r5, pqb_s
     CALL pq_dice4
     LD r2, r0, TK_K
     MUL r1, r2
@@ -27796,6 +28611,7 @@ cpm_n:
     SHRI r4, 8
     ANDI r4, 3
     ST r4, r0, CP_NI
+cpm_e:                          ; (tk67: entra con r8 = cual, r4 = entradas de la forma, r2 = columnas)
     LI r5, 0
     LD r2, r0, CP_N0
 cpm_l:                          ; cada entrada, una columna distinta
@@ -28562,6 +29378,8 @@ cr_criba:                       ; las columnas que hay: la salida es una suma de
     POP lr
     RET
 cr_junta:                       ; las que entran en la cuenta (CR_PT, CR_ID), de la ultima a la primera -> r3 = cuantas ; r1 = 0 si no son mas de 7
+    LD r1, r0, CF_ON            ; tk67
+    JNZ r1, cf_junta
     LD r1, r0, CR_FL
     LD r2, r0, CR_NC
     LI r3, 0
@@ -28645,11 +29463,14 @@ crb_i:
     LD r2, r0, CR_M
     SUB r1, r2
     JNZ r1, sal_x
+    LD r1, r0, CF_ON            ; (tk67: con una forma conocida, de a uno)
+    JNZ r1, crb_j
     LD r1, r0, CR_H2
     ADDI r1, -1
     ST r1, r0, CR_H2
     SHRI r1, 31
     JZ r1, crb_i
+crb_j:
     LD r1, r0, CR_H1
     ADDI r1, 1
     ST r1, r0, CR_H1
@@ -28664,6 +29485,8 @@ crb_y:                          ; r3 = columnas en la cuenta ; la salida va desp
     ST r1, r3, CR_PT
     LD r1, r0, CR_K
     ADDI r1, -3
+    LD r2, r0, CF_ON            ; (tk67: con una forma conocida, sobra 1)
+    ADD r1, r2
     SLT r1, r3
     RET
 
@@ -28821,6 +29644,8 @@ crn_e:
 
 cr_punt:                        ; el puntaje CR_PP: cuanto cuesta decir la regla (en bits) -> r1 = 0 si vale
     PUSH lr
+    LD r1, r0, CF_ON            ; tk67
+    JNZ r1, cf_punt
     ST r0, r0, CR_NVI
     ST r0, r0, CR_PP
     ST r0, r0, CP_H
@@ -30029,6 +30854,7 @@ cri_g1:
 cri_g2:
     JNZ r9, cri_g
     SUB r8, r7
+    ST r6, r0, CR_GD            ; tk67
     LI r1, 1
     JZ r6, cri_n
     DIV r8, r6

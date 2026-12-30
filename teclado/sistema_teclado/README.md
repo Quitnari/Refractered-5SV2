@@ -1035,3 +1035,31 @@ Hasta tk65, para usar una regla otro día había que volver a escribir ejemplos.
 El ensamblador tiene una directiva nueva, `.tope`: si un bloque pasa de esa dirección, no ensambla.
 
 `./probar.sh nombre` y `./probar.sh corrige` lo muestran.
+
+## tk67: aprende la forma, no solo los números (2026-12-30)
+Si le enseñaron una cuenta, otra parecida con otros números sale con menos ejemplos y menos preguntas: prueba primero las formas que ya conoce.
+
+    (ya conozco esa forma: cambian los numeros)
+    Encontre una regla:
+       con estos pasos: b = 60*(a div 100) + a mod 100 ; c = (b + 40) div 60 ; d = (b + 40) mod 60
+       y = 100*c + d + 100
+
+- Una **forma** son los pasos de una regla del buscador de columnas, con los números libres. Las que aprende la persona van primero; después, 135 de fábrica: 131 que aprendió este mismo sistema resolviendo las tareas de los bancos viejos, y 4 puestas a mano.
+- Se prueban con sus números, con uno distinto, y con dos. La forma ya no "cuesta": con 5 ejemplos suele alcanzar.
+- Solo cuando pregunta él (menos de 9 ejemplos escritos). Con 9 o más, todo sigue igual.
+
+**Medición** (banco AU, escrito antes de implementar; la primera corrida es la ciega, y después cambié dos controles):
+| bien / mal / nada; preguntas y pasos por tarea | tk66 | tk67, primera corrida (ciega) | tk67 final |
+|---|---|---|---|
+| 30 tareas nuevas, 5 ejemplos escritos (30) | 27 / 0 / 3; 7,9; 4306 M | **29** / 0 / 1; 6,4; 2162 M | **29** / 0 / 1; 6,4; 2216 M |
+| 12 familias: la primera, 5 ejemplos (12) | 10 / 1 / 1; 8,8; 4867 M | **11** / 1 / 0; 5,7; 1097 M | **11** / 1 / 0; 5,7; 1097 M |
+| la segunda (otros números), 5 ejemplos (12) | 11 / 0 / 1; 10,7; 5421 M | **12** / 0 / 0; 6,1; 824 M | **12** / 0 / 0; 6,1; 823 M |
+| la tercera (otros números), **3 ejemplos** (12) | 9 / 3 / 0; 12,1; 4533 M | **11** / 1 / 0; 7,8; 1382 M | **10** / 2 / 0; 8,3; 1619 M |
+| las 50 del banco AS, con 12 cosas ya aprendidas (50) | 50 / 0 / 0; 6,2; 1388 M | 50 / 0 / 0; 4,8; 303 M | 50 / 0 / 0; 4,9; 309 M |
+| la persona no contesta ninguna pregunta (15) | 5 / 1 / 9; 2,0; 490 M | **10** / 2 / 3; 2,0; 225 M | **10** / 1 / 4; 2,0; 245 M |
+| una respuesta mal escrita (15) | 10 / 0 / 5; 11,3; 11613 M | 10 / 0 / 5; 10,6; 10748 M | 10 / 0 / 5; 10,5; 10754 M |
+| salidas al azar, con 12 cosas aprendidas: que no diga nada (72) | 0 / 0 / 72; 9,0; 18839 M | 0 / 0 / 72; 9,0; 19812 M | 0 / 0 / 72; 9,0; 19812 M |
+
+**Tamaño:** primer bloque 16379 de 16384 palabras (quedan 5); lo nuevo va en lugares libres (sectores 70 a 72, 89 y 95). Toca el arranque: lee 6 sectores más. No cambia lo que se guarda ni la máquina.
+
+El ensamblador acepta `.org dirección, lugar`: código que en el disco va en un lugar y corre en otro. `./probar.sh forma` lo muestra.

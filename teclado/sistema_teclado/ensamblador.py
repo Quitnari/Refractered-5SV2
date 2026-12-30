@@ -12,6 +12,7 @@ Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / 
             .salidas_cortas (desde ahí,  [LI r1, 0|1] ; POP lr ; RET  seguidos y sin etiqueta en el medio son un salto a
                 sal_x, sal_0 o sal_1, que están escritos antes en el programa: 1 palabra en vez de 3 a 4)
             .empaquetar (desde ahí, cada .str guarda 4 letras por palabra, la primera en los bits bajos; letras <= 255)
+            .org expr, lugar (lo que sigue corre en expr, pero en la imagen, y en el disco, va en lugar: lo trae el programa) [tk67]
             .tope expr (lo escrito desde el último .org no puede pasar de esa dirección: si pasa, no ensambla) [tk66]
 Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
 """
@@ -72,6 +73,7 @@ class Ensamblador:
     def __init__(self, defs=None):
         self.etq, self.equs, self.defs = {}, {}, defs or {}
         self.items = []
+        self.corr = []                  # tk67: (desde que renglon, cuanto se corre en la imagen)
         self.empaquetar = False
         self.cortas = False
         self.con_etq = set()            # direcciones con etiqueta
@@ -153,7 +155,9 @@ class Ensamblador:
                         nom, _, e = resto.partition(",")
                         self.equs[nom.strip()] = e.strip()
                     elif d == ".org":
-                        pc = self.ev(resto)
+                        e, _, lug = resto.partition(",")
+                        pc = self.ev(e)
+                        self.corr.append((len(self.items), self.ev(lug) - pc if lug.strip() else 0))
                     elif d == ".word":
                         k = len([x for x in resto.split(",") if x.strip()])
                         self.items.append((n, pc, ".word", resto))
@@ -211,23 +215,26 @@ class Ensamblador:
 
     def pasada2(self):
         img = Imagen()
-        for n, pc, op, resto in self.items:
+        corr, d = list(self.corr), 0
+        for k, (n, pc, op, resto) in enumerate(self.items):
+            while corr and corr[0][0] <= k:
+                d = corr.pop(0)[1]              # tk67: cuanto se corre en la imagen
             try:
                 if op == ".word":
                     for i, e in enumerate(x for x in resto.split(",") if x.strip()):
-                        img[pc + i] = self.ev(e) & 0xFFFFFFFF
+                        img[pc + d + i] = self.ev(e) & 0xFFFFFFFF
                 elif op == ".str":
                     for i, ch in enumerate(resto):
-                        img[pc + i] = ord(ch)
-                    img[pc + len(resto)] = 0
+                        img[pc + d + i] = ord(ch)
+                    img[pc + d + len(resto)] = 0
                 elif op == ".strp":
                     b = [ord(ch) for ch in resto] + [0]
                     b += [0] * (-len(b) % 4)
                     for i in range(0, len(b), 4):
-                        img[pc + i // 4] = b[i] | (b[i+1] << 8) | (b[i+2] << 16) | (b[i+3] << 24)
+                        img[pc + d + i // 4] = b[i] | (b[i+1] << 8) | (b[i+2] << 16) | (b[i+3] << 24)
                 else:
                     for i, w in enumerate(self.instruccion(op, resto, pc)):
-                        img[pc + i] = w
+                        img[pc + d + i] = w
             except Error as e:
                 raise Error(f"línea {n}: {e}")
         return img
@@ -256,13 +263,17 @@ class Ensamblador:
         if f == "rri":
             return [self.codificar(op, reg(args[0]), reg(args[1]), self.ev(args[2]))]
         if f == "L":
-            return [self.codificar(op, 0, 0, self.ev(args[0]) - (pc + 1))]
+            return [self.codificar(op, 0, 0, lejos(self.ev(args[0]) - (pc + 1)))]
         if f == "rL":
-            return [self.codificar(op, reg(args[0]), 0, self.ev(args[1]) - (pc + 1))]
+            return [self.codificar(op, reg(args[0]), 0, lejos(self.ev(args[1]) - (pc + 1)))]
         if f == "A":
             return [self.codificar(op, 0, 0, self.ev(args[0]))]
         if f == "R":
             return [self.codificar(op, 0, reg(args[0]), 0)]
+
+
+def lejos(d):                                   # tk67: un salto a mas de 32767 da la vuelta: la maquina cuenta las direcciones modulo 65536
+    return (d + 0x8000) % 0x10000 - 0x8000
 
 
 def main():
