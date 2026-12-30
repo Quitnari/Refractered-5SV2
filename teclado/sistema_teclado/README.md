@@ -1096,3 +1096,31 @@ Lo que sabe se junta escribiendo la cuenta con los nombres. Si le falta una part
 **Memoria:** lo nuevo (3553 palabras) se trae del disco cuando hace falta (sectores 73 a 86, corre en 0x9000). Primer bloque: 16378 de 16384 palabras. No cambia la máquina ni el ensamblador.
 
 `./probar.sh grande`, `./probar.sh cambio` y `./probar.sh armar` lo muestran.
+
+## tk69: un robot que aprende probando (2026-12-30)
+Escribiendo `robot` en la primera pregunta, ya no hace falta que nadie le enseñe: elige una fuerza, la prueba, mira cuánto avanzó, y arma la regla solo. Después le dan metas.
+
+    Meta: a 477
+    |....R.......................M...............................|
+    = 477
+    > 51 : 477
+    |............................R...............................|
+    (llegue)
+
+- **Mundo inventado** (un número): cada número es un mundo distinto, con sus números escondidos. A mitad de camino le cambian el piso sin avisarle: se da cuenta y aprende de nuevo.
+- **Mundo de verdad** (Enter): escribe lo que hace (`> 12 : `, o `> 12 3 : ` con fuerza y tiempo) y alguien le contesta cuánto avanzó. Puede ser una persona con un autito y una regla, o un programa.
+- Lo que aprende queda guardado como `avanzar`: otro día ya sabe moverse, y sirve para las cuentas grandes (`ida_y_vuelta = avanzar(a) + avanzar(b)`).
+- Aprende con lo mismo de siempre: el robot solo contesta las preguntas haciéndolas.
+
+**Medición** (banco AW, escrito antes de implementar; la semilla 1 con el primer kernel es la corrida ciega):
+
+| 24 mundos por semilla | mundos con las 8 metas de una | metas de una | pruebas antes de la primera meta | después del cambio, de una (las últimas cuatro) | otro día, sin probar nada | acciones en total (tanteando) | pasos por mundo |
+|---|---|---|---|---|---|---|---|
+| semilla 1, primera corrida (ciega) | 22 de 24 | 176 de 192 | 9,9 | 151 de 192 (85 de 96) | 86 de 96 | 784 (2252) | 2902 M |
+| semilla 1, tk69 final | 24 de 24 | 192 de 192 | 9,0 | 170 de 192 (95 de 96) | 95 de 96 | 828 (2252) | 1760 M |
+| semilla 2, tk69 final | 24 de 24 | 192 de 192 | 9,3 | 171 de 192 (96 de 96) | 96 de 96 | 836 (2256) | 3045 M |
+| semillas 3, 4 y 5, tk69 final | 72 de 72 | 576 de 576 | 9,0 | 503 de 576 (287 de 288) | 287 de 288 | 2500 (6766) | 2600 M |
+
+**Memoria:** lo nuevo (929 palabras) se trae del disco cuando se usa (sectores 87, 88 y 90 a 94, corre en 0xB400). Primer bloque: 16380 de 16384 palabras. No cambia la máquina ni el ensamblador.
+
+`./probar.sh robot`, `./probar.sh robot2` (fuerza y tiempo) y `./probar.sh cuerpo` (el mundo de verdad) lo muestran.

@@ -1,5 +1,5 @@
 --- k_v6_2.asm	2026-12-23 04:12:25.704236097 -0300
-+++ kernel.asm	2026-12-30 14:45:46.280815780 -0300
++++ kernel.asm	2026-12-30 16:30:34.794096273 -0300
 @@ -37,6 +37,15 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -398,12 +398,12 @@
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
 +.if TECLADO
-+    LD r1, r0, RV_PP
-+    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
-+    JNZ r1, cb_pz
-+.else
      LD r1, r0, RV_PP
++    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
      JNZ r1, cb_pz
++.else
++    LD r1, r0, RV_PP
++    JNZ r1, cb_pz
 +.endif
      LI r1, OP_JNZ
      JMP cb_pw
@@ -919,7 +919,7 @@
  lib_elegir:                     ; ruleta según el puntaje -> r1 = índice, o LIB_N si la biblioteca está vacía
      PUSH lr
      LI r2, 0
-@@ -8581,6 +9154,12946 @@
+@@ -8581,6 +9154,12950 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -1282,8 +1282,10 @@
 +    POP lr
 +    RET
 +
-+tk_linea:                       ; lee una línea (eco, Backspace) -> r1 = largo, o 0xFFFFFFFF si se cerró la entrada
++tk_linea:                       ; (tk69: con el robot prendido, contesta el) lee una línea (eco, Backspace) -> r1 = largo, o 0xFFFFFFFF si se cerró la entrada
 +    PUSH lr
++    LD r1, r0, RB_ON            ; tk69
++    JNZ r1, RB_TAL
 +    LI r1, 0
 +    ST r1, r0, TK_LEN
 +tl_l:
@@ -1492,6 +1494,7 @@
 +    LI r1, str_tk3
 +    CALL puts
 +    CALL tk_linea
++rb_s1:
 +    MOV r2, r1
 +    ADDI r2, 1
 +    JZ r2, tk_eof
@@ -1608,6 +1611,7 @@
 +    CALL puts
 +tk_ok3:
 +    CALL tk_linea
++rb_s2:
 +    MOV r2, r1
 +    ADDI r2, 1
 +    JZ r2, tk_eof
@@ -13866,7 +13870,7 @@
  estado_inicial:
      PUSH lr
      LI r1, 0
-@@ -8713,6 +22226,7 @@
+@@ -8713,6 +22230,7 @@
      CALL putnl
      POP lr
      RET
@@ -13874,7 +13878,7 @@
  
  imprimir_cadena:                ; muestra los módulos activos
      PUSH lr
-@@ -8738,6 +22252,31 @@
+@@ -8738,6 +22256,31 @@
  
  imprimir_modulo:                ; r1 = slot
      PUSH lr
@@ -13906,7 +13910,7 @@
      ST r1, r0, V_TMP
      LD r2, r1, P_NC
      SEQI r2, 6
-@@ -8780,9 +22319,26 @@
+@@ -8780,9 +22323,26 @@
      SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
      SEQI r3, 27
      OR r3, r4
@@ -13933,7 +13937,7 @@
  im_ol:
      LD r2, r1, P_NC
      SEQI r2, 13
-@@ -9080,15 +22636,18 @@
+@@ -9080,15 +22640,18 @@
  
  put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
      PUSH lr
@@ -13952,7 +13956,7 @@
      JMP pp_f
  pp_p:
      LI r1, str_pieza
-@@ -9104,10 +22663,12 @@
+@@ -9104,10 +22667,12 @@
      CALL putn
      LI r1, str_cp
      CALL puts
@@ -13965,7 +13969,7 @@
  imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
      PUSH lr
      LI r1, 0
-@@ -9140,6 +22701,7 @@
+@@ -9140,6 +22705,7 @@
  ib2_f:
      POP lr
      RET
@@ -13973,7 +13977,7 @@
  
  put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
      PUSH lr
-@@ -9178,6 +22740,7 @@
+@@ -9178,6 +22744,7 @@
      LD r1, r2, ALUNOMBRES
      RET
  
@@ -13981,7 +13985,7 @@
  imprimir_resumen:
      PUSH lr
      LI r1, str_res
-@@ -9324,6 +22887,7 @@
+@@ -9324,6 +22891,7 @@
      CALL imprimir_biblioteca
      POP lr
      RET
@@ -13989,7 +13993,7 @@
  
  ; =====================================================================
  ;  DATOS
-@@ -9361,12 +22925,15 @@
+@@ -9361,12 +22929,15 @@
  ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
  BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
  .endif
@@ -14005,7 +14009,7 @@
  MISIONES:
      .word mi_0, 1, 5, 2
      .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +23293,9 @@
+@@ -9726,6 +23297,9 @@
      .word 0,0,0,0,0,0,0,0,0,0,0,0
      .word 0,0,0,0,0,0,0,0
  
@@ -14015,7 +14019,7 @@
  
  .else
  .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9767,6 +23337,7 @@
+@@ -9767,6 +23341,7 @@
  s_div: .str "DIV"
  s_slt: .str "SLT"
  s_seq: .str "SEQ"
@@ -14023,7 +14027,7 @@
  k_0: .str "nuevo"
  k_1: .str "ajustar-k"
  k_2: .str "cambiar-op"
-@@ -9783,6 +23354,7 @@
+@@ -9783,6 +23358,7 @@
  k_13: .str "selector-nuevo"
  k_14: .str "retocar-selector"
  k_15: .str "voraz-exhaustivo"
@@ -14031,7 +14035,7 @@
  m_1: .str "tamaño inválido"
  m_2: .str "instrucción no permitida"
  m_3: .str "usa un registro prohibido"
-@@ -9814,6 +23386,7 @@
+@@ -9814,6 +23390,7 @@
  n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
  n_bguarda2:.str "guarda que salta a mitad del cuerpo"
  .ifnot MODO
@@ -14039,7 +14043,7 @@
  mi_0: .str "y = 3x + 7"
  mi_1: .str "y = x*x + x"
  mi_2: .str "y = 2*x*x"
-@@ -9836,6 +23409,7 @@
+@@ -9836,6 +23413,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
@@ -14047,7 +14051,7 @@
  str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
  str_at:     .str "-- autotest del verificador --\n"
  str_ok:     .str "  [ok]    "
-@@ -9843,6 +23417,7 @@
+@@ -9843,6 +23421,7 @@
  str_flecha: .str " -> "
  str_acept:  .str "aceptado"
  str_rech:   .str "rechazado: "
@@ -14055,7 +14059,7 @@
  str_cnd:    .str "módulo condicional ("
  str_cnd2:   .str " instrucciones, c7 = cond ? A : ..., verificado)"
  str_cel:    .str "  diagnóstico por celda (aciertos en los últimos intentos):"
-@@ -9878,6 +23453,7 @@
+@@ -9878,6 +23457,7 @@
  str_flecha2:.str " -> "
  str_op:     .str " | retoque "
  str_slot2:  .str " | slot "
@@ -14063,7 +14067,7 @@
  str_slot:   .str "   slot "
  str_dp:     .str ": "
  str_a:      .str " -> c"
-@@ -9890,6 +23466,7 @@
+@@ -9890,6 +23470,7 @@
  str_min:    .str "selector: mín("
  str_coma:   .str ", "
  str_a2:     .str ") -> c"
@@ -14071,7 +14075,7 @@
  str_pok:    .str "   [prueba superada]"
  str_r3b:    .str "  soluciones descartadas por fallar la prueba (memorizaban): "
  str_pieza:  .str "   pieza "
-@@ -9912,6 +23489,7 @@
+@@ -9912,6 +23493,7 @@
  str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
  str_niv:    .str "nivel "
  str_acum:   .str "acumulador: c7 "
@@ -14079,7 +14083,7 @@
  .ifnot MODO
  str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
  str_lev2:   .str " palabras"
-@@ -9919,6 +23497,7 @@
+@@ -9919,6 +23501,7 @@
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
  .endif
@@ -14087,7 +14091,7 @@
  str_no:     .str "NO "
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_bf1:    .str "bucle filtrado: acc="
-@@ -9940,3 +23519,12975 @@
+@@ -9940,3 +23523,13945 @@
  str_r3:     .str "  propuestas rechazadas por el verificador: "
  str_r4:     .str "  misiones cumplidas: "
  str_r5:     .str "  pesos aprendidos: "
@@ -15658,6 +15662,7 @@
 +mi_linea:                       ; (tk_pr) lee la entrada ; usando una que ya sabia, "no" es que lo ultimo estaba mal
 +    PUSH lr
 +    CALL tk_linea
++rb_s4:
 +    LD r2, r0, TK_LEN
 +    SEQI r2, 0
 +    LD r3, r0, MI_US
@@ -15680,6 +15685,7 @@
 +    LI r1, str_mi8
 +    CALL puts
 +    CALL tk_linea
++rb_s5:
 +    ADDI r1, 1
 +    JZ r1, tk_eof
 +    CALL tk_numeros
@@ -15745,6 +15751,7 @@
 +    LI r1, str_mi10
 +    CALL puts
 +    CALL tk_linea
++rb_s6:
 +    ADDI r1, 1
 +    JZ r1, mif_e
 +    CALL mi_lee
@@ -16274,6 +16281,8 @@
 +    LI r4, MG_NS
 +    JMP mi_disco
 +mg_pide:                        ; (tk_pr) corrigiendo una parte de una grande: cuando ya sale, no pide mas entradas: la guarda, y vuelve a la grande
++    LD r1, r0, RB_ON            ; (tk69: el robot no necesita que le pidan)
++    JNZ r1, pqa_x
 +    ST r0, r0, MG_NU
 +    LD r1, r0, MG_VU
 +    JZ r1, mi_pide
@@ -16867,7 +16876,25 @@
 +    PUSH lr
 +    CALL mi_busca
 +    POP lr
-+    JZ r1, ovp_r
++    JNZ r1, ovb_r
++    LIW r2, 0x6F626F72          ; tk69: no la sabe ; es "robot"?
++    LD r3, r0, MI_T
++    SUB r2, r3
++    JNZ r2, ovp_r
++    LD r2, r0, MI_T+1
++    SEQI r2, 116
++    JZ r2, ovp_r
++    LI r1, 1                    ; (sectores 87, 88 y 90 a 94)
++    LI r2, 87
++    LI r3, 0xB400
++    LI r4, 2
++    CALL mi_disco
++    LI r2, 90
++    LI r3, 0xB600
++    LI r4, 5
++    CALL mi_disco
++    JMP rb_empieza
++ovb_r:
 +    LD r2, r0, MI_BO
 +    JNZ r2, ovp_r
 +    LD r2, r6, 7
@@ -16899,6 +16926,7 @@
 +    LI r1, str_ov1
 +    CALL puts
 +    CALL tk_linea
++rb_s7:
 +    MOV r3, r1
 +    ADDI r1, 1
 +    JZ r1, ovf_c
@@ -18093,6 +18121,9 @@
 +
 +; ---- "no": que parte esta mal? -------------------------------------------------
 +mg_no:
++    LD r1, r0, MG_NO            ; (tk69: una armada sin nombre (se llama y): para corregirla, primero que lo tenga)
++    SEQI r1, 121
++    JNZ r1, mee_c
 +    LI r1, str_mi8
 +    CALL puts
 +    CALL tk_linea
@@ -18425,6 +18456,7 @@
 +    LI r1, str_mgl
 +    CALL puts
 +    CALL tk_linea
++rb_s8:
 +    ADDI r1, 1
 +    JZ r1, tk_eof
 +    CALL mg_numeros
@@ -18452,6 +18484,7 @@
 +    ST r5, r6, -1
 +    LI r1, str_ofb
 +    CALL puts
++    ST r0, r0, TK_NT            ; (tk69: los reservados eran de los de antes)
 +    LI sp, 0x7FFF               ; (no vuelve: sigue modo_teclado)
 +    LD r1, r0, TK_K
 +    SLTI r1, 3
@@ -20263,6 +20296,946 @@
 +str_med:    .str "(todavia no estoy seguro)\n"
 +.tope 0x9E00                    ; (lo que se trae: MG_NS sectores)
 +
++; =====================================================================
++;  tk69: EL ROBOT.  Aprende como se mueve probando: elige una fuerza, la hace, mide cuanto avanzo, y arma la regla con lo de siempre.
++;  Todo lo que el sistema le preguntaria a una persona ("Cuanto da con 37?", "con 37 me da 720. Esta bien?") lo contesta el, haciendolo.
++;  Despues le dan metas: da vuelta la regla (que fuerza queda mas cerca?), la hace, y si no paso lo que esperaba es que algo cambio: lo
++;  corrige solo, volviendo a probar cosas de antes para saber si siguen igual.
++;     El mundo puede ser de verdad (el robot dice "> 12 : " y alguien, o algo, le contesta cuanto avanzo) o uno inventado aca, con numeros
++;  que el robot no mira (solo rb_mundo los lee).
++;     Se trae del disco (sectores 87, 88 y 90 a 94) a 0xB400 cada vez que hace falta, como lo de tk68: una busqueda lo puede pisar.
++; =====================================================================
++.equ RB,       0x5E0A           ; (20 palabras que no pisa ninguna busqueda)
++.equ RB_ON,    0x5E0A           ; 1 = tk_linea la contesta el robot
++.equ RB_N,     0x5E0B           ; perillas (1 = fuerza ; 2 = fuerza y tiempo), y hasta donde llega cada una
++.equ RB_T1,    0x5E0C
++.equ RB_T2,    0x5E0D
++.equ RB_R,     0x5E0E           ; lo que falta para llegar
++.equ RB_GO,    0x5E0F           ; 1 = tiene una meta
++.equ RB_P,     0x5E10           ; 1 = ya eligio que hacer, y falta hacerlo
++.equ RB_X,     0x5E11           ; la accion (2), lo que espera, y lo que paso
++.equ RB_Y,     0x5E13
++.equ RB_D,     0x5E14
++.equ RB_AC,    0x5E15           ; acciones de esta meta
++.equ RB_TR,    0x5E16           ; 1 = la primera vez no le salio: prueba con mas
++.equ RB_W,     0x5E17           ; 0 = el mundo es de verdad ; 1 = inventado: k, r, c, j (solo los usa rb_mundo)
++.equ RB_WK,    0x5E18
++.equ RB_WR,    0x5E19
++.equ RB_WC,    0x5E1A
++.equ RB_WJ,    0x5E1B
++.equ RB_NM,    0x5E1C           ; metas que lleva
++.equ RB_SE,    0x5E1D           ; (inventado) el azar
++.equ RB_PO,    0xEFF0           ; (inventado) donde esta, donde esta la marca, y lo que mide el pasillo
++.equ RB_MA,    0xEFF1
++.equ RB_LA,    0xEFF2
++.equ RB_TAL,   0x5AE8           ; el talon: lo que queda siempre en memoria (tk_linea salta ahi)
++.equ RB_GUA,   0x9E00           ; lo que tiene que quedar cuando empieza de nuevo sin apagar (ov_rein no lo borra)
++.equ RB_MAG,   0x524F424F
++.equ RB_B,     0xBB00           ; (elegir) lo mejor hasta ahora: a cuanto queda, con que, y lo que espera
++.equ RB_BX,    0xBB01
++.equ RB_BY,    0xBB03
++.equ RB_MET,   12               ; (inventado) metas, y en cual cambia el piso
++.equ RB_CAM,   7
++.org 0xB400, 0x5700
++rb_contesta:                    ; (rb_talon) la vuelta de tk_linea, en la pila, dice que se pregunto
++    LD r1, sp, 0
++    LI r2, rb_tab
++rbc_l:
++    LD r3, r2, 0
++    JZ r3, rb_nada
++    SUB r3, r1
++    JZ r3, rbc_s
++    ADDI r2, 2
++    JMP rbc_l
++rbc_s:
++    LD r1, r2, 1
++    JR r1
++rb_tab:     .word rb_s1, rb_ej, rb_s2, rb_bien, rb_s3, rb_cuanto, rb_s4, rb_usar, rb_s5, rb_dio, rb_s6, rb_nombre, rb_s7, rb_otra, rb_s8, rb_sigue, 0
++rb_nada:                        ; Enter
++    ST r0, r0, TK_LEN
++rb_finv:                        ; la linea esta en TKB: se ve
++    LI r7, 0
++rbv_l:
++    LD r1, r0, TK_LEN
++    SUB r1, r7
++    JZ r1, rbv_f
++    LD r1, r7, TKB
++    CALL putc
++    ADDI r7, 1
++    JMP rbv_l
++rbv_f:
++    CALL putnl
++rb_fin:                         ; (no se ve)
++    LD r1, r0, TK_LEN
++    POP lr
++    RET
++rb_eof:
++    LIW r1, 0xFFFFFFFF
++    POP lr
++    RET
++
++rb_num:                         ; r1 = numero: al final de la linea, con un espacio si ya hay algo
++    LD r3, r0, TK_LEN
++    JZ r3, rbn_0
++    LI r2, 32
++    ST r2, r3, TKB
++    ADDI r3, 1
++rbn_0:
++    LI r4, 10000
++    LI r5, 0                    ; r5 = 0: todavia no salio ninguna cifra
++rbn_l:
++    MOV r2, r1
++    DIV r2, r4
++    OR r5, r2
++    JNZ r5, rbn_1
++    MOV r6, r4
++    SEQI r6, 1
++    JZ r6, rbn_2
++rbn_1:
++    MOV r6, r2
++    ADDI r6, 48
++    ST r6, r3, TKB
++    ADDI r3, 1
++rbn_2:
++    MUL r2, r4
++    SUB r1, r2
++    DIVI r4, 10
++    JNZ r4, rbn_l
++    ST r3, r0, TK_LEN
++    RET
++rb_texto:                       ; r1 = texto -> la linea, y se ve
++    CALL rb_pone
++    JMP rb_finv
++rb_pone:                        ; r1 = texto -> TKB, TK_LEN
++    LI r3, 0
++rbp_l:
++    MOV r4, r3
++    SHRI r4, 2
++    ADD r4, r1
++    LD r4, r4, 0
++    MOV r5, r3
++    ANDI r5, 3
++    SHLI r5, 3
++    SHR r4, r5
++    ANDI r4, 255
++    JZ r4, rbp_f
++    ST r4, r3, TKB
++    ADDI r3, 1
++    JMP rbp_l
++rbp_f:
++    ST r3, r0, TK_LEN
++    RET
++
++; ---- hacer algo, y mirar que paso -----------------------------------------
++rb_hace:                        ; la accion RB_X -> RB_D = r1 = cuanto avanzo ; RB_ON = 0 si se cerro la entrada
++    PUSH lr
++rbh_0:
++    LI r1, str_rb1
++    CALL puts
++    LD r1, r0, RB_X
++    CALL putn
++    LD r1, r0, RB_N
++    SEQI r1, 1
++    JNZ r1, rbh_1
++    CALL putsp
++    LD r1, r0, RB_X+1
++    CALL putn
++rbh_1:
++    LI r1, str_rb2
++    CALL puts
++    LD r1, r0, RB_W
++    JNZ r1, rbh_w
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, rbh_f
++    JZ r7, rbh_0                ; (un Enter solo: pregunta de nuevo)
++    JMP rbh_f
++rbh_w:
++    CALL rb_mundo
++    PUSH r1
++    CALL putn
++    CALL putnl
++    POP r1
++rbh_f:
++    ST r1, r0, RB_D
++    POP lr
++    RET
++rb_lee:                         ; una linea de verdad -> r1 = el numero, r7 = cuantos vinieron ; RB_ON = 0 si se cerro la entrada
++    PUSH lr
++    ST r0, r0, RB_ON
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, sal_x
++    LI r1, 1
++    ST r1, r0, RB_ON
++    CALL tk_numeros
++    LD r7, r0, TK_CNT
++    LD r1, r0, TKN
++    POP lr
++    RET
++
++; ---- lo que contesta ------------------------------------------------------
++rb_ej:                          ; "Ejemplo n": las primeras fuerzas, repartidas ; despues, Enter
++    LD r7, r0, TK_K
++    LD r1, r0, RB_TR
++    SHLI r1, 2
++    ADDI r1, 5
++    MOV r2, r7
++    SLT r2, r1
++    JZ r2, rb_nada
++    LD r1, r7, rb_pl1
++    LD r2, r0, RB_T1
++    CALL rb_parte
++    ST r1, r0, RB_X
++    LD r1, r7, rb_pl2
++    LD r2, r0, RB_T2
++    CALL rb_parte
++    ST r1, r0, RB_X+1
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    ST r0, r0, TK_LEN
++    LD r1, r0, RB_X
++    CALL rb_num
++    LD r1, r0, RB_N
++    SEQI r1, 1
++    JNZ r1, rbj_1
++    LD r1, r0, RB_X+1
++    CALL rb_num
++rbj_1:
++    LD r1, r0, RB_D
++    CALL rb_num
++    JMP rb_fin
++rb_parte:                       ; r1 / 16 de r2, y al menos 1
++    MUL r1, r2
++    SHRI r1, 4
++    JNZ r1, rbj_2
++    LI r1, 1
++rbj_2:
++    RET
++rb_pl1:     .word 2, 5, 8, 12, 16, 3, 6, 10, 14
++rb_pl2:     .word 3, 12, 6, 9, 16, 5, 14, 8, 2
++
++rb_bien:                        ; "con X me da Y. Esta bien?"
++    LD r1, r0, CH+7
++    ST r1, r0, RB_Y
++    CALL rb_pide
++    JNZ r1, rb_nose
++rbb_1:
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    LD r2, r0, RB_Y
++    SUB r1, r2
++    JNZ r1, rb_da
++    ST r0, r0, TK_LEN           ; si
++    JMP rb_fin
++rb_cuanto:                      ; "Cuanto da con X?": todavia no hay regla ; si ve donde cambia, prueba ahi en vez de en X
++    CALL rb_mejor
++    CALL rb_pide
++    JNZ r1, rb_nose
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++rb_da:                          ; lo que paso ("Cuanto tenia que dar?")
++    ST r0, r0, TK_LEN
++    LD r1, r0, RB_D
++    CALL rb_num
++    JMP rb_fin
++rb_dio:                         ; ("Cuanto tenia que dar?": se ve)
++    ST r0, r0, TK_LEN
++    LD r1, r0, RB_D
++    CALL rb_num
++    JMP rb_finv
++rb_nose:
++    LI r1, str_rb3
++    JMP rb_texto
++rb_pide:                        ; la entrada que eligio el sistema (PQ_Q) -> RB_X ; r1 = 0 si las perillas llegan hasta ahi
++    LD r1, r0, PQ_Q
++    ST r1, r0, RB_X
++    LD r2, r0, RB_T1
++    SLT r2, r1
++    LD r1, r0, PQ_Q+1
++    ST r1, r0, RB_X+1
++    LD r3, r0, RB_T2
++    SLT r3, r1
++    LD r1, r0, RB_N
++    ADDI r1, -1
++    AND r1, r3
++    OR r1, r2
++    RET
++rb_sigue:                       ; "Y lo que me ensenaste antes, sigue igual? con X me da Y": lo hace de nuevo, con el que esta mas cerca de lo que fallo
++    CALL rb_cerca
++    LD r1, r7, 0
++    ST r1, r0, RB_X
++    LD r1, r7, 1
++    ST r1, r0, RB_X+1
++    LD r1, r0, RB_N
++    ADD r7, r1
++    LD r1, r7, 0
++    ST r1, r0, RB_Y
++    JMP rbb_1
++rb_nombre:                      ; "Como se llama?"
++    LI r1, str_rb4
++    JMP rb_texto
++rb_otra:                        ; "Otra cosa?": ya sabe (o no le salio) ; empieza de nuevo sin apagar, y sigue
++    LIW r1, RB_MAG
++    ST r1, r0, RB_GUA
++    LI r1, RB
++    LI r2, RB_GUA+1
++    LI r3, 20
++    CALL copiar
++    LI r1, RB_PO
++    LI r2, RB_GUA+21
++    LI r3, 3
++    CALL copiar
++    LI r1, str_rb5
++    JMP rb_texto
++
++rb_usar:                        ; usando lo que aprendio: hace lo que eligio, y elige lo que sigue
++    LD r1, r0, MI_US
++    JZ r1, rb_nada              ; ("Probame": nada, ya esta seguro)
++    LD r1, r0, RB_P
++    JZ r1, rbu_m
++    ST r0, r0, RB_P
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    LD r2, r0, RB_AC
++    ADDI r2, 1
++    ST r2, r0, RB_AC
++    LD r2, r0, RB_R             ; lo que falta (si se paso, vuelve)
++    SUB r2, r1
++    MOV r3, r2
++    SHRI r3, 31
++    JZ r3, rbu_1
++    LI r3, 0
++    SUB r3, r2
++    MOV r2, r3
++rbu_1:
++    ST r2, r0, RB_R
++    CALL rb_mueve
++    LD r1, r0, RB_D
++    LD r2, r0, RB_Y
++    SUB r1, r2
++    JZ r1, rbu_m
++    LI r1, str_rb6              ; no paso lo que esperaba
++    JMP rb_texto
++rbu_m:
++    LD r1, r0, RB_GO
++    JNZ r1, rbu_e
++rbu_g:
++    CALL rb_meta
++    JNZ r1, rbu_e
++    ST r0, r0, RB_ON            ; no hay mas metas
++    JMP rb_nada
++rbu_e:
++    LD r1, r0, RB_AC
++    SLTI r1, 6
++    JZ r1, rbu_c
++    CALL rb_elige
++    JZ r1, rbu_a
++rbu_c:                          ; llego, o mas cerca no puede
++    ST r0, r0, RB_GO
++    LD r1, r0, RB_R
++    JZ r1, rbu_l
++    LI r1, str_rb7
++    CALL puts
++    LD r1, r0, RB_R
++    CALL putn
++    LI r1, str_rb8
++    CALL puts
++    JMP rbu_g
++rbu_l:
++    LI r1, str_rb9
++    CALL puts
++    JMP rbu_g
++rbu_a:
++    LI r1, 1
++    ST r1, r0, RB_P
++    ST r0, r0, TK_LEN
++    LD r1, r0, RB_X
++    CALL rb_num
++    LD r1, r0, RB_N
++    SEQI r1, 1
++    JNZ r1, rb_fin
++    LD r1, r0, RB_X+1
++    CALL rb_num
++    JMP rb_fin
++
++rb_elige:                       ; da vuelta la regla: la accion que queda mas cerca de lo que falta -> RB_X, RB_Y ; r1 = 0 si alguna mejora
++    PUSH lr
++    LD r1, r0, RB_R             ; (no hacer nada queda a RB_R)
++    ST r1, r0, RB_B
++    LI r1, 1
++    ST r1, r0, PQ_X
++    ST r1, r0, PQ_X+1
++rbe_l:
++    CALL pq_corre
++    MOV r4, r1
++    LD r2, r0, RB_R
++    SUB r1, r2
++    MOV r3, r1
++    SHRI r3, 31
++    JZ r3, rbe_1
++    LI r3, 0
++    SUB r3, r1
++    MOV r1, r3
++rbe_1:
++    MOV r3, r1
++    LD r2, r0, RB_NM            ; (si varias quedan igual: una meta la primera, otra la ultima ; no quedarse siempre con lo mismo)
++    ANDI r2, 1
++    LD r5, r0, RB_B
++    ADD r2, r5
++    SLT r3, r2
++    JZ r3, rbe_2
++    ST r1, r0, RB_B
++    ST r4, r0, RB_Y
++    LD r1, r0, PQ_X
++    ST r1, r0, RB_X
++    LD r1, r0, PQ_X+1
++    ST r1, r0, RB_X+1
++rbe_2:
++    LD r1, r0, PQ_X
++    ADDI r1, 1
++    ST r1, r0, PQ_X
++    LD r2, r0, RB_T1
++    SLT r2, r1
++    JZ r2, rbe_l
++    LI r1, 1
++    ST r1, r0, PQ_X
++    LD r1, r0, PQ_X+1
++    ADDI r1, 1
++    ST r1, r0, PQ_X+1
++    LD r2, r0, RB_T2            ; (con una sola perilla, 0)
++    SLT r2, r1
++    JZ r2, rbe_l
++    LD r1, r0, RB_B
++    LD r2, r0, RB_R
++    SEQ r1, r2
++    POP lr
++    RET
++
++rb_meta:                        ; -> r1 = 1 y RB_R = a que distancia esta la marca ; 0 = no hay mas
++    PUSH lr
++    ST r0, r0, RB_AC
++    LI r1, 1
++    ST r1, r0, RB_GO
++    LD r1, r0, RB_NM
++    ADDI r1, 1
++    ST r1, r0, RB_NM
++    LD r2, r0, RB_W
++    JNZ r2, rb_marca
++    LI r1, str_rba
++    CALL puts
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, sal_0
++    ST r1, r0, RB_R
++    MOV r1, r7
++    SEQI r1, 1
++    POP lr
++    RET
++
++rb_empieza:                     ; (ov_busca) escribio "robot"
++    LI r1, 0xB600               ; el talon, a su lugar
++    LI r2, RB_TAL
++    LI r3, 24
++    CALL copiar
++    LD r1, r0, RB_GUA
++    LIW r2, RB_MAG
++    SUB r1, r2
++    JNZ r1, rbi_n
++    ST r0, r0, RB_GUA           ; sigue con lo que estaba haciendo
++    LI r1, RB_GUA+1
++    LI r2, RB
++    LI r3, 20
++    CALL copiar
++    LI r1, RB_GUA+21
++    LI r2, RB_PO
++    LI r3, 3
++    CALL copiar
++    JMP rbi_u
++rbi_n:
++    LI r1, str_rbb
++    CALL puts
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, tk_eof
++    JNZ r7, rb_inventa
++    LI r1, str_rbc
++    CALL puts
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, tk_eof
++    MOV r2, r1
++    ADDI r2, -1
++    SLTI r2, 2
++    JZ r2, rbi_n
++    ST r1, r0, RB_N
++    LI r1, str_rbd
++    CALL puts
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, tk_eof
++    ST r1, r0, RB_T1
++    LD r1, r0, RB_N
++    SUB r7, r1
++    JNZ r7, rbi_n
++    ADDI r1, -1
++    LD r2, r0, TKN+1
++    MUL r2, r1
++    ST r2, r0, RB_T2
++rbi_u:                          ; ya sabe moverse?
++    LI r1, 1
++    ST r1, r0, RB_ON
++    LI r1, str_rb4
++    CALL rb_pone
++    CALL mi_lee
++    CALL mi_busca
++    JZ r1, rbi_a
++    LD r1, r6, 7
++    LD r2, r0, RB_N
++    SUB r1, r2
++    JNZ r1, rbi_a
++    ST r0, r0, RB_NM
++    JMP mi_usa
++rbi_a:                          ; no: a probar
++    LD r1, r0, RB_NM            ; (ya probo: con mas, una vez)
++    JZ r1, rbi_1
++    LD r1, r0, RB_TR
++    JNZ r1, rbi_x
++    LI r1, 1
++    ST r1, r0, RB_TR
++rbi_1:
++    LI r1, 1
++    ST r1, r0, RB_NM
++    LI r1, str_rbe
++    CALL puts
++    LD r1, r0, RB_N
++    ST r1, r0, TKN
++    JMP tk_pn3
++rbi_x:
++    ST r0, r0, RB_ON
++    LI r1, str_rbf
++    CALL puts
++    JMP tk_pq
++.tope 0xB600
++.org RB_TAL, 0x5A00             ; (en el disco va primero en esta parte ; rb_empieza lo copia a su lugar)
++rb_talon:                       ; (tk_linea, con RB_ON) trae el robot, y que conteste
++    LI r1, 1
++    LI r2, 87
++    LI r3, 0xB400
++    LI r4, 2
++    CALL mi_disco
++    LI r2, 90
++    LI r3, 0xB600
++    LI r4, 5
++    CALL mi_disco
++    JMP rb_contesta
++.tope 0x5B00
++.org 0xB618, 0x5A18
++; ---- el mundo inventado ----------------------------------------------------
++rb_mundo:                       ; cuanto avanza de verdad con RB_X: (k * fuerza - r, y si no llega nada) * tiempo / c + j ; es lo unico que lee k, r, c, j
++    LD r1, r0, RB_X
++    LD r2, r0, RB_WK
++    MUL r1, r2
++    LD r2, r0, RB_WR
++    MOV r3, r1
++    SLT r3, r2
++    JNZ r3, rbw_0
++    SUB r1, r2
++    LD r3, r0, RB_N
++    SEQI r3, 1
++    JNZ r3, rbw_1
++    LD r2, r0, RB_X+1
++    MUL r1, r2
++rbw_1:
++    LD r2, r0, RB_WC
++    DIV r1, r2
++    LD r2, r0, RB_WJ
++    ADD r1, r2
++    RET
++rbw_0:
++    LI r1, 0
++    RET
++rb_azar:                        ; -> r1 = 0 .. 32767
++    LD r1, r0, RB_SE
++    LIW r2, 1103515245
++    MUL r1, r2
++    ADDI r1, 12345
++    ST r1, r0, RB_SE
++    SHRI r1, 16
++    ANDI r1, 0x7FFF
++    RET
++rb_inventa:                     ; r1 = numero: un mundo distinto con cada uno
++    ST r1, r0, RB_SE
++    LI r1, 1
++    ST r1, r0, RB_W
++    ST r1, r0, RB_WC
++    ST r1, r0, RB_N
++    ST r0, r0, RB_WR
++    ST r0, r0, RB_WJ
++    ST r0, r0, RB_T2
++    LI r1, 60
++    ST r1, r0, RB_T1
++    CALL rb_azar
++    MODI r1, 9
++    ADDI r1, 3
++    ST r1, r0, RB_WK
++    CALL rb_azar
++    MOV r7, r1
++    MODI r7, 5
++    CALL rb_azar
++    MOV r2, r7
++    SEQI r2, 1
++    JZ r2, rbo_2
++    MODI r1, 40                 ; roce
++    ADDI r1, 5
++    ST r1, r0, RB_WR
++rbo_2:
++    MOV r2, r7
++    SEQI r2, 2
++    JZ r2, rbo_3
++    MODI r1, 5                  ; una reduccion
++    ADDI r1, 3
++    ST r1, r0, RB_WC
++rbo_3:
++    MOV r2, r7
++    SEQI r2, 3
++    JZ r2, rbo_4
++    MODI r1, 30                 ; arranca de golpe
++    ADDI r1, 3
++    ST r1, r0, RB_WJ
++rbo_4:
++    MOV r2, r7
++    SEQI r2, 4
++    JZ r2, rbo_5
++    MODI r1, 16                 ; fuerza y tiempo, con roce
++    ADDI r1, 3
++    ST r1, r0, RB_WR
++    LI r1, 2
++    ST r1, r0, RB_N
++    LI r1, 40
++    ST r1, r0, RB_T1
++    LI r1, 12
++    ST r1, r0, RB_T2
++rbo_5:
++    LD r1, r0, RB_T1            ; el pasillo: el doble de lo mas que llega ; empieza en el medio
++    ST r1, r0, RB_X
++    LD r1, r0, RB_T2
++    ST r1, r0, RB_X+1
++    CALL rb_mundo
++    ST r1, r0, RB_PO
++    ST r1, r0, RB_MA
++    ADD r1, r1
++    ST r1, r0, RB_LA
++    JMP rbi_u
++rb_marca:                       ; (rb_meta, con un mundo inventado ; r1 = cual)
++    MOV r2, r1
++    SEQI r2, RB_CAM
++    JZ r2, rbk_1
++    CALL rb_azar
++    MODI r1, 3
++    ADDI r1, 2
++    LD r2, r0, RB_WK
++    ADD r2, r1
++    ST r2, r0, RB_WK
++    LI r1, str_rbg
++    CALL puts
++    LD r1, r0, RB_NM
++rbk_1:
++    SLTI r1, RB_MET+1
++    JZ r1, sal_x
++rbk_2:
++    CALL rb_azar
++    LD r2, r0, RB_T1
++    MOD r1, r2
++    ADDI r1, 1
++    ST r1, r0, RB_X
++    CALL rb_azar
++    LD r2, r0, RB_T2
++    MOD r1, r2
++    ADDI r1, 1
++    ST r1, r0, RB_X+1
++    CALL rb_mundo
++    JZ r1, rbk_2
++    LD r2, r0, RB_LA
++    SHRI r2, 1
++    MOV r3, r2
++    SLT r3, r1
++    JNZ r3, rbk_2
++    ST r1, r0, RB_R
++    LD r3, r0, RB_PO            ; para el lado que haya lugar
++    MOV r4, r3
++    SLT r4, r2
++    JNZ r4, rbk_3
++    SUB r3, r1
++    JMP rbk_4
++rbk_3:
++    ADD r3, r1
++rbk_4:
++    ST r3, r0, RB_MA
++    LI r1, str_rbh
++    CALL puts
++    LD r1, r0, RB_R
++    CALL putn
++    CALL putnl
++    CALL rb_dibuja
++    LI r1, 1
++    POP lr
++    RET
++rb_abs:                         ; r1 -> |r1| ; usa r2
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, rba_1
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++rba_1:
++    RET
++rb_cerca:                       ; de los ejemplos de antes (MI_KM), el mas cerca del que fallo (MI_E) -> r7 = MG_J = donde esta
++    PUSH lr
++    LI r4, 0                    ; r4 = cual ; r5 = la menor distancia
++    LIW r5, 0x7FFFFFFF
++    LI r7, MI_KM+4
++rbq_l:
++    LD r1, r0, MG_NK
++    SUB r1, r4
++    JZ r1, rbq_f
++    LD r1, r7, 0
++    LD r2, r0, MI_E
++    SUB r1, r2
++    CALL rb_abs
++    MOV r6, r1
++    LD r1, r0, RB_N
++    SEQI r1, 1
++    JNZ r1, rbq_1
++    LD r1, r7, 1                ; (el tiempo llega a menos: cada uno vale por 3)
++    LD r2, r0, MI_E+1
++    SUB r1, r2
++    CALL rb_abs
++    MULI r1, 3
++    ADD r6, r1
++rbq_1:
++    LD r3, r0, TK_K             ; (los nuevos no: estan adelante, en MGEN)
++rbq_v:
++    JZ r3, rbq_3
++    ADDI r3, -1
++    LD r1, r0, RB_N
++    ADDI r1, 1
++    MUL r1, r3
++    LD r2, r1, MGEN+4
++    LD r8, r7, 0
++    SUB r2, r8
++    JNZ r2, rbq_v
++    LD r2, r0, RB_N
++    SEQI r2, 1
++    JNZ r2, rbq_2
++    LD r2, r1, MGEN+5
++    LD r8, r7, 1
++    SUB r2, r8
++    JZ r2, rbq_2
++    JMP rbq_v
++rbq_3:
++    MOV r1, r6
++    SLT r1, r5
++    JZ r1, rbq_2
++    MOV r5, r6
++    ST r7, r0, MG_J
++rbq_2:
++    ADDI r4, 1
++    ADDI r7, 1
++    LD r1, r0, RB_N
++    ADD r7, r1
++    JMP rbq_l
++rbq_f:
++    LD r7, r0, MG_J
++    POP lr
++    RET
++rb_mejor:                       ; (una perilla) de tres ejemplos seguidos, donde mas cambia la pendiente: PQ_Q = la mitad del hueco mas grande de los dos
++    LD r1, r0, RB_N
++    SEQI r1, 1
++    JNZ r1, rbg_1
++    RET
++rbg_1:
++    PUSH lr
++    LI r12, 0                   ; r12 = lo que mas cambio ; r11 = ejemplo ; r10 = la fuerza menor que ya probo
++    LI r11, 0
++    LI r10, 999
++rbg_l:
++    LD r1, r0, TK_K
++    SUB r1, r11
++    JZ r1, rbg_f
++    MOV r1, r11
++    ADD r1, r1
++    LD r7, r1, MGEN+4           ; r7, r8 = este ; r3 = el de antes (0 = no hay) ; r4 = el que sigue
++    LD r8, r1, MGEN+5
++    LI r3, 0
++    LI r4, 0
++    LI r5, 0                    ; r5 = para comparar
++rbg_v:
++    LD r1, r0, TK_K
++    SUB r1, r5
++    JZ r1, rbg_w
++    MOV r6, r5
++    ADD r6, r6
++    ADDI r6, MGEN+4
++    LD r9, r6, 0
++    MOV r1, r9
++    SLT r1, r7
++    JZ r1, rbg_2
++    JZ r3, rbg_a                ; menor que este: el mayor de esos
++    LD r1, r3, 0
++    SLT r1, r9
++    JZ r1, rbg_n
++rbg_a:
++    MOV r3, r6
++    JMP rbg_n
++rbg_2:
++    MOV r1, r7
++    SLT r1, r9
++    JZ r1, rbg_n
++    JZ r4, rbg_b                ; mayor: el menor de esos
++    LD r1, r4, 0
++    MOV r2, r9
++    SLT r2, r1
++    JZ r2, rbg_n
++rbg_b:
++    MOV r4, r6
++rbg_n:
++    ADDI r5, 1
++    JMP rbg_v
++rbg_w:
++    ADDI r11, 1
++    JNZ r3, rbg_e
++    MOV r10, r7
++    JMP rbg_l
++rbg_e:
++    JZ r4, rbg_l
++    LD r5, r3, 0                ; r5 = hueco de antes ; r6 = el que sigue
++    LD r1, r3, 1
++    MOV r3, r8
++    SUB r3, r1                  ; r3, r4 = lo que sube en cada uno
++    MOV r1, r7
++    SUB r1, r5
++    MOV r5, r1
++    LD r6, r4, 0
++    LD r4, r4, 1
++    SUB r4, r8
++    SUB r6, r7
++    MUL r4, r5
++    MUL r3, r6
++    MOV r1, r4
++    SUB r1, r3
++    CALL rb_abs
++    SHLI r1, 4
++    MOV r2, r5
++    MUL r2, r6
++    DIV r1, r2
++    MOV r2, r12
++    SLT r2, r1
++    JZ r2, rbg_l
++    MOV r2, r5                  ; el mas grande de los dos huecos
++    SLT r2, r6
++    JZ r2, rbg_c
++    MOV r2, r6
++    SHRI r2, 1
++    JZ r2, rbg_l
++    ADD r2, r7
++    JMP rbg_d
++rbg_c:
++    MOV r2, r5
++    SHRI r2, 1
++    JZ r2, rbg_l
++    MOV r3, r7
++    SUB r3, r2
++    MOV r2, r3
++rbg_d:
++    MOV r12, r1
++    ST r2, r0, PQ_Q
++    JMP rbg_l
++rbg_f:                          ; no cambia en ningun lado, o ya no hay hueco: quiza es mas abajo de todo lo que probo
++    JNZ r12, sal_x
++    SHRI r10, 1
++    MOV r1, r10
++    SLTI r1, 2
++    JNZ r1, sal_x
++    ST r10, r0, PQ_Q
++    POP lr
++    RET
++
++rb_mueve:                       ; (mundo inventado) avanzo RB_D hacia la marca: donde quedo
++    LD r1, r0, RB_W
++    JNZ r1, rbz_1
++    RET
++rbz_1:
++    LD r1, r0, RB_PO
++    LD r2, r0, RB_D
++    LD r3, r0, RB_MA
++    MOV r4, r1
++    SLT r4, r3
++    JNZ r4, rbz_2
++    SUB r1, r2
++    JMP rbz_3
++rbz_2:
++    ADD r1, r2
++rbz_3:
++    ST r1, r0, RB_PO
++rb_dibuja:                      ; |......R.......M......|
++    PUSH lr
++    LI r1, 124
++    CALL putc
++    LD r7, r0, RB_PO
++    MULI r7, 59
++    LD r2, r0, RB_LA
++    DIV r7, r2
++    LD r8, r0, RB_MA
++    MULI r8, 59
++    DIV r8, r2
++    LI r9, 0
++rbd_l:
++    LI r1, 46
++    MOV r2, r9
++    SUB r2, r8
++    JNZ r2, rbd_1
++    LI r1, 77
++rbd_1:
++    MOV r2, r9
++    SUB r2, r7
++    JNZ r2, rbd_2
++    LI r1, 82
++rbd_2:
++    CALL putc
++    ADDI r9, 1
++    MOV r2, r9
++    SLTI r2, 60
++    JNZ r2, rbd_l
++    LI r1, 124
++    CALL putc
++    CALL putnl
++    POP lr
++    RET
++
++str_rb1:    .str "> "
++str_rb2:    .str " : "
++str_rb3:    .str "n"
++str_rb4:    .str "avanzar"
++str_rb5:    .str "robot"
++str_rb6:    .str "no"
++str_rb7:    .str "(mas cerca no puedo: me faltan "
++str_rb8:    .str ")\n"
++str_rb9:    .str "(llegue)\n"
++str_rba:    .str "Meta (Enter = basta): "
++str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado): "
++str_rbc:    .str "Cuantas perillas tengo (1 = fuerza ; 2 = fuerza y tiempo)? "
++str_rbd:    .str "Hasta cuanto llega cada una? "
++str_rbe:    .str "No se cuanto avanzo con cada fuerza: a probar.\n"
++str_rbf:    .str "(no me doy cuenta de como me muevo)\n"
++str_rbg:    .str "(le cambiaron el piso, y no le avisan)\n"
++str_rbh:    .str "Meta: a "
++.tope 0xBB00
++
 +
 +.org 0x6100
 +; =====================================================================
@@ -21044,6 +22017,7 @@
 +    CALL puts
 +    CALL pq_cuanto
 +    CALL tk_linea
++rb_s3:
 +    ADDI r1, 1
 +    JZ r1, sal_1                ; (se cerro la entrada)
 +    CALL tk_numeros
