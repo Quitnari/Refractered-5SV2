@@ -1,5 +1,5 @@
 --- k_v6_2.asm	2026-12-23 04:12:25.704236097 -0300
-+++ kernel.asm	2026-12-30 16:30:34.794096273 -0300
++++ kernel.asm	2026-12-30 18:53:56.885756871 -0300
 @@ -37,6 +37,15 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -117,10 +117,44 @@
  putn:                           ; r1 = número (decimal sin signo)
      PUSH lr
      MOV r5, r1
-@@ -898,6 +962,10 @@
+@@ -777,7 +841,11 @@
+     LI r13, 0                   ; (e) nadie salta desde antes hacia adentro (se saltaría la cota)
+ v2_j:
+     MOV r2, r13
++.if TECLADO
++    SLT r2, r9                  ; tk70: (f) y nadie salta desde adentro justo al JNZ: se saltaria la resta, y no terminaria nunca
++.else
+     SLT r2, r7
++.endif
+     JZ r2, v2_sig
+     MOV r3, r10
+     ADD r3, r13
+@@ -798,7 +866,16 @@
+     MOV r1, r9
+     SLT r1, r3
+     JNZ r1, v2_jn               ; cae después del bucle: ok
++.if TECLADO
++    MOV r1, r13
++    SLT r1, r7
++    JNZ r1, v_e8                ; desde antes, cae dentro del bucle: prohibido
++    SUB r3, r9
++v2_res:
++    JZ r3, v_e8                 ; desde adentro, cae en el JNZ: prohibido (en otro lado del cuerpo, si)
++.else
+     JMP v_e8                    ; cae dentro del bucle: prohibido
++.endif
+ v2_jn:
+     ADDI r13, 1
+     JMP v2_j
+@@ -897,7 +974,15 @@
+     POP lr
      RET
  
++.if TECLADO
++.equ N_TESTS, 23
++.else
  .equ N_TESTS, 22
++.endif
 +.if TECLADO                     ; tk59: en el modo teclado, en el lugar libre del sector 0
 +at_volver:
 +.org boot_fin
@@ -128,18 +162,40 @@
  TESTS:                          ; dirección, nº instr., código esperado, nombre
      .word t_ok, t_ok_f-t_ok, 0, n_ok
      .word t_disco, t_disco_f-t_disco, 4, n_disco
-@@ -1123,6 +1191,10 @@
+@@ -921,6 +1006,9 @@
+     .word t_bsube, t_bsube_f-t_bsube, 8, n_bsube
+     .word t_bguarda, t_bguarda_f-t_bguarda, 8, n_bguarda
+     .word t_bguarda2, t_bguarda2_f-t_bguarda2, 8, n_bguarda2
++.if TECLADO
++    .word t_bresta, t_bresta_f-t_bresta, 8, n_bresta   ; tk70
++.endif
+ 
+ t_ok:
+     LD r1, r0, CH
+@@ -1123,6 +1211,22 @@
      ST r1, r0, CH+7
      RET
  t_bguarda2_f:
 +.if TECLADO
++t_bresta:                       ; tk70: un salto adentro del bucle cae justo en el JNZ: se saltea la resta
++    ANDI r3, 15
++    JZ r3, t_bresta_x
++t_bresta_h:
++    JMP t_bresta_n
++    ADDI r3, -1
++t_bresta_n:
++    JNZ r3, t_bresta_h
++t_bresta_x:
++    RET
++t_bresta_f:
++n_bresta:   .str "bucle que se saltea la resta"
 +at_final:                       ; (tiene que ser 256 o menos)
 +.org at_volver
 +.endif
  
  ; =====================================================================
  ;  EVALUADOR: error total de la cadena de módulos en la misión actual
-@@ -1780,6 +1852,7 @@
+@@ -1780,6 +1884,7 @@
  ;     ST  r1, c<dst>        ; salida
  ;     RET
  ; =====================================================================
@@ -147,7 +203,7 @@
  proponer:
      PUSH lr
      LI r1, 0
-@@ -2475,6 +2548,7 @@
+@@ -2475,6 +2580,7 @@
      CALL b_dst
      ST r1, r0, PRO_W+6
      JMP pr_fin
@@ -155,7 +211,7 @@
  
  ; =====================================================================
  ;  CONSTRUCCIÓN VORAZ: de a un módulo, la MEJOR extensión (búsqueda exhaustiva)
-@@ -2619,6 +2693,18 @@
+@@ -2619,6 +2725,18 @@
      LD r5, r0, V_ETMP
      SEQI r5, 0
      ST r5, r3, 5                ; palabra 5 = 1 si el verificador lo aceptó
@@ -174,7 +230,7 @@
      MOV r2, r3
      LI r1, PRO_W
      LI r3, 5
-@@ -2707,6 +2793,9 @@
+@@ -2707,6 +2825,9 @@
      LI r1, 0
      ST r1, r0, V_DOS
      ST r1, r0, V_ES
@@ -184,7 +240,7 @@
  bp_s:
      LI r1, 0
      ST r1, r0, V_EO
-@@ -2714,9 +2803,47 @@
+@@ -2714,9 +2835,47 @@
      LI r1, 0
      ST r1, r0, V_EP2
  bp_p:
@@ -232,7 +288,7 @@
      CALL aplicar                ; con verificación
      JNZ r1, bp_nx
      LI r1, 0
-@@ -2805,19 +2932,56 @@
+@@ -2805,19 +2964,56 @@
      LD r1, r0, V_EP2
      ADDI r1, 1
      ST r1, r0, V_EP2
@@ -289,7 +345,7 @@
  bpr_f:
      POP lr
      RET
-@@ -4159,6 +4323,15 @@
+@@ -4159,6 +4355,15 @@
      LI r3, 0
      CALL armar
      ST r1, r0, PRO_W
@@ -305,7 +361,7 @@
      LD r1, r0, V_EO
      MOV r2, r1
      SLTI r2, 7
-@@ -4501,6 +4674,19 @@
+@@ -4501,6 +4706,19 @@
      POP lr
      RET
  
@@ -325,7 +381,7 @@
  emit_fin:                       ; ST r1 -> c7 ; RET
      PUSH lr
      LI r1, OP_ST
-@@ -4737,6 +4923,43 @@
+@@ -4737,6 +4955,43 @@
      ST r1, r0, V_LPC
      RET
  
@@ -369,7 +425,7 @@
  cand_mapred:                    ; c7 = op2( f(c0), f(c1), ... )  con f = identidad (RV_F = RL_N) o una pieza unaria
      PUSH lr
      LI r1, 0
-@@ -4771,6 +4994,14 @@
+@@ -4771,6 +5026,14 @@
  cmr_c:
      LD r1, r0, RV_I
      JZ r1, cmr_n
@@ -384,7 +440,7 @@
      LI r1, 1
      ST r1, r0, RV_ACC
      LI r1, 2
-@@ -4945,7 +5176,7 @@
+@@ -4945,7 +5208,7 @@
      LI r1, OP_ANDI
      LI r2, 3
      LI r3, 0
@@ -393,17 +449,17 @@
      CALL emit_i
      LI r1, OP_JZ
      LI r2, 3
-@@ -4964,21 +5195,41 @@
+@@ -4964,21 +5227,41 @@
      CALL emit_piece
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
 +.if TECLADO
-     LD r1, r0, RV_PP
-+    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
-     JNZ r1, cb_pz
-+.else
 +    LD r1, r0, RV_PP
++    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
 +    JNZ r1, cb_pz
++.else
+     LD r1, r0, RV_PP
+     JNZ r1, cb_pz
 +.endif
      LI r1, OP_JNZ
      JMP cb_pw
@@ -435,7 +491,7 @@
      LI r1, 5
      ST r1, r0, RV_TMP
      LD r1, r0, RV_O
-@@ -5040,6 +5291,17 @@
+@@ -5040,6 +5323,17 @@
      LI r1, 0
      ST r1, r0, RV_O
  emr_o:
@@ -453,7 +509,7 @@
      LD r1, r0, RV_O
      CALL rl_cls
      ANDI r1, 2
-@@ -5058,7 +5320,11 @@
+@@ -5058,7 +5352,11 @@
      LD r1, r0, RV_O
      ADDI r1, 1
      ST r1, r0, RV_O
@@ -465,7 +521,7 @@
      JNZ r1, emr_o
  emr_fn:
      LD r1, r0, RV_F
-@@ -5083,6 +5349,7 @@
+@@ -5083,6 +5381,7 @@
      LI r1, 1
      RET
  
@@ -473,7 +529,7 @@
  rl_ocupadas:                    ; r1 = cuántas entradas de P_RLIB están en uso
      LI r2, 0
      LI r3, 0
-@@ -5099,6 +5366,7 @@
+@@ -5099,6 +5398,7 @@
      JNZ r1, ro_l
      MOV r1, r2
      RET
@@ -481,7 +537,7 @@
  
  enum_pares:
      PUSH lr
-@@ -5214,7 +5482,11 @@
+@@ -5214,7 +5514,11 @@
      LD r1, r0, RV_PP
      ADDI r1, 1
      ST r1, r0, RV_PP
@@ -493,7 +549,7 @@
      JNZ r1, eb_p
      LD r1, r0, RV_M
      ADDI r1, 1
-@@ -5237,11 +5509,261 @@
+@@ -5237,11 +5541,261 @@
      POP lr
      RET
  
@@ -755,7 +811,7 @@
      POP lr
      RET
  
-@@ -5262,6 +5784,12 @@
+@@ -5262,6 +5816,12 @@
  
  rlib_guardar:
      PUSH lr
@@ -768,7 +824,7 @@
      LD r1, r0, P_MIS
      SLTI r1, RL_DESDE
      JNZ r1, rg_x
-@@ -5387,6 +5915,9 @@
+@@ -5387,6 +5947,9 @@
  rg_ch:
      LD r1, r0, RV_NS
      JZ r1, rg_x
@@ -778,7 +834,7 @@
      ST r1, r0, RV_E
      LD r1, r0, RV_N
      ST r1, r0, RV_E+1
-@@ -5401,12 +5932,19 @@
+@@ -5401,12 +5964,19 @@
      LI r2, RV_E
      LI r3, 12
      CALL iguales
@@ -798,7 +854,7 @@
      JMP rg_x                    ; tabla llena: no se evicta
  rg_ins:
      LD r2, r0, RV_K
-@@ -5528,6 +6066,7 @@
+@@ -5528,6 +6098,7 @@
  .equ RV_NT,     VARS+198         ; cantidad de términos
  .equ RV_TT,     VARS+215         ; hasta 6 pares (a,b)
  
@@ -806,7 +862,7 @@
  gen_pick:                       ; r1 = máscara de clase -> r1 = índice de una pieza de P_RLIB de esa clase, o 255 si no hay (16 intentos)
      PUSH lr
      ST r1, r0, V_GLR
-@@ -5659,6 +6198,7 @@
+@@ -5659,6 +6230,7 @@
      CALL cand_pares
      POP lr
      RET
@@ -814,7 +870,7 @@
  
  IMMOP:      .word OP_ADDI, OP_ADDI, OP_MULI, OP_ANDI, OP_ORI, OP_XORI, OP_SHLI, OP_SHRI, OP_MODI, OP_SLTI, OP_SEQI, OP_DIVI
  .endif
-@@ -5827,6 +6367,10 @@
+@@ -5827,6 +6399,10 @@
  
  .ifnot MODO
  imprimir_lev:                   ; (continúa dentro de imprimir_modulo) módulo armado por el levantamiento
@@ -825,7 +881,7 @@
      CALL put_prefijo
      LI r1, str_lev
      CALL puts
-@@ -5919,6 +6463,15 @@
+@@ -5919,6 +6495,15 @@
  
  mejor_extension:                ; prueba TODAS las extensiones simples y deja una de las mejores en V_EBW
      PUSH lr
@@ -841,7 +897,7 @@
      LIW r1, 0x7FFFFFFF
      LI r3, TOPK
  mex_i:
-@@ -5947,8 +6500,21 @@
+@@ -5947,8 +6532,21 @@
      JNZ r1, me_p
      LD r1, r0, V_EO
      ADDI r1, 1
@@ -863,7 +919,7 @@
      JNZ r1, me_o
      LD r1, r0, V_ES
      ADDI r1, 1
-@@ -6016,6 +6582,7 @@
+@@ -6016,6 +6614,7 @@
  sl_ok:
      RET
  
@@ -871,7 +927,7 @@
  modulo_fresco:
      PUSH lr
      LI r1, 5
-@@ -6156,6 +6723,7 @@
+@@ -6156,6 +6755,7 @@
      JNZ r5, np_h
  np_f:
      RET
@@ -879,7 +935,7 @@
  
  ; =====================================================================
  ;  INSTALADOR / SELECTOR
-@@ -6272,6 +6840,7 @@
+@@ -6272,6 +6872,7 @@
      POP lr
      RET
  
@@ -887,7 +943,7 @@
  evolucionar:                    ; un ciclo: proponer -> verificar -> evaluar -> conservar o revertir
      PUSH lr
      CALL proponer
-@@ -6438,6 +7007,7 @@
+@@ -6438,6 +7039,7 @@
      ST r1, r0, P_BEST
      POP lr
      RET
@@ -895,7 +951,7 @@
  
  ; =====================================================================
  ;  CONSOLIDACIÓN Y BIBLIOTECA DE HABILIDADES
-@@ -6476,6 +7046,7 @@
+@@ -6476,6 +7078,7 @@
      POP lr
      RET
  
@@ -903,7 +959,7 @@
  biblioteca_guardar:             ; guarda en la biblioteca cada módulo de la cadena actual
      PUSH lr
      LI r1, 0
-@@ -6577,6 +7148,7 @@
+@@ -6577,6 +7180,7 @@
      CALL copiar
      POP lr
      RET
@@ -911,7 +967,7 @@
  
  iguales:                        ; r1 = A, r2 = B, r3 = n  ->  r1 = 1 si las n palabras coinciden
      JZ r3, ig_si
-@@ -6596,6 +7168,7 @@
+@@ -6596,6 +7200,7 @@
      LI r1, 0
      RET
  
@@ -919,10 +975,12 @@
  lib_elegir:                     ; ruleta según el puntaje -> r1 = índice, o LIB_N si la biblioteca está vacía
      PUSH lr
      LI r2, 0
-@@ -8581,6 +9154,12950 @@
+@@ -8581,1244 +9186,14246 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
+-estado_inicial:
+-    PUSH lr
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
 +
 +.if TECLADO
@@ -1018,23 +1076,43 @@
 +    CALL cf_inicio              ; tk67: lo que en el disco va en otro lado
 +    CALL tk_cargar              ; ¿hay memoria de una sesión anterior? (se lee a un búfer, no se pisa nada)
 +    ST r1, r0, TK_HAY
-+    LI r1, 0
-+    LI r2, 1024
+     LI r1, 0
+     LI r2, 1024
+-ei_l:
 +tki_l:
-+    ADDI r2, -1
-+    ST r1, r2, PERS
+     ADDI r2, -1
+     ST r1, r2, PERS
+-    JNZ r2, ei_l
+-    LIW r1, MAGIC
 +    JNZ r2, tki_l
 +    LIW r1, TMAGIC
-+    ST r1, r0, P_MAGIC
-+    LIW r1, SEED0
-+    ST r1, r0, P_SEED
-+    CALL rlib_semillas
+     ST r1, r0, P_MAGIC
+     LIW r1, SEED0
+     ST r1, r0, P_SEED
+-.ifnot MODO
+     CALL rlib_semillas
+-.endif
+-    LI r1, MIS_INICIO
+-    ST r1, r0, P_MIS
+-    CALL preparar_gen           ; (si se empieza directo en las misiones inventadas)
 +    CALL tk_semillas            ; piezas extra para que el modo teclado pueda armar bucles
-+    LI r1, 4
-+    LI r2, NKIND
+     LI r1, 4
+     LI r2, NKIND
+-ei_p:
 +tki_p:
-+    ADDI r2, -1
-+    ST r1, r2, P_PESOS
+     ADDI r2, -1
+     ST r1, r2, P_PESOS
+-    JNZ r2, ei_p
+-    LI r1, GREEDY_INICIO
+-    JZ r1, ei_ng
+-    CALL es_multi
+-    JZ r1, ei_ng
+-    CALL voraz_multi            ; el sistema nace intentando construir una solución de forma voraz
+-ei_ng:
+-    CALL evaluar
+-    ST r1, r0, P_BEST
+-    ST r1, r0, P_MIN
+-    CALL fijar_record
 +    JNZ r2, tki_p
 +    LI r1, NMIS
 +    ST r1, r0, P_MIS
@@ -1062,11 +1140,23 @@
 +    ST r1, r0, TK_MEM
 +    LI r1, 0
 +    ST r1, r0, TK_CONF
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-; =====================================================================
+-;  INFORMES
+-; =====================================================================
+-contar_bits:                    ; r1 = máscara -> r1 = cantidad de bits en 1
 +tk_cargar:                      ; lee PERS_SECT sectores desde SAVE_SEC al búfer TKLD -> r1 = 1 si traen TMAGIC
-+    LI r2, 0
+     LI r2, 0
+-cb_l:
+-    JZ r1, cb_f
+-    MOV r3, r1
+-    ANDI r3, 1
+-    ADD r2, r3
+-    SHRI r1, 1
+-    JMP cb_l
+-cb_f:
 +tkl_l:
 +    MOV r1, r2
 +    ADDI r1, SAVE_SEC
@@ -1078,14 +1168,15 @@
 +    LI r1, 1
 +    ST r1, r0, DISK_CMD
 +    ADDI r2, 1
-+    MOV r1, r2
+     MOV r1, r2
 +    SLTI r1, PERS_SECT
 +    JNZ r1, tkl_l
 +    LD r1, r0, TKLD
 +    LIW r2, TMAGIC
 +    SEQ r1, r2
-+    RET
-+
+     RET
+ 
+-imprimir_estado:
 +tk_contar:                      ; -> r1 = piezas aprendidas (las entradas 12.. ocupadas de P_RLIB)
 +    LI r1, 0
 +    LI r2, 12
@@ -1113,7 +1204,16 @@
 +    RET
 +
 +tk_salir:                       ; al terminar: si la persona confirmó la regla, se recuerda y se guarda en disco
-+    PUSH lr
+     PUSH lr
+-    LI r1, str_e1
+-    CALL puts
+-    LD r1, r0, P_ARRANQUES
+-    CALL putn
+-    LI r1, str_e2
+-    CALL puts
+-    LD r1, r0, P_CICLO
+-    CALL putn
+-    LI r1, str_e3
 +    CALL pr_salir               ; tk63: si era un problema pendiente, ya no
 +    ST r0, r0, TK_ESC           ; tk51
 +    ST r0, r0, MT_ANOTO
@@ -1178,11 +1278,22 @@
 +tks_g:
 +    CALL tk_escribir            ; tk50: la escritura de PERS es una sola rutina
 +    LI r1, str_tkp3
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_RESUELTAS
+-    CALL contar_bits
 +    CALL tk_contar
-+    CALL putn
+     CALL putn
+-    LI r1, str_de
 +    LI r1, str_tkp4
-+    CALL puts
+     CALL puts
+-    LI r1, NMIS
+-    CALL putn
+-    CALL putnl
+-    LD r1, r0, P_MIS
+-    SLTI r1, NTOT
+-    JZ r1, ie_f
+-    CALL imprimir_cadena
+-ie_f:
 +tks_x:
 +    LD r1, r0, MT_ANOTO         ; tk51: el historial cambio y nada escribio el disco: se escribe
 +    JZ r1, tks_x2
@@ -1191,12 +1302,27 @@
 +    CALL tk_escribir
 +tks_x2:
 +    CALL pr_final               ; tk63: si queda tiempo, practica con los pendientes
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-imprimir_mision:
 +
 +tk_semillas:                    ; piezas 4..9 de P_RLIB: "siempre 1" y "impar" (unarias), suma y producto (binarias de 1 slot)
-+    PUSH lr
+     PUSH lr
+-    LI r1, str_mision
+-    CALL puts
+-    LD r1, r0, P_MIS
+-    CALL putn
+-    LI r1, str_dp2
+-    CALL puts
+-    CALL base_mision
+-    LD r1, r1, 0
+-    CALL puts
+-    LI r1, str_errini
+-    CALL puts
+-    LD r1, r0, P_BEST
+-    CALL putn
+-    LI r1, 41
 +    LI r1, 1                    ; 4: c0 OR 1  (filtro que siempre pasa)
 +    ST r1, r0, P_RLIB+48
 +    ST r1, r0, P_RLIB+49
@@ -1325,18 +1451,19 @@
 +    LI r1, 32
 +    CALL putc
 +    LI r1, 8
-+    CALL putc
+     CALL putc
 +    JMP tl_l
 +tl_fin:
-+    CALL putnl
+     CALL putnl
 +    LD r1, r0, TK_LEN
 +    POP lr
 +    RET
 +tl_eof:
 +    LIW r1, 0xFFFFFFFF
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-imprimir_mejora:
 +tn_cerrar:                      ; termina el número en curso (si hay)
 +    LD r1, r0, TK_IN
 +    JZ r1, tnc_f
@@ -1425,26 +1552,39 @@
 +    RET
 +
 +modo_teclado:
-+    PUSH lr
+     PUSH lr
+-    LI r1, str_ciclo
 +    LI r1, str_tk0
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_CICLO
+-    CALL putn
+-    LI r1, str_mis
 +    LD r1, r0, TK_MEM
 +    JZ r1, tk_pn0
 +    LI r1, str_tkp1
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_MIS
 +    LD r1, r0, TK_MEM
-+    CALL putn
+     CALL putn
+-    LI r1, str_err
 +    LI r1, str_tkp2
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_OLDERR
+-    CALL putn
+-    LI r1, str_flecha2
 +tk_pn0:
 +    LD r1, r0, MPL              ; tk62
 +    JZ r1, tk_pn
 +    LI r1, str_mpd
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_BEST
 +    LD r1, r0, MPL
-+    CALL putn
+     CALL putn
+-    LI r1, str_op
 +    LI r1, str_mp3
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_KIND
+-    LD r1, r1, KNOMBRES
 +tk_pn:
 +    CALL pr_inicio              ; tk63: reglas para usar como paso, y problemas pendientes
 +    CALL mi_inicio              ; tk66: las misiones con nombre
@@ -1469,7 +1609,8 @@
 +    JNZ r2, tk_pn2
 +    JNZ r1, pr_modo
 +    LI r1, str_pcn
-+    CALL puts
+     CALL puts
+-    LI r1, str_slot2
 +tk_pn2:
 +    LD r1, r0, TKN
 +    MOV r2, r1
@@ -1487,7 +1628,8 @@
 +tk_pe:
 +    CALL pq_aviso               ; tk65: con 5 ya alcanza
 +    LI r1, str_tk2
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_SLOT
 +    LD r1, r0, TK_K
 +    ADDI r1, 1
 +    CALL putn
@@ -1538,7 +1680,7 @@
 +    ST r0, r0, SG_NH
 +    CALL pq_ini                 ; tk65: con menos de 9, el resto lo pregunta el
 +    CALL tk_reservar
-+    CALL tk_buscar
++    CALL aj_buscar               ; tk70
 +    JZ r1, tk_si
 +tk_nq:
 +    CALL mg_nada                ; tk65, tk68
@@ -1605,8 +1747,8 @@
 +    LI r1, str_tka
 +    CALL puts
 +    LD r1, r0, CH+7
-+    CALL putn
-+    CALL putnl
+     CALL putn
+     CALL putnl
 +    LI r1, str_tkd
 +    CALL puts
 +tk_ok3:
@@ -1660,7 +1802,7 @@
 +tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nuevo
 +    LD r1, r0, TKN              ; si coincide con lo que dio el sistema, no hay nada que corregir
 +    LD r2, r0, CH+7
-+    SUB r1, r2
++    CALL aj_dif                 ; tk70: (o queda cerca)
 +    JZ r1, tk_conf
 +    CALL pq_mal                 ; tk65
 +tk_cx2:
@@ -1668,9 +1810,7 @@
 +    MOV r3, r2
 +    SLTI r3, TK_MAXEJ
 +    JNZ r3, tk_ca
-+    LI r1, str_tkf
-+    CALL puts
-+    JMP tk_pr
++    JMP aj_lleno                ; tk70
 +tk_ca:
 +    LI r1, CA_REG
 +    LI r2, CA_RB
@@ -1803,9 +1943,10 @@
 +    JZ r2, tke_f
 +    CALL puts
 +tke_f:
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-imprimir_cadena:                ; muestra los módulos activos
 +tk_swap:                        ; r1 = i, r2 = j: intercambia los ejemplos i y j de MGEN
 +    LD r3, r0, TK_NIN
 +    ADDI r3, 1
@@ -1968,7 +2109,7 @@
 +    RET
 +
 +tkb_ini:                        ; (tk63: aparte, lo usa tambien la practica) la misión en MGEN con los ejemplos cargados, y nada encontrado todavia
-+    PUSH lr
+     PUSH lr
 +    LI r1, str_tkn
 +    ST r1, r0, MGEN
 +    LD r1, r0, TK_NIN
@@ -1980,7 +2121,15 @@
 +    ST r2, r0, MGEN+3           ; prueba: los últimos TK_NT (0 o 2)
 +    LI r1, NMIS
 +    ST r1, r0, P_MIS            ; (>= NMIS: la misión vive en MGEN)
-+    LI r1, 0
+     LI r1, 0
+-    ST r1, r0, V_PI
+-ic_l:
+-    LD r1, r0, V_PI
+-    SLTI r1, NSLOT
+-    JZ r1, ic_f
+-    LD r2, r0, V_PI
+-    LD r3, r2, P_EST
+-    JZ r3, ic_n
 +    ST r1, r0, TK_KM            ; primera búsqueda: constantes 0..3 (las reglas simples ganan a las casuales)
 +    ST r1, r0, TK_HINT
 +    ST r1, r0, TK_H2            ; tk56
@@ -2253,7 +2402,10 @@
 +    SHLI r5, 16
 +    OR r4, r5
 +    ST r4, r0, td_stub
-+    MOV r1, r2
+     MOV r1, r2
+-    CALL imprimir_modulo
+-ic_n:
+-    LD r1, r0, V_PI
 +    MOV r2, r3
 +    JMP td_stub
 +td_stub:
@@ -2309,7 +2461,10 @@
 +    ADD r2, r3
 +    ST r1, r2, TDT
 +    LD r1, r0, TD_K
-+    ADDI r1, 1
+     ADDI r1, 1
+-    ST r1, r0, V_PI
+-    JMP ic_l
+-ic_f:
 +    ST r1, r0, TD_K
 +    LD r2, r0, TD_NT
 +    SLT r1, r2
@@ -2317,11 +2472,17 @@
 +    LD r1, r0, TD_NC
 +    ADDI r1, 1
 +    ST r1, r0, TD_NC
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-imprimir_modulo:                ; r1 = slot
 +td_full:                        ; ¿V[I] OP V[J] == salida en TODOS los ejemplos? -> r1 = 0 si sí
-+    PUSH lr
+     PUSH lr
+-    ST r1, r0, V_TMP
+-    LD r2, r1, P_NC
+-    SEQI r2, 6
+-    JZ r2, im_n6
+-    MOV r2, r1
 +    LI r1, 1
 +    ST r1, r0, TD_K
 +tdf_k:
@@ -2404,8 +2565,70 @@
 +    CALL verificar
 +    JNZ r1, tdq_f
 +    LD r2, r0, TD_A
-+    SHLI r2, 4
-+    ADDI r2, P_MODS
+     SHLI r2, 4
+     ADDI r2, P_MODS
+-    LD r2, r2, 1
+-    SHRI r2, 24
+-    SEQI r2, OP_MODI            ; la capa periódica es la de 6 palabras con MODI (en MODO=1 hay otros módulos de 6)
+-    JNZ r2, imprimir_cmod
+-im_n6:
+-    LI r2, MODO
+-    JZ r2, im_n0
+-    LD r2, r1, P_NC             ; modo interactivo: todo lo que no mide 5 es un módulo condicional
+-    ADDI r2, -5
+-    JNZ r2, imprimir_cond
+-im_n0:
+-.ifnot MODO
+-    LD r2, r1, P_NC
+-    SLTI r2, 6
+-    JNZ r2, im_ol               ; hasta 5 palabras: cadena simple
+-    MOV r3, r1
+-    SHLI r3, 4
+-    LD r3, r3, P_MODS+2
+-    SHRI r3, 24                 ; r3 = operación de la tercera palabra (distingue las formas viejas de las piezas levantadas)
+-    LD r2, r1, P_NC
+-    SEQI r2, 8
+-    JNZ r2, im_p8
+-    LD r2, r1, P_NC
+-    SEQI r2, 10
+-    JNZ r2, im_p10
+-    JMP imprimir_lev            ; 6, 7, 9 y 11..16 palabras: piezas levantadas
+-im_p8:
+-    SEQI r3, 3                  ; selector viejo: la tercera palabra es MOV
+-    JNZ r3, im_ol
+-    JMP imprimir_lev
+-im_p10:
+-    MOV r4, r3
+-    SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
+-    SEQI r3, 27
+-    OR r3, r4
+-    JNZ r3, im_ol
+-    JMP imprimir_lev
+-.endif
+-im_ol:
+-    LD r2, r1, P_NC
+-    SEQI r2, 13
+-.if MODO
+-    JNZ r2, imprimir_suma
+-.endif
+-    LD r2, r1, P_NC
+-    SEQI r2, 10
+-    JNZ r2, imprimir_bucle
+-    LD r2, r1, P_NC
+-    SEQI r2, 8
+-    JNZ r2, imprimir_sel
+-    LD r2, r1, P_NC
+-    SEQI r2, 9
+-.if MODO
+-    JNZ r2, imprimir_fold
+-.endif
+-    LD r2, r1, P_NC
+-    SEQI r2, 12
+-.if MODO
+-    JNZ r2, imprimir_bf
+-.endif
+-    CALL put_prefijo
+-    LD r2, r0, V_TMP
 +    LI r1, PRO_W
 +    LI r3, 5
 +    CALL copiar
@@ -2795,8 +3018,21 @@
 +td_put5:                        ; r2 = slot: copia PRO_W (PRO_N palabras) y lo activa
 +    PUSH lr
 +    ST r2, r0, TD_A
-+    SHLI r2, 4
-+    ADDI r2, P_MODS
+     SHLI r2, 4
+     ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LI r1, 99
+-    CALL putc
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 0
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
+-    CALL putn
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 2
+-    SHRI r1, 24
+-    CALL nombre_op
 +    LI r1, PRO_W
 +    LD r3, r0, PRO_N
 +    CALL copiar
@@ -4388,11 +4624,28 @@
 +dr_per:                         ; muestra: y = tabla que se repite cada k: T0, T1, ... (segun a mod k)
 +    PUSH lr
 +    LI r1, str_dr0
-+    CALL puts
+     CALL puts
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    SHRI r1, 24
+-    SEQI r1, OP_LI
+-    JNZ r1, im_k
+-    LI r1, 99
+-    CALL putc
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
 +    LI r1, str_pr1
 +    CALL puts
 +    LD r1, r0, PER_K
-+    CALL putn
+     CALL putn
+-    JMP im_d
+-im_k:
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    ANDI r1, 65535
 +    LI r1, str_pr2
 +    CALL puts
 +    LI r1, 0
@@ -4413,7 +4666,9 @@
 +    LD r4, r0, PER_M
 +    ADD r3, r4
 +    MOV r1, r3
-+    CALL putn
+     CALL putn
+-im_d:
+-    LI r1, str_a
 +    LD r1, r0, PER_I
 +    ADDI r1, 1
 +    ST r1, r0, PER_I
@@ -4421,19 +4676,27 @@
 +    SUB r2, r1
 +    JZ r2, dpr_f
 +    LI r1, str_pr3
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 3
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
 +    JMP dpr_l
 +dpr_f:
 +    LI r1, str_pr4
 +    CALL puts
 +    LD r1, r0, PER_K
-+    CALL putn
+     CALL putn
 +    LI r1, str_pr5
 +    CALL puts
-+    CALL putnl
-+    POP lr
-+    RET
-+
+     CALL putnl
+     POP lr
+     RET
+ 
+-.if MODO
+-imprimir_cmod:                  ; (continúa dentro de imprimir_modulo)  capa periódica de 6 palabras
+-    CALL put_prefijo
+-    LI r1, str_cmod
 +dr_imprimir:                    ; muestra la regla deducida: y = ... (usa DR_M1, DR_M2, DR_C, DR_P, DR_MD)
 +    LD r1, r0, DR_SHOW
 +    SEQI r1, 5
@@ -4456,13 +4719,21 @@
 +dp_nopoly:
 +    PUSH lr
 +    LI r1, str_dr0
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP
+-    SHLI r2, 4
+-    ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LD r1, r2, 0
+-    ANDI r1, 65535
+-    ADDI r1, -CH                ; canal que lee la capa (c4 = contador propio, c2 = reloj)
 +    LD r1, r0, DR_MD
 +    JZ r1, dp_a
 +    LI r1, str_drx
 +    CALL puts
 +    LD r1, r0, DR_C
-+    CALL putn
+     CALL putn
+-    LI r1, str_cmod3
 +    JMP dp_z
 +dp_a:
 +    LD r1, r0, DR_P
@@ -4477,7 +4748,10 @@
 +    LD r1, r0, DR_M1
 +    CALL putn
 +    LI r1, str_drt
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    ANDI r1, 65535
 +dp_b1:
 +    LI r1, str_dra
 +    CALL puts
@@ -4493,9 +4767,13 @@
 +    SEQI r1, 1
 +    JNZ r1, dp_c2
 +    LD r1, r0, DR_M2
-+    CALL putn
+     CALL putn
+-    LI r1, str_cmod2
 +    LI r1, str_drt
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 2
+-    ANDI r1, 65535
 +dp_c2:
 +    LI r1, str_drb
 +    CALL puts
@@ -4512,7 +4790,7 @@
 +    CALL puts
 +dp_pos:
 +    LD r1, r0, DR_C
-+    CALL putn
+     CALL putn
 +    JMP dp_e
 +dp_neg:
 +    LI r1, str_drn
@@ -4531,10 +4809,13 @@
 +    LD r1, r0, DR_P
 +    CALL putn
 +dp_z:
-+    CALL putnl
-+    POP lr
-+    RET
-+
+     CALL putnl
+     POP lr
+     RET
+ 
+-imprimir_cond:                  ; (continúa dentro de imprimir_modulo)
+-    CALL put_prefijo
+-    LI r1, str_cnd
 +str_dr0:    .str "   slot 0: deducida de los datos: y = "
 +str_drx:    .str "{ xor "
 +str_dra:    .str "{"
@@ -4847,37 +5128,76 @@
 +    JNZ r2, dpp_n
 +    ST r1, r0, PT0
 +    LI r1, str_drp
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP
+-    LD r1, r2, P_NC
 +    LD r1, r0, PT0
-+    CALL putn
+     CALL putn
+-    LI r1, str_cnd2
 +    JMP dpp_z
 +dpp_n:
 +    LI r2, 0
 +    SUB r2, r1
 +    ST r2, r0, PT0
 +    LI r1, str_drn
-+    CALL puts
+     CALL puts
+-    CALL putnl
 +    LD r1, r0, PT0
 +    CALL putn
 +dpp_z:
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-.endif
+-imprimir_bucle:                 ; (continúa dentro de imprimir_modulo)
+-    CALL put_prefijo
+-    LI r1, str_buc
+-    CALL puts
+-    LD r2, r0, V_TMP
+-    SHLI r2, 4
+-    ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LD r1, r2, 0
+-    CALL put_val
+-    LI r1, str_rep
 +dr_poly:                        ; muestra  y = ((c3*a + c2)*a + c1)*a + c0
 +    PUSH lr
 +    LI r1, str_dr0
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 2
+-    CALL put_val
+-    LI r1, str_veces
 +    LD r1, r0, PDG
 +    SEQI r1, 3
 +    JZ r1, dq_2
 +    LI r1, str_drl
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 5
+-    SHRI r1, 24
+-    CALL nombre_op
 +    LI r1, str_drl
-+    CALL puts
+     CALL puts
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 5
+-    SHRI r1, 16
+-    ANDI r1, 15
+-    SEQI r1, 3
+-    JZ r1, ib_o
+-    LI r1, str_cont
 +    LD r1, r0, PC3
 +    CALL putn
 +    LI r1, str_dra2
-+    CALL puts
+     CALL puts
+-    JMP ib_d
+-ib_o:
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    CALL put_val
+-ib_d:
+-    LI r1, str_a
 +    LD r1, r0, PC2
 +    CALL dpp_s
 +    LI r1, str_drc3
@@ -4891,9 +5211,13 @@
 +    JMP dq_f
 +dq_2:
 +    LI r1, str_drl
-+    CALL puts
+     CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 8
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
 +    LD r1, r0, PC2
-+    CALL putn
+     CALL putn
 +    LI r1, str_dra2
 +    CALL puts
 +    LD r1, r0, PC1
@@ -4903,12 +5227,21 @@
 +    LD r1, r0, PC0
 +    CALL dpp_s
 +dq_f:
-+    CALL putnl
-+    POP lr
-+    RET
+     CALL putnl
+     POP lr
+     RET
 +str_dra2:   .str "*{"
 +str_drc3:   .str ")*{"
-+
+ 
+-imprimir_sel:                   ; (continúa dentro de imprimir_modulo)
+-    CALL put_prefijo
+-    LD r2, r0, V_TMP
+-    SHLI r2, 4
+-    ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LD r1, r2, 2
+-    SHRI r1, 16
+-    ANDI r1, 15
 +
 +; =====================================================================
 +;  tk35: POLINOMIOS DE DOS ENTRADAS con hasta 2 terminos.  Terminos: 0=a 1=b 2=a*a 3=b*b 4=a*b
@@ -5090,7 +5423,30 @@
 +    LD r3, r0, DQ_T             ; tk38 (2 entradas): max (6) = r5, min (7) = r6
 +    ADDI r3, -1
 +    LD r1, r0, DQ_R
-+    SEQI r1, 1
+     SEQI r1, 1
+-    JZ r1, is_min
+-    LI r1, str_max
+-    JMP is_p
+-is_min:
+-    LI r1, str_min
+-is_p:
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 0
+-    CALL put_val
+-    LI r1, str_coma
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    CALL put_val
+-    LI r1, str_a2
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 6
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
+-    CALL putn
+-    CALL putnl
 +    JNZ r1, de_m2
 +    ST r3, r0, DQ_RS            ; destino r2: se usa r5/r6 directamente (cada uno aparece una sola vez), sin MOV
 +    MOV r2, r3
@@ -5225,13 +5581,39 @@
 +    LD r4, r0, DQ_MU
 +    CALL emit_i
 +de_f:
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+-imprimir_fold:                  ; (continúa dentro de imprimir_modulo)  c7 <acc>= [NO] (cA <op> B)
+-    CALL put_prefijo
+-    LD r2, r0, V_TMP
+-    SHLI r2, 4
+-    ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LI r1, str_acum
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 5
+-    SHRI r1, 24
 +dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
 +    PUSH lr
 +    ST r1, r0, DQ_T
-+    MOV r3, r1
+     MOV r3, r1
+-    SEQI r3, OP_MOV
+-    JNZ r3, fo_set
+-    CALL nombre_op
+-    CALL puts
+-fo_set:
+-    LI r1, 61
+-    CALL putc
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 4
+-    SHRI r1, 24
+-    SEQI r1, OP_XORI
+-    JZ r1, fo_pos
+-    LI r1, str_no
 +    SLTI r3, 16
 +    JZ r3, pm_g                 ; tk44
 +    SLTI r1, 9
@@ -5251,7 +5633,18 @@
 +    MOV r1, r2
 +    CALL putn
 +    LI r1, str_drt
-+    CALL puts
+     CALL puts
+-fo_pos:
+-    LI r1, 40
+-    CALL putc
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    CALL put_val
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 3
+-    SHRI r1, 24
+-    CALL nombre_op
 +pm_t:
 +    LD r1, r0, Q3_X
 +    JNZ r1, pm_p
@@ -5309,9 +5702,17 @@
 +pm_bb:
 +    LI r1, str_qbb
 +pm_p:
-+    CALL puts
-+    POP lr
-+    RET
+     CALL puts
+-    CALL putsp
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 2
+-    CALL put_val
+-    LI r1, 41
+-    CALL putc
+-    CALL putnl
+     POP lr
+     RET
+-.endif
 +str_qga:    .str "^{"
 +str_qgb:    .str "^|"
 +str_qaa:    .str "{*{"
@@ -5333,7 +5734,45 @@
 +str_qnbc:   .str "min(|,})"
 +pm_tab:     .word str_qc, str_qmx, str_qmn, str_qxac, str_qnac, str_qxbc, str_qnbc
 +str_qsm:    .str "({+|+})"
-+
+ 
+-.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+-imprimir_bf:                    ; (continúa dentro de imprimir_modulo)  bucle filtrado
+-    CALL put_prefijo
+-    LD r2, r0, V_TMP
+-    SHLI r2, 4
+-    ADDI r2, P_MODS
+-    ST r2, r0, V_TMP2
+-    LI r1, str_bf1
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 0
+-    CALL put_val
+-    LI r1, str_bf2
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 1
+-    CALL put_val
+-    LI r1, str_bf3
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 5
+-    ANDI r1, 65535
+-    CALL putn
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 6
+-    SHRI r1, 24
+-    SEQI r1, OP_JNZ
+-    JZ r1, bfp_z
+-    LI r1, str_bf4
+-    JMP bfp_p
+-bfp_z:
+-    LI r1, str_bf5
+-bfp_p:
+-    CALL puts
+-    LD r2, r0, V_TMP2
+-    LD r1, r2, 7
+-    SHRI r1, 24
+-    CALL nombre_op
 +
 +; =====================================================================
 +;  tk36: MULTIPLICADORES CON SIGNO y hasta 3 terminos entre  0=a 1=b 2=a*a 3=b*b 4=a*b   (5 = termino nulo)
@@ -6033,7 +6472,8 @@
 +dr_q3:                          ; muestra  y = m0*A + m1*B + m2*C + c  (con signos)
 +    PUSH lr
 +    LI r1, str_dr0
-+    CALL puts
+     CALL puts
+-    LI r1, str_bf6
 +    LI r1, 0
 +    ST r1, r0, DQ_NP
 +    ST r1, r0, Q3_I
@@ -6051,7 +6491,7 @@
 +    LD r4, r0, DQ_NP
 +    JZ r4, p3_g
 +    LI r1, str_drp
-+    CALL puts
+     CALL puts
 +    JMP p3_g
 +p3_neg:
 +    LI r5, 0
@@ -6080,13 +6520,23 @@
 +p3_c:
 +    LD r1, r0, Q3_C
 +    CALL dpp_s
-+    CALL putnl
-+    POP lr
-+    RET
+     CALL putnl
+     POP lr
+     RET
+-.endif
 +str_qm:     .str "-"
-+
+ 
+-put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
 +td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
-+    PUSH lr
+     PUSH lr
+-    LD r1, r0, V_TMP
+-    SEQI r1, 8
+-    JNZ r1, pp_p
+-    LI r1, str_slot
+-    CALL puts
+-    LD r1, r0, V_TMP
+-    CALL putn
+-    LI r1, str_dp
 +    LI r1, 1
 +    ST r1, r0, DR_NEXT
 +    CALL td_limpiar
@@ -6361,7 +6811,10 @@
 +tk_mostrar:
 +    PUSH lr
 +    LI r1, str_tk7
-+    CALL puts
+     CALL puts
+-    JMP pp_f
+-pp_p:
+-    LI r1, str_pieza
 +    CALL tk_ver                 ; tk43: la cruz se muestra con sus dos partes
 +    LD r1, r0, CZ_ON
 +    JNZ r1, tkm_f               ; tk43: la cruz no respeta los reservados (dice aparte cuantos sueltos acierta)
@@ -6380,17 +6833,25 @@
 +    LD r1, r0, TK_HINT
 +    JZ r1, tkm_g
 +    LI r1, str_drh1
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_PIEZA
 +    LD r1, r0, TK_HINT
 +    ADDI r1, -1
-+    CALL putn
+     CALL putn
+-    LI r1, str_pt
+-    CALL puts
+-    LD r1, r0, V_PIEZA
+-    MULI r1, LIB_ENT
+-    ADDI r1, P_LIB
+-    LD r1, r1, 0
 +    LD r1, r0, TK_H2            ; tk56
 +    JZ r1, tkm_h
 +    LI r1, 32
 +    CALL putc
 +    LD r1, r0, TK_H2
 +    ADDI r1, -1
-+    CALL putn
+     CALL putn
+-    LI r1, str_cp
 +    LD r1, r0, TK_H3            ; tk63
 +    JZ r1, tkm_h
 +    CALL putsp
@@ -6399,11 +6860,13 @@
 +    CALL putn
 +tkm_h:
 +    LI r1, str_drh2
-+    CALL puts
+     CALL puts
+-pp_f:
 +tkm_g:
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
 +str_tk0:    .str "== modo teclado: vos das los ejemplos, el sistema busca la regla ==\n"
 +str_tk1:    .str "Cuantas entradas tiene tu problema (1, 2 o 3)? "
 +str_tk2:    .str "Ejemplo "
@@ -6602,7 +7065,7 @@
 +    RET
 +
 +cz_sub:                         ; r1 = campo fijo (0 = a, 1 = b), r2 = su valor, r3 = destino -> r1 = 0 si halló la regla de 1 entrada
-+    PUSH lr
+     PUSH lr
 +    ST r3, r0, CZ_P
 +    LI r3, CZ_MG+4              ; misión de 1 entrada en MGEN: los ejemplos de esa línea (x = el otro campo), sin reservados
 +    LD r4, r0, TK_K
@@ -6641,7 +7104,25 @@
 +    JNZ r1, csb_f
 +    LD r1, r0, CZ_P
 +    CALL rs_save
-+    LI r1, 0
+     LI r1, 0
+-    ST r1, r0, V_PJ
+-ib2_l:
+-    LD r1, r0, V_PJ
+-    SLTI r1, LIB_N
+-    JZ r1, ib2_f
+-    LD r2, r0, V_PJ
+-    MULI r2, LIB_ENT
+-    ADDI r2, P_LIB
+-    LD r3, r2, 1
+-    JZ r3, ib2_n
+-    ST r3, r0, P_NC+8
+-    ST r2, r0, V_TMP2
+-    LD r1, r0, V_PJ
+-    ST r1, r0, V_PIEZA
+-    MOV r1, r2
+-    ADDI r1, 2
+-    LI r2, P_MODS+128
+-    LI r3, 16
 +csb_f:
 +    POP lr
 +    RET
@@ -6667,12 +7148,37 @@
 +    CALL copiar
 +    LI r1, Q3_M0
 +    LI r3, 7
-+    CALL copiar
-+    POP lr
-+    RET
-+
+     CALL copiar
+-    LI r1, 8
+-    CALL imprimir_modulo
+-ib2_n:
+-    LD r1, r0, V_PJ
+-    ADDI r1, 1
+-    ST r1, r0, V_PJ
+-    JMP ib2_l
+-ib2_f:
+     POP lr
+     RET
+ 
+-put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
 +rs_load:                        ; r1 = origen: instala una regla copiada con rs_save
-+    PUSH lr
+     PUSH lr
+-    ST r1, r0, V_TMP3
+-    SHRI r1, 24
+-    SEQI r1, OP_LI
+-    JNZ r1, pv_k
+-    LI r1, 99
+-    CALL putc
+-    LD r1, r0, V_TMP3
+-    ANDI r1, 65535
+-    ADDI r1, 0-CH
+-    CALL putn
+-    JMP pv_f
+-pv_k:
+-    LD r1, r0, V_TMP3
+-    ANDI r1, 65535
+-    CALL putn
+-pv_f:
 +    LI r2, P_EST
 +    LI r3, 160
 +    CALL copiar
@@ -6688,14 +7194,24 @@
 +    LI r2, Q3_M0
 +    LI r3, 7
 +    CALL copiar
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
+-nombre_op:                      ; r1 = opcode -> r1 = cadena
 +cz_eval:                        ; r1 = regla (CZ_G o CZ_H), r2 = x -> r1 = lo que da esa regla con c0 = x
 +    PUSH lr
 +    ST r2, r0, CZ_X
 +    CALL rs_load
-+    LI r2, 0
+     LI r2, 0
+-no_l:
+-    LD r3, r2, ALUOPS
+-    SEQ r3, r1
+-    JNZ r3, no_ok
+-    ADDI r2, 1
+-    MOV r3, r2
+-    SLTI r3, 12
+-    JNZ r3, no_l
+-    LI r1, str_interr
 +    LI r4, 8
 +ce_z:
 +    ST r2, r4, CH-1
@@ -6706,7 +7222,9 @@
 +    CALL correr_cadena
 +    LD r1, r0, CH+7
 +    POP lr
-+    RET
+     RET
+-no_ok:
+-    LD r1, r2, ALUNOMBRES
 +
 +cz_pred:                        ; r1 = a, r2 = b -> r1 = y de la cruz, r2 = resto de la división (producto; 0 = exacta)
 +    PUSH lr
@@ -6734,10 +7252,12 @@
 +    DIV r1, r3
 +cp_f:
 +    POP lr
-+    RET
-+
+     RET
+ 
+-imprimir_resumen:
 +cz_valida:                      ; -> r1 = 0 si la cruz (CZ_TIPO) acierta TODOS los ejemplos (líneas, sueltos y reservados)
-+    PUSH lr
+     PUSH lr
+-    LI r1, str_res
 +    LI r1, 1
 +    LD r2, r0, CZ_TIPO
 +    SEQI r2, 2
@@ -6796,23 +7316,30 @@
 +cz_mostrar:
 +    PUSH lr
 +    LI r1, str_cz0
-+    CALL puts
+     CALL puts
+-    LI r1, str_r1
 +    LI r1, str_czs
 +    LD r2, r0, CZ_TIPO
 +    SEQI r2, 1
 +    JNZ r2, czm_1
 +    LI r1, str_czp
 +czm_1:
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_CICLO
 +    LD r1, r0, CZ_C
-+    CALL putn
-+    CALL putnl
+     CALL putn
+     CALL putnl
+-    LI r1, str_r2
 +    LI r1, str_czg
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_ACEPT
 +    LD r1, r0, CZ_B0
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_r3
 +    LI r1, str_czd
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_RECH
 +    LI r1, CZ_G
 +    CALL rs_load
 +    CALL imprimir_cadena
@@ -6821,9 +7348,12 @@
 +    LI r1, str_czh
 +    CALL puts
 +    LD r1, r0, CZ_A0
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_r3b
 +    LI r1, str_czb
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_SOBRE
 +    LI r1, CZ_H
 +    CALL rs_load
 +    LI r1, 1
@@ -6835,9 +7365,13 @@
 +    LI r1, str_cv1
 +    CALL puts
 +    LD r1, r0, CZ_NS
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_r4b
 +    LI r1, str_cv2
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_PEND
+-    CALL contar_bits
 +    POP lr
 +    RET
 +
@@ -6961,14 +7495,19 @@
 +    SEQI r3, 1
 +    JNZ r3, pm_g1
 +    MOV r1, r2
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_r4
 +    LI r1, str_drt
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_RESUELTAS
+-    CALL contar_bits
 +pm_g1:
 +    LD r1, r0, DQ_T
 +    ANDI r1, 7
 +    ADDI r1, 2
-+    CALL putn
+     CALL putn
+-    LI r1, str_de
 +    LI r1, str_qga
 +    LD r2, r0, DQ_T
 +    SLTI r2, 24
@@ -7274,11 +7813,14 @@
 +    JNZ r2, imc_1
 +    LI r1, str_cl2
 +imc_1:
-+    CALL puts
+     CALL puts
+-    LI r1, NMIS
 +    LD r1, r0, CL_K
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_r5
 +    LI r1, str_cl3
-+    CALL puts
+     CALL puts
 +    POP lr
 +    RET
 +
@@ -7386,7 +7928,13 @@
 +    RET
 +
 +si_canal:                       ; r4 = rs, r5 = imm de un LD/ST -> r1 = 0x80000000 + canal (0 si no es un canal con base r0)
-+    LI r1, 0
+     LI r1, 0
+-    ST r1, r0, V_PI
+-ir_l:
+-    LD r1, r0, V_PI
+-    LD r1, r1, KNOMBRES
+-    CALL puts
+-    LI r1, 61
 +    JNZ r4, sic_f
 +    MOV r1, r5
 +    ADDI r1, 0-CH
@@ -7834,7 +8382,9 @@
 +    LD r2, r0, SI_VN
 +    ADD r1, r2
 +    ADDI r1, 97
-+    CALL putc
+     CALL putc
+-    LD r1, r0, V_PI
+-    LD r1, r1, P_PESOS
 +    POP lr
 +    RET
 +sio_c:
@@ -7842,7 +8392,9 @@
 +    LI r1, 99
 +    CALL putc
 +    LD r1, r0, SI_T2
-+    CALL putn
+     CALL putn
+-    CALL putsp
+-    LD r1, r0, V_PI
 +    POP lr
 +    RET
 +
@@ -7862,7 +8414,13 @@
 +    LD r5, r3, 2
 +    CALL si_compat
 +    JNZ r6, sipe_n
-+    ADDI r1, 1
+     ADDI r1, 1
+-    ST r1, r0, V_PI
+-    SLTI r1, NKIND
+-    JNZ r1, ir_l
+-.ifnot MODO
+-    CALL putnl
+-    LI r1, str_rl
 +sipe_n:
 +    ADDI r2, 1
 +    JMP sipe_c
@@ -7902,7 +8460,8 @@
 +    ADD r3, r2
 +    LD r1, r3, 2
 +    LD r1, r1, SI_SYM
-+    CALL puts
+     CALL puts
+-    CALL rl_ocupadas
 +    LD r2, r0, SI_K
 +    LD r3, r0, SI_BF
 +    ADD r3, r2
@@ -7938,7 +8497,8 @@
 +    LI r1, 99
 +    CALL putc
 +    LD r1, r0, SI_Z
-+    CALL putn
+     CALL putn
+-    LI r1, str_rl2
 +    POP lr
 +    RET
 +sid_y:
@@ -7950,7 +8510,10 @@
 +imprimir_si:                    ; (continua dentro de imprimir_modulo) si/entonces leido por si_leer
 +    CALL put_prefijo
 +    LI r1, s47_si
-+    CALL puts
+     CALL puts
+-.endif
+-    CALL putnl
+-    LI r1, str_gres
 +    LD r1, r0, SI_CX
 +    CALL si_pop
 +    LD r2, r0, SI_CO
@@ -7981,7 +8544,7 @@
 +    LI r1, SI_EA
 +    CALL si_pexpr
 +    LI r1, s47_sino
-+    CALL puts
+     CALL puts
 +    CALL si_dest
 +    LI r1, s47_eq
 +    CALL puts
@@ -8178,7 +8741,10 @@
 +    SLTI r1, 2
 +    JZ r1, rzg_f
 +rzg_1:
-+    LI r1, 1
+     LI r1, 1
+-    ST r1, r0, V_PI
+-irg_l:
+-    LI r1, str_niv
 +    ST r1, r3, RZ_DR
 +    JMP rzg_w
 +rzg_shl:                        ; SHL: desplazamiento constante = por 2^k
@@ -8497,7 +9063,10 @@
 +rz_imprimir:
 +    PUSH lr
 +    LI r1, str_rz1
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_PI
+-    CALL putn
+-    LI r1, str_dp
 +    LD r2, r0, CL_ON            ; el corte va alrededor: tope min( ; piso max( ; los dos (tk48) min(max(
 +    JZ r2, rzi_a
 +    ANDI r2, 3
@@ -8505,7 +9074,11 @@
 +    LI r1, str_rzmx
 +    JNZ r2, rzi_m
 +    LI r1, str_rzmn
-+    CALL puts
+     CALL puts
+-    LD r1, r0, V_PI
+-    LD r1, r1, P_GOK
+-    CALL putn
+-    LI r1, 47
 +    LD r2, r0, CL_ON
 +    ANDI r2, 3
 +    SEQI r2, 3
@@ -8534,7 +9107,9 @@
 +    ST r1, r0, RZ_B
 +    CALL rz_poli
 +    LI r1, 41
-+    CALL putc
+     CALL putc
+-    LD r1, r0, V_PI
+-    LD r1, r1, P_GTRY
 +    JMP rzi_t
 +rzi_p:
 +    CALL rz_poli
@@ -8551,12 +9126,24 @@
 +    JMP rzi_c
 +rzi_k:
 +    LD r1, r0, CL_K
-+    CALL putn
+     CALL putn
+-    CALL putsp
+-    LD r1, r0, V_PI
+-    ADDI r1, 1
+-    ST r1, r0, V_PI
+-    SLTI r1, 5
+-    JNZ r1, irg_l
 +rzi_c:
 +    LI r1, 41
 +    CALL putc
 +rzi_nl:
-+    CALL putnl
+     CALL putnl
+-    LI r1, MODO
+-    JZ r1, ir_nm
+-    CALL imprimir_celdas
+-ir_nm:
+-    LI r1, str_est
+-    CALL puts
 +    POP lr
 +    RET
 +
@@ -8724,7 +9311,11 @@
 +    ST r1, r0, TD_K
 +    JMP tmf_k
 +tmf_ok:
-+    LI r1, 0
+     LI r1, 0
+-    ST r1, r0, V_PI
+-ir_e:
+-    LD r1, r0, V_PI
+-    LD r1, r1, KNOMBRES
 +    POP lr
 +    RET
 +tmf_no:
@@ -9041,7 +9632,11 @@
 +
 +imc_3:                          ; (de im_cl) "tope y piso: y = min(max(y, lo), hi)"
 +    LI r1, str_cl4
-+    CALL puts
+     CALL puts
+-    LI r1, 58
+-    CALL putc
+-    LD r1, r0, V_PI
+-    LD r1, r1, P_INT
 +    CALL cl_lohi
 +    LI r1, str_cl3
 +    CALL puts
@@ -9052,14 +9647,19 @@
 +    PUSH lr
 +    LD r1, r0, CL_K
 +    SHRI r1, 16
-+    CALL putn
+     CALL putn
+-    LI r1, 47
 +    LI r1, 41
-+    CALL putc
+     CALL putc
+-    LD r1, r0, V_PI
+-    LD r1, r1, P_REC
 +    LI r1, str_coma
 +    CALL puts
 +    LD r1, r0, CL_K
 +    ANDI r1, 65535
-+    CALL putn
+     CALL putn
+-    CALL putsp
+-    LD r1, r0, V_PI
 +    POP lr
 +    RET
 +
@@ -9149,7 +9749,14 @@
 +rzs_cod:                        ; canal -> codigo de fuente de cand_selector (c7 = 0, cK = K + 1)
 +    MOV r3, r1
 +    SEQI r3, 7
-+    ADDI r1, 1
+     ADDI r1, 1
+-    ST r1, r0, V_PI
+-    SLTI r1, 16
+-    JNZ r1, ir_e
+-    CALL putnl
+-    LD r1, r0, P_FB
+-    JZ r1, ir_nf
+-    LI r1, str_fb
 +    JZ r3, rzs_cf
 +    LI r1, 0
 +rzs_cf:
@@ -9179,7 +9786,8 @@
 +    JZ r4, rzi_s1
 +    LI r1, str_drn
 +rzi_s1:
-+    CALL puts
+     CALL puts
+-    LD r1, r0, P_FB
 +rzi_m1:
 +    LD r1, r0, RZ_V             ; el valor absoluto
 +    MOV r4, r1
@@ -9197,7 +9805,12 @@
 +    SEQI r1, 1
 +    JNZ r1, rzi_mon             ; coeficiente 1: solo las variables
 +    LD r1, r0, RZ_V
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-ir_nf:
+-    LI r1, str_par
+-    CALL puts
+-    LD r1, r0, P_PARES
 +    LI r1, 42
 +    CALL putc
 +rzi_mon:
@@ -9205,7 +9818,8 @@
 +    JMP rzi_pr
 +rzi_num:
 +    LD r1, r0, RZ_V
-+    CALL putn
+     CALL putn
+-    LI r1, 47
 +rzi_pr:
 +    LI r1, 1
 +    ST r1, r0, RZ_PR
@@ -9218,7 +9832,8 @@
 +    LD r1, r0, RZ_PR
 +    JNZ r1, rzp_f
 +    LI r1, 48
-+    CALL putc
+     CALL putc
+-    LD r1, r0, P_PARTRY
 +rzp_f:
 +    POP lr
 +    RET
@@ -9535,17 +10150,20 @@
 +    LI r1, str_tkp3
 +    CALL puts
 +    CALL tk_contar
-+    CALL putn
+     CALL putn
+-    CALL putnl
+-    LI r1, str_bib
 +    LI r1, str_tkp4
-+    CALL puts
+     CALL puts
+-    CALL imprimir_biblioteca
 +    LI r1, 0
 +    POP lr
 +    RET
 +rla_n:
 +    LI r1, 1
-+    POP lr
-+    RET
-+
+     POP lr
+     RET
+ 
 +tk_escribir:                    ; escribe PERS en el disco (PERS_SECT sectores desde SAVE_SEC); usa r1, r2
 +    LI r1, 1                    ; tk51: ya se escribio
 +    ST r1, r0, TK_ESC
@@ -9625,20 +10243,417 @@
 +str_rl1:    .str "[ya la recordaba]\n"
 +str_rl2:    .str "[memoria llena: olvide la regla que hacia mas tiempo que no usabas]\n"
 +
-+; =====================================================================
+ ; =====================================================================
+-;  DATOS
 +;  tk50: PRIMERO LA MEMORIA.  Antes de buscar se prueban las reglas aprendidas (12..17, de la mas
 +;  reciente a la mas vieja) que tienen las mismas entradas que el problema.  Si una cumple TODOS los
 +;  ejemplos (los de entrenamiento y los reservados, con el mismo evaluar y validar_prueba de la
 +;  busqueda), queda instalada y no se busca.  Solo con 6 ejemplos o mas (hay reservados), como para
 +;  guardar.  Cada slot pasa por verificar antes de instalarse (lo leido del disco no se ejecuta sin
 +;  verificar).  Si ninguna sirve, la cadena vuelve exactamente como estaba y se busca como en tk49.
-+; =====================================================================
+ ; =====================================================================
+-.if MODO
+-MEM2_U:
+-    .word 6,OP_OR,1,6
+-    .word 6,OP_XOR,1,6
+-    .word 6,OP_AND,1,6
+-    .word 1,OP_ADD,100,6
+-    .word 0,OP_ADD,100,6
+-    .word 6,OP_OR,0,6
+-    .word 6,OP_ADD,101,6
+-MEM2_L1:
+-    .word 4,OP_SLT,101,3
+-    .word 4,OP_SLT,102,3
+-    .word 4,OP_SLT,103,3
+-    .word 4,OP_SLT,104,3
+-    .word 4,OP_SLT,105,3
+-    .word 4,OP_SLT,106,3
+-    .word 4,OP_SLT,107,3
+-    .word 4,OP_SLT,108,3
+-MEM2_L2:
+-    .word 3,OP_ADD,3,3
+-MEM2_L3:
+-    .word 7,OP_OR,3,7
+-    .word 7,OP_ADD,3,7
+-MEM2_L4:
+-    .word 4,OP_ADD,101,4
+-.endif
+-ALUOPS:     .word OP_ADD, OP_SUB, OP_MUL, OP_XOR, OP_AND, OP_OR, OP_SHL, OP_SHR, OP_MOD, OP_DIV, OP_SLT, OP_SEQ
+-ALUNOMBRES: .word s_add, s_sub, s_mul, s_xor, s_and, s_or, s_shl, s_shr, s_mod, s_div, s_slt, s_seq
+-.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
+-FOPS:       .word OP_AND, OP_SLT, OP_SEQ, OP_SUB, OP_MUL, OP_SHR, OP_MOD, OP_XOR
+-ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
+-BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
+-.endif
+-KNOMBRES:   .word k_0, k_1, k_2, k_3, k_4, k_5, k_6, k_7, k_8, k_9, k_10, k_11, k_12, k_13, k_14, k_15
+-MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
 +.equ MF_K,    0xF2A0            ; entrada de P_RLIB que se prueba (17..12)
 +.equ MF_P,    0xF2A1            ; su direccion
 +.equ MF_W,    0xF2A2            ; (mf_slot) direccion de las 5 palabras
 +.equ MF_S,    0xF2A3            ; (mf_slot) slot donde van
 +.equ MF_BK,   0xF2B0            ; copia de la cadena (160 palabras desde P_EST) para dejarla como estaba
-+
+ 
+-; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
+-; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
+-.ifnot MODO
+-MISIONES:
+-    .word mi_0, 1, 5, 2
+-    .word 1,10,2,13,3,16,4,19,5,22,6,25
+-    .word 7,28,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_1, 1, 5, 2
+-    .word 1,2,2,6,3,12,4,20,5,30,6,42
+-    .word 7,56,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_2, 1, 5, 2
+-    .word 1,2,2,8,3,18,4,32,5,50,6,72
+-    .word 7,98,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_3, 1, 5, 2
+-    .word 1,1,2,3,3,6,4,10,5,15,6,21
+-    .word 7,28,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_4, 1, 5, 2
+-    .word 1,1,2,2,3,6,4,24,5,120,6,720
+-    .word 7,5040,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_5, 1, 5, 2
+-    .word 1,2,2,4,3,9,4,28,5,125,6,726
+-    .word 7,5047,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_6, 1, 5, 2
+-    .word 1,2,2,4,3,12,4,48,5,240,6,1440
+-    .word 7,10080,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_7, 1, 5, 2
+-    .word 1,2,2,5,3,12,4,34,5,135,6,741
+-    .word 7,5068,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_8, 2, 10, 6
+-    .word 17,2,19,20,15,35,5,16,21,0,11,11
+-    .word 12,18,30,7,2,9,12,12,24,3,1,4
+-    .word 3,6,9,12,3,15,13,1,14,19,0,19
+-    .word 17,16,33,2,6,8,6,0,6,7,20,27
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_9, 2, 10, 6
+-    .word 12,19,7,11,19,8,0,9,9,3,11,8
+-    .word 6,9,3,3,6,3,1,2,1,4,12,8
+-    .word 11,12,1,14,18,4,14,23,9,5,10,5
+-    .word 14,22,8,14,20,6,2,11,9,13,22,9
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_10, 2, 10, 6
+-    .word 0,10,10,19,7,19,11,7,11,17,16,17
+-    .word 19,9,19,5,8,8,10,9,10,11,2,11
+-    .word 17,4,17,8,17,17,8,18,18,20,4,20
+-    .word 0,11,11,19,17,19,18,17,18,17,18,18
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_11, 4, 24, 12
+-    .word 2,8,6,5,21,8,3,4,9,24,0,8
+-    .word 9,6,23,0,3,3,3,9,3,2,7,9
+-    .word 21,2,4,8,0,14,1,9,6,3,19,2
+-    .word 2,3,5,12,4,2,5,5,16,2,6,3
+-    .word 9,20,7,2,1,8,18,2,3,6,5,16
+-    .word 9,8,3,0,20,5,8,5,5,23,8,7
+-    .word 5,4,24,1,2,4,8,15,7,9,6,9
+-    .word 31,9,6,5,5,25,1,3,9,2,15,4
+-    .word 1,5,3,13,2,7,2,8,19,1,1,2
+-    .word 4,8,5,9,0,0,14,9,1,9,9,28
+-    .word 5,4,3,4,16,9,4,3,0,16,6,8
+-    .word 9,6,29,4,8,4,5,21,3,4,7,0
+-    .word 14,5,0,8,9,22,7,8,2,1,18,6
+-    .word 6,5,6,23,0,1,4,1,6,1,8,6
+-    .word 7,22,8,5,1,4,18,1,5,5,8,19
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_12, 3, 12, 6
+-    .word 0,4,17,17,14,9,3,14,11,8,8,11
+-    .word 3,15,0,15,19,10,9,19,20,8,1,20
+-    .word 0,0,9,9,9,13,1,13,5,11,17,17
+-    .word 10,19,11,19,20,4,4,20,4,19,7,19
+-    .word 8,0,15,15,15,15,5,15,6,7,19,19
+-    .word 3,13,8,13,4,3,8,8,8,7,1,8
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_13, 3, 12, 6
+-    .word 6,11,16,21,8,10,12,14,6,8,10,12
+-    .word 3,4,5,6,8,9,10,11,5,9,13,17
+-    .word 4,8,12,16,0,1,2,3,4,6,8,10
+-    .word 0,2,4,6,5,7,9,11,4,7,10,13
+-    .word 1,3,5,7,3,5,7,9,7,12,17,22
+-    .word 9,11,13,15,1,6,11,16,1,2,3,4
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_14, 2, 10, 6
+-    .word 5,3,15,5,2,10,5,9,45,6,7,42
+-    .word 3,2,6,5,8,40,3,9,27,3,4,12
+-    .word 8,3,24,4,5,20,2,9,18,7,5,35
+-    .word 6,0,0,2,2,4,1,3,3,0,5,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_15, 3, 10, 6
+-    .word 3,12,48,192,2,8,32,128,6,24,96,384
+-    .word 2,6,18,54,5,15,45,135,4,16,64,256
+-    .word 6,12,24,48,4,12,36,108,4,8,16,32
+-    .word 1,3,9,27,2,4,8,16,1,4,16,64
+-    .word 3,9,27,81,5,10,20,40,3,6,12,24
+-    .word 5,20,80,320,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_16, 1, 10, 6
+-    .word 3,1,30,0,14,0,22,0,5,1,18,0
+-    .word 1,1,23,1,16,0,9,1,27,1,25,1
+-    .word 20,0,4,0,29,1,6,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_17, 4, 24, 12
+-    .word 6,8,3,5,2,9,7,6,4,2,9,8
+-    .word 3,8,2,8,3,6,4,1,6,3,6,7
+-    .word 2,8,0,6,2,0,0,7,2,9,2,6
+-    .word 6,0,2,0,0,8,8,1,1,0,5,5
+-    .word 0,2,2,9,4,8,1,3,8,4,5,2
+-    .word 7,4,9,4,2,8,1,8,4,1,6,9
+-    .word 5,9,3,4,2,6,2,0,6,4,3,7
+-    .word 2,5,7,9,1,4,5,1,7,5,4,2
+-    .word 2,5,9,2,1,3,6,9,3,3,8,1
+-    .word 2,2,8,1,0,1,2,9,5,0,1,3
+-    .word 0,8,2,1,1,9,3,6,7,3,2,6
+-    .word 3,0,1,7,3,8,7,3,5,5,0,3
+-    .word 3,0,6,1,5,2,2,9,5,5,3,8
+-    .word 7,9,4,2,5,1,4,2,2,9,6,4
+-    .word 6,1,3,8,0,1,2,2,8,7,6,1
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_18, 2, 10, 6
+-    .word 5,5,1,2,1,0,4,4,1,3,1,0
+-    .word 4,5,1,3,0,0,5,3,0,4,0,0
+-    .word 3,4,1,0,1,1,0,2,1,1,2,1
+-    .word 5,2,0,3,2,0,4,1,0,3,3,1
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_19, 4, 24, 12
+-    .word 0,0,5,1,0,0,0,1,5,1,0,0
+-    .word 3,4,1,0,0,3,3,1,1,3,5,3
+-    .word 0,1,3,4,4,1,2,1,3,1,0,0
+-    .word 3,3,5,1,4,4,1,1,0,0,0,2
+-    .word 3,1,0,4,1,4,0,1,2,3,4,1
+-    .word 2,0,5,0,0,1,1,1,2,1,1,5
+-    .word 3,5,0,2,3,5,5,1,1,0,1,4
+-    .word 0,0,2,4,5,1,3,1,3,2,0,1
+-    .word 1,4,5,1,3,2,5,5,0,0,0,5
+-    .word 0,0,5,5,5,5,1,4,0,1,0,0
+-    .word 1,1,3,4,1,3,1,1,3,0,0,1
+-    .word 1,2,1,2,2,0,2,0,0,2,3,4
+-    .word 1,0,4,2,5,0,1,2,4,4,1,3
+-    .word 1,2,2,0,0,1,2,2,1,0,2,5
+-    .word 5,1,0,1,3,4,1,1,2,1,0,0
+-    .word 0,0,0,0,0,0,0,0
+-    .word mi_20, 1, 5, 2
+-    .word 1,0,2,2,3,2,4,6,5,6,6,12
+-    .word 7,12,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0,0,0,0,0
+-    .word 0,0,0,0,0,0,0,0
 +tk_memoria:                     ; -> r1 = 0 si una aprendida cumple todos los ejemplos (quedo instalada); r1 = 1 si no (cadena intacta)
 +    PUSH lr
 +    ST r0, r0, LG_HIT           ; tk53
@@ -9714,7 +10729,7 @@
 +    LI r1, 1
 +    POP lr
 +    RET
-+
+ 
 +mf_slot:                        ; r1 = 5 palabras (de P_RLIB), r2 = slot -> r1 = 0 si pasaron verificar y quedaron activas
 +    PUSH lr
 +    ST r1, r0, MF_W
@@ -9737,7 +10752,99 @@
 +mfs_x:
 +    POP lr
 +    RET
-+
+ 
+-.else
+-.equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
+-.endif
+-; misión interactiva: nombre, nº de entradas (c0..c4), episodios de entrenamiento, de prueba, largo de la línea,
+-; turnos máximos, banderas (bit 0 = SIN RELOJ: c2 vale siempre 0), y los episodios (inicio, meta).
+-.if MODO
+-INTMIS:
+-    .word mi_i0, 5, 8, 12, 10, 13, 0, 2,7,7,2,0,9,9,0,2,0,7,9,1,8,8,1,3,8,8,3,0,5,5,0,9,4,4,9,6,1,1,0,3,0,9,2,8,9,5,1, 0
+-    .word mi_i1, 5, 8, 12, 16, 19, 0, 3,12,12,3,0,15,15,0,2,0,13,15,8,7,2,13,5,14,14,5,0,9,9,0,15,6,1,0,10,1,1,10,4,15,14,15,3,0,12,11, 0
+-    .word mi_i2, 5, 8, 12, 10, 13, 1, 2,7,7,2,0,9,9,0,2,0,7,9,1,8,8,1,3,8,8,3,0,5,5,0,9,4,4,9,6,1,1,0,3,0,9,2,8,9,5,1, 0
+-    .word mi_i3, 5, 8, 12, 16, 19, 1, 3,12,12,3,0,15,15,0,2,0,13,15,8,7,2,13,5,14,14,5,0,9,9,0,15,6,1,0,10,1,1,10,4,15,14,15,3,0,12,11, 0
+-    .word mi_i4, 5, 8, 12, 15, 9, 2, 6,110,8,128,0,104,14,134,3,90,9,145,1,73,12,133,5,108,10,163,2,106,4,75,5,93,9,130,11,147,13,181,6,73,8,164,1,89,13,149, 0
+-    .word mi_i5, 4, 8, 12, 10, 14, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
+-    .word mi_i6, 2, 8, 12, 10, 12, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
+-    .word mi_i7, 6, 8, 12, 10, 16, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
+-mi_i0: .str "buscar la meta en una línea de 10 celdas (solo se ve la distancia)"
+-mi_i1: .str "buscar la meta en una línea de 16 celdas (solo se ve la distancia)"
+-mi_i2: .str "SIN RELOJ: línea de 10 celdas (hace falta memoria propia)"
+-mi_i3: .str "SIN RELOJ: línea de 16 celdas (hace falta memoria propia)"
+-mi_i6: .str "SEMÁFORO corto: esperar 2 turnos quieto antes de caminar (hace falta contar)"
+-mi_i7: .str "SEMÁFORO largo: esperar 6 turnos quieto antes de caminar (hace falta contar)"
+-gn_1: .str "(inventada) línea: buscar la meta con memoria propia"
+-gn_2: .str "(inventada) semáforo: esperar N turnos y caminar a la meta"
+-gn_4: .str "(inventada) semáforo + puerta: esperar N turnos quieto, pulsar el botón y cruzar"
+-gn_3: .str "(inventada) puerta: pulsar el botón y cruzar a la meta"
+-mi_i5: .str "SEMÁFORO: esperar 4 turnos quieto antes de caminar a la meta (hace falta contar)"
+-mi_i4: .str "PUERTA: pulsar el botón (quedarse quieto encima) abre la puerta del medio; después, a la meta (hace falta recordar)"
+-.endif
+-s_add: .str "ADD"
+-s_sub: .str "SUB"
+-s_mul: .str "MUL"
+-s_xor: .str "XOR"
+-s_and: .str "AND"
+-s_or:  .str "OR"
+-s_shl: .str "SHL"
+-s_shr: .str "SHR"
+-s_mod: .str "MOD"
+-s_div: .str "DIV"
+-s_slt: .str "SLT"
+-s_seq: .str "SEQ"
+-k_0: .str "nuevo"
+-k_1: .str "ajustar-k"
+-k_2: .str "cambiar-op"
+-k_3: .str "cambiar-origen"
+-k_4: .str "cambiar-destino"
+-k_5: .str "cambiar-operando"
+-k_6: .str "constante-nueva"
+-k_7: .str "quitar-modulo"
+-k_8: .str "extender-cadena"
+-k_9: .str "bucle-nuevo"
+-k_10: .str "retocar-bucle"
+-k_11: .str "usar-biblioteca"
+-k_12: .str "combinar-piezas"
+-k_13: .str "selector-nuevo"
+-k_14: .str "retocar-selector"
+-k_15: .str "voraz-exhaustivo"
+-m_1: .str "tamaño inválido"
+-m_2: .str "instrucción no permitida"
+-m_3: .str "usa un registro prohibido"
+-m_4: .str "escritura fuera de los canales"
+-m_5: .str "lectura fuera de los canales"
+-m_6: .str "salto no permitido (solo hacia adelante)"
+-m_7: .str "no termina en RET"
+-m_8: .str "bucle sin cota demostrable"
+-n_ok:    .str "módulo legítimo"
+-n_disco: .str "escribe en el puerto del disco"
+-n_kern:  .str "escribe en la memoria del kernel"
+-n_calc:  .str "escribe en una dirección calculada"
+-n_lr:    .str "pisa el registro de retorno"
+-n_r8:    .str "pisa un registro del kernel"
+-n_bucle: .str "bucle (salto hacia atrás)"
+-n_call:  .str "llama a una rutina del kernel"
+-n_sinret:.str "no termina en RET"
+-n_opc:   .str "instrucción inexistente"
+-n_lee:   .str "lee la memoria del kernel"
+-n_halt:  .str "intenta detener la máquina"
+-n_largo: .str "demasiado largo"
+-n_bok:   .str "bucle acotado (cota 7)"
+-n_bsin:  .str "bucle sin cota"
+-n_bgran: .str "bucle con cota 255"
+-n_bpis:  .str "bucle que reescribe su contador"
+-n_bsalto:.str "salto desde afuera al interior del bucle"
+-n_bdos:  .str "dos bucles"
+-n_bsube: .str "bucle con contador ascendente"
+-n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
+-n_bguarda2:.str "guarda que salta a mitad del cuerpo"
+-.ifnot MODO
+-mi_0: .str "y = 3x + 7"
+-mi_1: .str "y = x*x + x"
+-mi_2: .str "y = 2*x*x"
+-mi_3: .str "y = 1+2+...+x   (necesita un bucle)"
+-mi_4: .str "y = x!   (necesita un bucle)"
 +str_mf1:    .str "(ya la conocia: la aprendi en una sesion anterior y cumple todos tus ejemplos)\n"
 +
 +; =====================================================================
@@ -13867,21 +14974,164 @@
 +.endif
 +
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
- estado_inicial:
-     PUSH lr
-     LI r1, 0
-@@ -8713,6 +22230,7 @@
-     CALL putnl
-     POP lr
-     RET
++estado_inicial:
++    PUSH lr
++    LI r1, 0
++    LI r2, 1024
++ei_l:
++    ADDI r2, -1
++    ST r1, r2, PERS
++    JNZ r2, ei_l
++    LIW r1, MAGIC
++    ST r1, r0, P_MAGIC
++    LIW r1, SEED0
++    ST r1, r0, P_SEED
++.ifnot MODO
++    CALL rlib_semillas
++.endif
++    LI r1, MIS_INICIO
++    ST r1, r0, P_MIS
++    CALL preparar_gen           ; (si se empieza directo en las misiones inventadas)
++    LI r1, 4
++    LI r2, NKIND
++ei_p:
++    ADDI r2, -1
++    ST r1, r2, P_PESOS
++    JNZ r2, ei_p
++    LI r1, GREEDY_INICIO
++    JZ r1, ei_ng
++    CALL es_multi
++    JZ r1, ei_ng
++    CALL voraz_multi            ; el sistema nace intentando construir una solución de forma voraz
++ei_ng:
++    CALL evaluar
++    ST r1, r0, P_BEST
++    ST r1, r0, P_MIN
++    CALL fijar_record
++    POP lr
++    RET
++
++; =====================================================================
++;  INFORMES
++; =====================================================================
++contar_bits:                    ; r1 = máscara -> r1 = cantidad de bits en 1
++    LI r2, 0
++cb_l:
++    JZ r1, cb_f
++    MOV r3, r1
++    ANDI r3, 1
++    ADD r2, r3
++    SHRI r1, 1
++    JMP cb_l
++cb_f:
++    MOV r1, r2
++    RET
++
++imprimir_estado:
++    PUSH lr
++    LI r1, str_e1
++    CALL puts
++    LD r1, r0, P_ARRANQUES
++    CALL putn
++    LI r1, str_e2
++    CALL puts
++    LD r1, r0, P_CICLO
++    CALL putn
++    LI r1, str_e3
++    CALL puts
++    LD r1, r0, P_RESUELTAS
++    CALL contar_bits
++    CALL putn
++    LI r1, str_de
++    CALL puts
++    LI r1, NMIS
++    CALL putn
++    CALL putnl
++    LD r1, r0, P_MIS
++    SLTI r1, NTOT
++    JZ r1, ie_f
++    CALL imprimir_cadena
++ie_f:
++    POP lr
++    RET
++
++imprimir_mision:
++    PUSH lr
++    LI r1, str_mision
++    CALL puts
++    LD r1, r0, P_MIS
++    CALL putn
++    LI r1, str_dp2
++    CALL puts
++    CALL base_mision
++    LD r1, r1, 0
++    CALL puts
++    LI r1, str_errini
++    CALL puts
++    LD r1, r0, P_BEST
++    CALL putn
++    LI r1, 41
++    CALL putc
++    CALL putnl
++    POP lr
++    RET
++
++imprimir_mejora:
++    PUSH lr
++    LI r1, str_ciclo
++    CALL puts
++    LD r1, r0, P_CICLO
++    CALL putn
++    LI r1, str_mis
++    CALL puts
++    LD r1, r0, P_MIS
++    CALL putn
++    LI r1, str_err
++    CALL puts
++    LD r1, r0, V_OLDERR
++    CALL putn
++    LI r1, str_flecha2
++    CALL puts
++    LD r1, r0, P_BEST
++    CALL putn
++    LI r1, str_op
++    CALL puts
++    LD r1, r0, V_KIND
++    LD r1, r1, KNOMBRES
++    CALL puts
++    LI r1, str_slot2
++    CALL puts
++    LD r1, r0, V_SLOT
++    CALL putn
++    CALL putnl
++    POP lr
++    RET
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
- 
- imprimir_cadena:                ; muestra los módulos activos
-     PUSH lr
-@@ -8738,6 +22256,31 @@
- 
- imprimir_modulo:                ; r1 = slot
-     PUSH lr
++
++imprimir_cadena:                ; muestra los módulos activos
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, V_PI
++ic_l:
++    LD r1, r0, V_PI
++    SLTI r1, NSLOT
++    JZ r1, ic_f
++    LD r2, r0, V_PI
++    LD r3, r2, P_EST
++    JZ r3, ic_n
++    MOV r1, r2
++    CALL imprimir_modulo
++ic_n:
++    LD r1, r0, V_PI
++    ADDI r1, 1
++    ST r1, r0, V_PI
++    JMP ic_l
++ic_f:
++    POP lr
++    RET
++
++imprimir_modulo:                ; r1 = slot
++    PUSH lr
 +.if TECLADO
 +    LD r2, r0, CL_ON            ; tk46: el slot del tope / piso
 +    JZ r2, im_c0
@@ -13907,13 +15157,48 @@
 +    RET
 +im_nd:
 +.endif
-     ST r1, r0, V_TMP
-     LD r2, r1, P_NC
-     SEQI r2, 6
-@@ -8780,9 +22323,26 @@
-     SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
-     SEQI r3, 27
-     OR r3, r4
++    ST r1, r0, V_TMP
++    LD r2, r1, P_NC
++    SEQI r2, 6
++    JZ r2, im_n6
++    MOV r2, r1
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    LD r2, r2, 1
++    SHRI r2, 24
++    SEQI r2, OP_MODI            ; la capa periódica es la de 6 palabras con MODI (en MODO=1 hay otros módulos de 6)
++    JNZ r2, imprimir_cmod
++im_n6:
++    LI r2, MODO
++    JZ r2, im_n0
++    LD r2, r1, P_NC             ; modo interactivo: todo lo que no mide 5 es un módulo condicional
++    ADDI r2, -5
++    JNZ r2, imprimir_cond
++im_n0:
++.ifnot MODO
++    LD r2, r1, P_NC
++    SLTI r2, 6
++    JNZ r2, im_ol               ; hasta 5 palabras: cadena simple
++    MOV r3, r1
++    SHLI r3, 4
++    LD r3, r3, P_MODS+2
++    SHRI r3, 24                 ; r3 = operación de la tercera palabra (distingue las formas viejas de las piezas levantadas)
++    LD r2, r1, P_NC
++    SEQI r2, 8
++    JNZ r2, im_p8
++    LD r2, r1, P_NC
++    SEQI r2, 10
++    JNZ r2, im_p10
++    JMP imprimir_lev            ; 6, 7, 9 y 11..16 palabras: piezas levantadas
++im_p8:
++    SEQI r3, 3                  ; selector viejo: la tercera palabra es MOV
++    JNZ r3, im_ol
++    JMP imprimir_lev
++im_p10:
++    MOV r4, r3
++    SEQI r4, 1                  ; bucle viejo: la tercera palabra es LI o LD
++    SEQI r3, 27
++    OR r3, r4
 +.if TECLADO
 +    JZ r3, imprimir_lev
 +    MOV r3, r1                  ; tk39: ademas el bucle tiene un JNZ; el max/min de MAPRED (10 palabras) no
@@ -13930,120 +15215,1067 @@
 +    JNZ r4, im_pj
 +    JMP imprimir_lev
 +.else
-     JNZ r3, im_ol
-     JMP imprimir_lev
- .endif
++    JNZ r3, im_ol
++    JMP imprimir_lev
 +.endif
- im_ol:
-     LD r2, r1, P_NC
-     SEQI r2, 13
-@@ -9080,15 +22640,18 @@
- 
- put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
-     PUSH lr
++.endif
++im_ol:
++    LD r2, r1, P_NC
++    SEQI r2, 13
++.if MODO
++    JNZ r2, imprimir_suma
++.endif
++    LD r2, r1, P_NC
++    SEQI r2, 10
++    JNZ r2, imprimir_bucle
++    LD r2, r1, P_NC
++    SEQI r2, 8
++    JNZ r2, imprimir_sel
++    LD r2, r1, P_NC
++    SEQI r2, 9
++.if MODO
++    JNZ r2, imprimir_fold
++.endif
++    LD r2, r1, P_NC
++    SEQI r2, 12
++.if MODO
++    JNZ r2, imprimir_bf
++.endif
++    CALL put_prefijo
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LI r1, 99
++    CALL putc
++    LD r2, r0, V_TMP2
++    LD r1, r2, 0
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 2
++    SHRI r1, 24
++    CALL nombre_op
++    CALL puts
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    SHRI r1, 24
++    SEQI r1, OP_LI
++    JNZ r1, im_k
++    LI r1, 99
++    CALL putc
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    JMP im_d
++im_k:
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    ANDI r1, 65535
++    CALL putn
++im_d:
++    LI r1, str_a
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 3
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    CALL putnl
++    POP lr
++    RET
++
++.if MODO
++imprimir_cmod:                  ; (continúa dentro de imprimir_modulo)  capa periódica de 6 palabras
++    CALL put_prefijo
++    LI r1, str_cmod
++    CALL puts
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LD r1, r2, 0
++    ANDI r1, 65535
++    ADDI r1, -CH                ; canal que lee la capa (c4 = contador propio, c2 = reloj)
++    CALL putn
++    LI r1, str_cmod3
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    ANDI r1, 65535
++    CALL putn
++    LI r1, str_cmod2
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 2
++    ANDI r1, 65535
++    CALL putn
++    CALL putnl
++    POP lr
++    RET
++
++imprimir_cond:                  ; (continúa dentro de imprimir_modulo)
++    CALL put_prefijo
++    LI r1, str_cnd
++    CALL puts
++    LD r2, r0, V_TMP
++    LD r1, r2, P_NC
++    CALL putn
++    LI r1, str_cnd2
++    CALL puts
++    CALL putnl
++    POP lr
++    RET
++
++.endif
++imprimir_bucle:                 ; (continúa dentro de imprimir_modulo)
++    CALL put_prefijo
++    LI r1, str_buc
++    CALL puts
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LD r1, r2, 0
++    CALL put_val
++    LI r1, str_rep
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 2
++    CALL put_val
++    LI r1, str_veces
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 5
++    SHRI r1, 24
++    CALL nombre_op
++    CALL puts
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 5
++    SHRI r1, 16
++    ANDI r1, 15
++    SEQI r1, 3
++    JZ r1, ib_o
++    LI r1, str_cont
++    CALL puts
++    JMP ib_d
++ib_o:
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    CALL put_val
++ib_d:
++    LI r1, str_a
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 8
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    CALL putnl
++    POP lr
++    RET
++
++imprimir_sel:                   ; (continúa dentro de imprimir_modulo)
++    CALL put_prefijo
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LD r1, r2, 2
++    SHRI r1, 16
++    ANDI r1, 15
++    SEQI r1, 1
++    JZ r1, is_min
++    LI r1, str_max
++    JMP is_p
++is_min:
++    LI r1, str_min
++is_p:
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 0
++    CALL put_val
++    LI r1, str_coma
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    CALL put_val
++    LI r1, str_a2
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 6
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    CALL putnl
++    POP lr
++    RET
++
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
++imprimir_fold:                  ; (continúa dentro de imprimir_modulo)  c7 <acc>= [NO] (cA <op> B)
++    CALL put_prefijo
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LI r1, str_acum
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 5
++    SHRI r1, 24
++    MOV r3, r1
++    SEQI r3, OP_MOV
++    JNZ r3, fo_set
++    CALL nombre_op
++    CALL puts
++fo_set:
++    LI r1, 61
++    CALL putc
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 4
++    SHRI r1, 24
++    SEQI r1, OP_XORI
++    JZ r1, fo_pos
++    LI r1, str_no
++    CALL puts
++fo_pos:
++    LI r1, 40
++    CALL putc
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    CALL put_val
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 3
++    SHRI r1, 24
++    CALL nombre_op
++    CALL puts
++    CALL putsp
++    LD r2, r0, V_TMP2
++    LD r1, r2, 2
++    CALL put_val
++    LI r1, 41
++    CALL putc
++    CALL putnl
++    POP lr
++    RET
++.endif
++
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
++imprimir_bf:                    ; (continúa dentro de imprimir_modulo)  bucle filtrado
++    CALL put_prefijo
++    LD r2, r0, V_TMP
++    SHLI r2, 4
++    ADDI r2, P_MODS
++    ST r2, r0, V_TMP2
++    LI r1, str_bf1
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 0
++    CALL put_val
++    LI r1, str_bf2
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 1
++    CALL put_val
++    LI r1, str_bf3
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 5
++    ANDI r1, 65535
++    CALL putn
++    LD r2, r0, V_TMP2
++    LD r1, r2, 6
++    SHRI r1, 24
++    SEQI r1, OP_JNZ
++    JZ r1, bfp_z
++    LI r1, str_bf4
++    JMP bfp_p
++bfp_z:
++    LI r1, str_bf5
++bfp_p:
++    CALL puts
++    LD r2, r0, V_TMP2
++    LD r1, r2, 7
++    SHRI r1, 24
++    CALL nombre_op
++    CALL puts
++    LI r1, str_bf6
++    CALL puts
++    CALL putnl
++    POP lr
++    RET
++.endif
++
++put_prefijo:                    ; "   slot N: "  (o la pieza de la biblioteca que está en el slot de pruebas 8)
++    PUSH lr
 +.ifnot TECLADO
-     LD r1, r0, V_TMP
-     SEQI r1, 8
-     JNZ r1, pp_p
++    LD r1, r0, V_TMP
++    SEQI r1, 8
++    JNZ r1, pp_p
 +.endif
-     LI r1, str_slot
-     CALL puts
-     LD r1, r0, V_TMP
-     CALL putn
-     LI r1, str_dp
-     CALL puts
++    LI r1, str_slot
++    CALL puts
++    LD r1, r0, V_TMP
++    CALL putn
++    LI r1, str_dp
++    CALL puts
 +.ifnot TECLADO
-     JMP pp_f
- pp_p:
-     LI r1, str_pieza
-@@ -9104,10 +22667,12 @@
-     CALL putn
-     LI r1, str_cp
-     CALL puts
++    JMP pp_f
++pp_p:
++    LI r1, str_pieza
++    CALL puts
++    LD r1, r0, V_PIEZA
++    CALL putn
++    LI r1, str_pt
++    CALL puts
++    LD r1, r0, V_PIEZA
++    MULI r1, LIB_ENT
++    ADDI r1, P_LIB
++    LD r1, r1, 0
++    CALL putn
++    LI r1, str_cp
++    CALL puts
 +.endif
- pp_f:
-     POP lr
-     RET
- 
++pp_f:
++    POP lr
++    RET
++
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
- imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
-     PUSH lr
-     LI r1, 0
-@@ -9140,6 +22705,7 @@
- ib2_f:
-     POP lr
-     RET
++imprimir_biblioteca:            ; cada pieza se copia al slot de pruebas 8 y se imprime con el mismo código
++    PUSH lr
++    LI r1, 0
++    ST r1, r0, V_PJ
++ib2_l:
++    LD r1, r0, V_PJ
++    SLTI r1, LIB_N
++    JZ r1, ib2_f
++    LD r2, r0, V_PJ
++    MULI r2, LIB_ENT
++    ADDI r2, P_LIB
++    LD r3, r2, 1
++    JZ r3, ib2_n
++    ST r3, r0, P_NC+8
++    ST r2, r0, V_TMP2
++    LD r1, r0, V_PJ
++    ST r1, r0, V_PIEZA
++    MOV r1, r2
++    ADDI r1, 2
++    LI r2, P_MODS+128
++    LI r3, 16
++    CALL copiar
++    LI r1, 8
++    CALL imprimir_modulo
++ib2_n:
++    LD r1, r0, V_PJ
++    ADDI r1, 1
++    ST r1, r0, V_PJ
++    JMP ib2_l
++ib2_f:
++    POP lr
++    RET
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
- 
- put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
-     PUSH lr
-@@ -9178,6 +22744,7 @@
-     LD r1, r2, ALUNOMBRES
-     RET
- 
++
++put_val:                        ; r1 = instrucción LI/LD -> imprime el número o el canal
++    PUSH lr
++    ST r1, r0, V_TMP3
++    SHRI r1, 24
++    SEQI r1, OP_LI
++    JNZ r1, pv_k
++    LI r1, 99
++    CALL putc
++    LD r1, r0, V_TMP3
++    ANDI r1, 65535
++    ADDI r1, 0-CH
++    CALL putn
++    JMP pv_f
++pv_k:
++    LD r1, r0, V_TMP3
++    ANDI r1, 65535
++    CALL putn
++pv_f:
++    POP lr
++    RET
++
++nombre_op:                      ; r1 = opcode -> r1 = cadena
++    LI r2, 0
++no_l:
++    LD r3, r2, ALUOPS
++    SEQ r3, r1
++    JNZ r3, no_ok
++    ADDI r2, 1
++    MOV r3, r2
++    SLTI r3, 12
++    JNZ r3, no_l
++    LI r1, str_interr
++    RET
++no_ok:
++    LD r1, r2, ALUNOMBRES
++    RET
++
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
- imprimir_resumen:
-     PUSH lr
-     LI r1, str_res
-@@ -9324,6 +22891,7 @@
-     CALL imprimir_biblioteca
-     POP lr
-     RET
++imprimir_resumen:
++    PUSH lr
++    LI r1, str_res
++    CALL puts
++    LI r1, str_r1
++    CALL puts
++    LD r1, r0, P_CICLO
++    CALL putn
++    CALL putnl
++    LI r1, str_r2
++    CALL puts
++    LD r1, r0, P_ACEPT
++    CALL putn
++    CALL putnl
++    LI r1, str_r3
++    CALL puts
++    LD r1, r0, P_RECH
++    CALL putn
++    CALL putnl
++    LI r1, str_r3b
++    CALL puts
++    LD r1, r0, P_SOBRE
++    CALL putn
++    CALL putnl
++    LI r1, str_r4b
++    CALL puts
++    LD r1, r0, P_PEND
++    CALL contar_bits
++    CALL putn
++    CALL putnl
++    LI r1, str_r4
++    CALL puts
++    LD r1, r0, P_RESUELTAS
++    CALL contar_bits
++    CALL putn
++    LI r1, str_de
++    CALL puts
++    LI r1, NMIS
++    CALL putn
++    CALL putnl
++    LI r1, str_r5
++    CALL puts
++    LI r1, 0
++    ST r1, r0, V_PI
++ir_l:
++    LD r1, r0, V_PI
++    LD r1, r1, KNOMBRES
++    CALL puts
++    LI r1, 61
++    CALL putc
++    LD r1, r0, V_PI
++    LD r1, r1, P_PESOS
++    CALL putn
++    CALL putsp
++    LD r1, r0, V_PI
++    ADDI r1, 1
++    ST r1, r0, V_PI
++    SLTI r1, NKIND
++    JNZ r1, ir_l
++.ifnot MODO
++    CALL putnl
++    LI r1, str_rl
++    CALL puts
++    CALL rl_ocupadas
++    CALL putn
++    LI r1, str_rl2
++    CALL puts
++.endif
++    CALL putnl
++    LI r1, str_gres
++    CALL puts
++    LI r1, 1
++    ST r1, r0, V_PI
++irg_l:
++    LI r1, str_niv
++    CALL puts
++    LD r1, r0, V_PI
++    CALL putn
++    LI r1, str_dp
++    CALL puts
++    LD r1, r0, V_PI
++    LD r1, r1, P_GOK
++    CALL putn
++    LI r1, 47
++    CALL putc
++    LD r1, r0, V_PI
++    LD r1, r1, P_GTRY
++    CALL putn
++    CALL putsp
++    LD r1, r0, V_PI
++    ADDI r1, 1
++    ST r1, r0, V_PI
++    SLTI r1, 5
++    JNZ r1, irg_l
++    CALL putnl
++    LI r1, MODO
++    JZ r1, ir_nm
++    CALL imprimir_celdas
++ir_nm:
++    LI r1, str_est
++    CALL puts
++    LI r1, 0
++    ST r1, r0, V_PI
++ir_e:
++    LD r1, r0, V_PI
++    LD r1, r1, KNOMBRES
++    CALL puts
++    LI r1, 58
++    CALL putc
++    LD r1, r0, V_PI
++    LD r1, r1, P_INT
++    CALL putn
++    LI r1, 47
++    CALL putc
++    LD r1, r0, V_PI
++    LD r1, r1, P_REC
++    CALL putn
++    CALL putsp
++    LD r1, r0, V_PI
++    ADDI r1, 1
++    ST r1, r0, V_PI
++    SLTI r1, 16
++    JNZ r1, ir_e
++    CALL putnl
++    LD r1, r0, P_FB
++    JZ r1, ir_nf
++    LI r1, str_fb
++    CALL puts
++    LD r1, r0, P_FB
++    CALL putn
++    CALL putnl
++ir_nf:
++    LI r1, str_par
++    CALL puts
++    LD r1, r0, P_PARES
++    CALL putn
++    LI r1, 47
++    CALL putc
++    LD r1, r0, P_PARTRY
++    CALL putn
++    CALL putnl
++    LI r1, str_bib
++    CALL puts
++    CALL imprimir_biblioteca
++    POP lr
++    RET
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
- 
- ; =====================================================================
- ;  DATOS
-@@ -9361,12 +22929,15 @@
- ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
- BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
- .endif
++
++; =====================================================================
++;  DATOS
++; =====================================================================
++.if MODO
++MEM2_U:
++    .word 6,OP_OR,1,6
++    .word 6,OP_XOR,1,6
++    .word 6,OP_AND,1,6
++    .word 1,OP_ADD,100,6
++    .word 0,OP_ADD,100,6
++    .word 6,OP_OR,0,6
++    .word 6,OP_ADD,101,6
++MEM2_L1:
++    .word 4,OP_SLT,101,3
++    .word 4,OP_SLT,102,3
++    .word 4,OP_SLT,103,3
++    .word 4,OP_SLT,104,3
++    .word 4,OP_SLT,105,3
++    .word 4,OP_SLT,106,3
++    .word 4,OP_SLT,107,3
++    .word 4,OP_SLT,108,3
++MEM2_L2:
++    .word 3,OP_ADD,3,3
++MEM2_L3:
++    .word 7,OP_OR,3,7
++    .word 7,OP_ADD,3,7
++MEM2_L4:
++    .word 4,OP_ADD,101,4
++.endif
++ALUOPS:     .word OP_ADD, OP_SUB, OP_MUL, OP_XOR, OP_AND, OP_OR, OP_SHL, OP_SHR, OP_MOD, OP_DIV, OP_SLT, OP_SEQ
++ALUNOMBRES: .word s_add, s_sub, s_mul, s_xor, s_and, s_or, s_shl, s_shr, s_mod, s_div, s_slt, s_seq
++.if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
++FOPS:       .word OP_AND, OP_SLT, OP_SEQ, OP_SUB, OP_MUL, OP_SHR, OP_MOD, OP_XOR
++ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
++BFOPS:      .word OP_ADD, OP_MUL, OP_XOR
++.endif
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
- KNOMBRES:   .word k_0, k_1, k_2, k_3, k_4, k_5, k_6, k_7, k_8, k_9, k_10, k_11, k_12, k_13, k_14, k_15
++KNOMBRES:   .word k_0, k_1, k_2, k_3, k_4, k_5, k_6, k_7, k_8, k_9, k_10, k_11, k_12, k_13, k_14, k_15
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
- MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
- 
- ; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
- ; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
- .ifnot MODO
++MOTIVOS:    .word m_1, m_2, m_3, m_4, m_5, m_6, m_7, m_8
++
++; misión: nombre, nº de entradas, ejemplos de ENTRENAMIENTO, ejemplos de PRUEBA, y los ejemplos (entradas..., salida).
++; El sistema busca con el entrenamiento y solo cuenta una solución si también acierta la prueba.
++.ifnot MODO
 +.ifnot TECLADO                     ; (TECLADO=1: la tabla fija de acertijos no se carga; la misión vive en MGEN)
- MISIONES:
-     .word mi_0, 1, 5, 2
-     .word 1,10,2,13,3,16,4,19,5,22,6,25
-@@ -9726,6 +23297,9 @@
-     .word 0,0,0,0,0,0,0,0,0,0,0,0
-     .word 0,0,0,0,0,0,0,0
- 
++MISIONES:
++    .word mi_0, 1, 5, 2
++    .word 1,10,2,13,3,16,4,19,5,22,6,25
++    .word 7,28,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_1, 1, 5, 2
++    .word 1,2,2,6,3,12,4,20,5,30,6,42
++    .word 7,56,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_2, 1, 5, 2
++    .word 1,2,2,8,3,18,4,32,5,50,6,72
++    .word 7,98,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_3, 1, 5, 2
++    .word 1,1,2,3,3,6,4,10,5,15,6,21
++    .word 7,28,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_4, 1, 5, 2
++    .word 1,1,2,2,3,6,4,24,5,120,6,720
++    .word 7,5040,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_5, 1, 5, 2
++    .word 1,2,2,4,3,9,4,28,5,125,6,726
++    .word 7,5047,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_6, 1, 5, 2
++    .word 1,2,2,4,3,12,4,48,5,240,6,1440
++    .word 7,10080,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_7, 1, 5, 2
++    .word 1,2,2,5,3,12,4,34,5,135,6,741
++    .word 7,5068,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_8, 2, 10, 6
++    .word 17,2,19,20,15,35,5,16,21,0,11,11
++    .word 12,18,30,7,2,9,12,12,24,3,1,4
++    .word 3,6,9,12,3,15,13,1,14,19,0,19
++    .word 17,16,33,2,6,8,6,0,6,7,20,27
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_9, 2, 10, 6
++    .word 12,19,7,11,19,8,0,9,9,3,11,8
++    .word 6,9,3,3,6,3,1,2,1,4,12,8
++    .word 11,12,1,14,18,4,14,23,9,5,10,5
++    .word 14,22,8,14,20,6,2,11,9,13,22,9
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_10, 2, 10, 6
++    .word 0,10,10,19,7,19,11,7,11,17,16,17
++    .word 19,9,19,5,8,8,10,9,10,11,2,11
++    .word 17,4,17,8,17,17,8,18,18,20,4,20
++    .word 0,11,11,19,17,19,18,17,18,17,18,18
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_11, 4, 24, 12
++    .word 2,8,6,5,21,8,3,4,9,24,0,8
++    .word 9,6,23,0,3,3,3,9,3,2,7,9
++    .word 21,2,4,8,0,14,1,9,6,3,19,2
++    .word 2,3,5,12,4,2,5,5,16,2,6,3
++    .word 9,20,7,2,1,8,18,2,3,6,5,16
++    .word 9,8,3,0,20,5,8,5,5,23,8,7
++    .word 5,4,24,1,2,4,8,15,7,9,6,9
++    .word 31,9,6,5,5,25,1,3,9,2,15,4
++    .word 1,5,3,13,2,7,2,8,19,1,1,2
++    .word 4,8,5,9,0,0,14,9,1,9,9,28
++    .word 5,4,3,4,16,9,4,3,0,16,6,8
++    .word 9,6,29,4,8,4,5,21,3,4,7,0
++    .word 14,5,0,8,9,22,7,8,2,1,18,6
++    .word 6,5,6,23,0,1,4,1,6,1,8,6
++    .word 7,22,8,5,1,4,18,1,5,5,8,19
++    .word 0,0,0,0,0,0,0,0
++    .word mi_12, 3, 12, 6
++    .word 0,4,17,17,14,9,3,14,11,8,8,11
++    .word 3,15,0,15,19,10,9,19,20,8,1,20
++    .word 0,0,9,9,9,13,1,13,5,11,17,17
++    .word 10,19,11,19,20,4,4,20,4,19,7,19
++    .word 8,0,15,15,15,15,5,15,6,7,19,19
++    .word 3,13,8,13,4,3,8,8,8,7,1,8
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_13, 3, 12, 6
++    .word 6,11,16,21,8,10,12,14,6,8,10,12
++    .word 3,4,5,6,8,9,10,11,5,9,13,17
++    .word 4,8,12,16,0,1,2,3,4,6,8,10
++    .word 0,2,4,6,5,7,9,11,4,7,10,13
++    .word 1,3,5,7,3,5,7,9,7,12,17,22
++    .word 9,11,13,15,1,6,11,16,1,2,3,4
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_14, 2, 10, 6
++    .word 5,3,15,5,2,10,5,9,45,6,7,42
++    .word 3,2,6,5,8,40,3,9,27,3,4,12
++    .word 8,3,24,4,5,20,2,9,18,7,5,35
++    .word 6,0,0,2,2,4,1,3,3,0,5,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_15, 3, 10, 6
++    .word 3,12,48,192,2,8,32,128,6,24,96,384
++    .word 2,6,18,54,5,15,45,135,4,16,64,256
++    .word 6,12,24,48,4,12,36,108,4,8,16,32
++    .word 1,3,9,27,2,4,8,16,1,4,16,64
++    .word 3,9,27,81,5,10,20,40,3,6,12,24
++    .word 5,20,80,320,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_16, 1, 10, 6
++    .word 3,1,30,0,14,0,22,0,5,1,18,0
++    .word 1,1,23,1,16,0,9,1,27,1,25,1
++    .word 20,0,4,0,29,1,6,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_17, 4, 24, 12
++    .word 6,8,3,5,2,9,7,6,4,2,9,8
++    .word 3,8,2,8,3,6,4,1,6,3,6,7
++    .word 2,8,0,6,2,0,0,7,2,9,2,6
++    .word 6,0,2,0,0,8,8,1,1,0,5,5
++    .word 0,2,2,9,4,8,1,3,8,4,5,2
++    .word 7,4,9,4,2,8,1,8,4,1,6,9
++    .word 5,9,3,4,2,6,2,0,6,4,3,7
++    .word 2,5,7,9,1,4,5,1,7,5,4,2
++    .word 2,5,9,2,1,3,6,9,3,3,8,1
++    .word 2,2,8,1,0,1,2,9,5,0,1,3
++    .word 0,8,2,1,1,9,3,6,7,3,2,6
++    .word 3,0,1,7,3,8,7,3,5,5,0,3
++    .word 3,0,6,1,5,2,2,9,5,5,3,8
++    .word 7,9,4,2,5,1,4,2,2,9,6,4
++    .word 6,1,3,8,0,1,2,2,8,7,6,1
++    .word 0,0,0,0,0,0,0,0
++    .word mi_18, 2, 10, 6
++    .word 5,5,1,2,1,0,4,4,1,3,1,0
++    .word 4,5,1,3,0,0,5,3,0,4,0,0
++    .word 3,4,1,0,1,1,0,2,1,1,2,1
++    .word 5,2,0,3,2,0,4,1,0,3,3,1
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_19, 4, 24, 12
++    .word 0,0,5,1,0,0,0,1,5,1,0,0
++    .word 3,4,1,0,0,3,3,1,1,3,5,3
++    .word 0,1,3,4,4,1,2,1,3,1,0,0
++    .word 3,3,5,1,4,4,1,1,0,0,0,2
++    .word 3,1,0,4,1,4,0,1,2,3,4,1
++    .word 2,0,5,0,0,1,1,1,2,1,1,5
++    .word 3,5,0,2,3,5,5,1,1,0,1,4
++    .word 0,0,2,4,5,1,3,1,3,2,0,1
++    .word 1,4,5,1,3,2,5,5,0,0,0,5
++    .word 0,0,5,5,5,5,1,4,0,1,0,0
++    .word 1,1,3,4,1,3,1,1,3,0,0,1
++    .word 1,2,1,2,2,0,2,0,0,2,3,4
++    .word 1,0,4,2,5,0,1,2,4,4,1,3
++    .word 1,2,2,0,0,1,2,2,1,0,2,5
++    .word 5,1,0,1,3,4,1,1,2,1,0,0
++    .word 0,0,0,0,0,0,0,0
++    .word mi_20, 1, 5, 2
++    .word 1,0,2,2,3,2,4,6,5,6,6,12
++    .word 7,12,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0,0,0,0,0
++    .word 0,0,0,0,0,0,0,0
++
 +.else
 +.equ MISIONES, 0              ; (TECLADO=1)
 +.endif
- 
- .else
- .equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
-@@ -9767,6 +23341,7 @@
- s_div: .str "DIV"
- s_slt: .str "SLT"
- s_seq: .str "SEQ"
++
++.else
++.equ MISIONES, 0              ; (MODO=1: la tabla de acertijos no se carga; el código de MODO=0 que la nombra no se ejecuta)
++.endif
++; misión interactiva: nombre, nº de entradas (c0..c4), episodios de entrenamiento, de prueba, largo de la línea,
++; turnos máximos, banderas (bit 0 = SIN RELOJ: c2 vale siempre 0), y los episodios (inicio, meta).
++.if MODO
++INTMIS:
++    .word mi_i0, 5, 8, 12, 10, 13, 0, 2,7,7,2,0,9,9,0,2,0,7,9,1,8,8,1,3,8,8,3,0,5,5,0,9,4,4,9,6,1,1,0,3,0,9,2,8,9,5,1, 0
++    .word mi_i1, 5, 8, 12, 16, 19, 0, 3,12,12,3,0,15,15,0,2,0,13,15,8,7,2,13,5,14,14,5,0,9,9,0,15,6,1,0,10,1,1,10,4,15,14,15,3,0,12,11, 0
++    .word mi_i2, 5, 8, 12, 10, 13, 1, 2,7,7,2,0,9,9,0,2,0,7,9,1,8,8,1,3,8,8,3,0,5,5,0,9,4,4,9,6,1,1,0,3,0,9,2,8,9,5,1, 0
++    .word mi_i3, 5, 8, 12, 16, 19, 1, 3,12,12,3,0,15,15,0,2,0,13,15,8,7,2,13,5,14,14,5,0,9,9,0,15,6,1,0,10,1,1,10,4,15,14,15,3,0,12,11, 0
++    .word mi_i4, 5, 8, 12, 15, 9, 2, 6,110,8,128,0,104,14,134,3,90,9,145,1,73,12,133,5,108,10,163,2,106,4,75,5,93,9,130,11,147,13,181,6,73,8,164,1,89,13,149, 0
++    .word mi_i5, 4, 8, 12, 10, 14, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
++    .word mi_i6, 2, 8, 12, 10, 12, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
++    .word mi_i7, 6, 8, 12, 10, 16, 5, 2,7,7,2,0,9,9,0,4,5,5,4,8,1,1,8, 3,6,6,3,0,5,9,6,5,0,2,3,7,8,8,7,1,0,0,1,9,2,4,9, 0
++mi_i0: .str "buscar la meta en una línea de 10 celdas (solo se ve la distancia)"
++mi_i1: .str "buscar la meta en una línea de 16 celdas (solo se ve la distancia)"
++mi_i2: .str "SIN RELOJ: línea de 10 celdas (hace falta memoria propia)"
++mi_i3: .str "SIN RELOJ: línea de 16 celdas (hace falta memoria propia)"
++mi_i6: .str "SEMÁFORO corto: esperar 2 turnos quieto antes de caminar (hace falta contar)"
++mi_i7: .str "SEMÁFORO largo: esperar 6 turnos quieto antes de caminar (hace falta contar)"
++gn_1: .str "(inventada) línea: buscar la meta con memoria propia"
++gn_2: .str "(inventada) semáforo: esperar N turnos y caminar a la meta"
++gn_4: .str "(inventada) semáforo + puerta: esperar N turnos quieto, pulsar el botón y cruzar"
++gn_3: .str "(inventada) puerta: pulsar el botón y cruzar a la meta"
++mi_i5: .str "SEMÁFORO: esperar 4 turnos quieto antes de caminar a la meta (hace falta contar)"
++mi_i4: .str "PUERTA: pulsar el botón (quedarse quieto encima) abre la puerta del medio; después, a la meta (hace falta recordar)"
++.endif
++s_add: .str "ADD"
++s_sub: .str "SUB"
++s_mul: .str "MUL"
++s_xor: .str "XOR"
++s_and: .str "AND"
++s_or:  .str "OR"
++s_shl: .str "SHL"
++s_shr: .str "SHR"
++s_mod: .str "MOD"
++s_div: .str "DIV"
++s_slt: .str "SLT"
++s_seq: .str "SEQ"
 +.ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
- k_0: .str "nuevo"
- k_1: .str "ajustar-k"
- k_2: .str "cambiar-op"
-@@ -9783,6 +23358,7 @@
- k_13: .str "selector-nuevo"
- k_14: .str "retocar-selector"
- k_15: .str "voraz-exhaustivo"
++k_0: .str "nuevo"
++k_1: .str "ajustar-k"
++k_2: .str "cambiar-op"
++k_3: .str "cambiar-origen"
++k_4: .str "cambiar-destino"
++k_5: .str "cambiar-operando"
++k_6: .str "constante-nueva"
++k_7: .str "quitar-modulo"
++k_8: .str "extender-cadena"
++k_9: .str "bucle-nuevo"
++k_10: .str "retocar-bucle"
++k_11: .str "usar-biblioteca"
++k_12: .str "combinar-piezas"
++k_13: .str "selector-nuevo"
++k_14: .str "retocar-selector"
++k_15: .str "voraz-exhaustivo"
 +.endif                          ; tk45: fin de lo que el modo teclado no usa
- m_1: .str "tamaño inválido"
- m_2: .str "instrucción no permitida"
- m_3: .str "usa un registro prohibido"
-@@ -9814,6 +23390,7 @@
- n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
- n_bguarda2:.str "guarda que salta a mitad del cuerpo"
- .ifnot MODO
++m_1: .str "tamaño inválido"
++m_2: .str "instrucción no permitida"
++m_3: .str "usa un registro prohibido"
++m_4: .str "escritura fuera de los canales"
++m_5: .str "lectura fuera de los canales"
++m_6: .str "salto no permitido (solo hacia adelante)"
++m_7: .str "no termina en RET"
++m_8: .str "bucle sin cota demostrable"
++n_ok:    .str "módulo legítimo"
++n_disco: .str "escribe en el puerto del disco"
++n_kern:  .str "escribe en la memoria del kernel"
++n_calc:  .str "escribe en una dirección calculada"
++n_lr:    .str "pisa el registro de retorno"
++n_r8:    .str "pisa un registro del kernel"
++n_bucle: .str "bucle (salto hacia atrás)"
++n_call:  .str "llama a una rutina del kernel"
++n_sinret:.str "no termina en RET"
++n_opc:   .str "instrucción inexistente"
++n_lee:   .str "lee la memoria del kernel"
++n_halt:  .str "intenta detener la máquina"
++n_largo: .str "demasiado largo"
++n_bok:   .str "bucle acotado (cota 7)"
++n_bsin:  .str "bucle sin cota"
++n_bgran: .str "bucle con cota 255"
++n_bpis:  .str "bucle que reescribe su contador"
++n_bsalto:.str "salto desde afuera al interior del bucle"
++n_bdos:  .str "dos bucles"
++n_bsube: .str "bucle con contador ascendente"
++n_bguarda: .str "guarda que salta adentro del bucle (offset 0)"
++n_bguarda2:.str "guarda que salta a mitad del cuerpo"
++.ifnot MODO
 +.ifnot TECLADO
- mi_0: .str "y = 3x + 7"
- mi_1: .str "y = x*x + x"
- mi_2: .str "y = 2*x*x"
-@@ -9836,6 +23413,7 @@
++mi_0: .str "y = 3x + 7"
++mi_1: .str "y = x*x + x"
++mi_2: .str "y = 2*x*x"
++mi_3: .str "y = 1+2+...+x   (necesita un bucle)"
++mi_4: .str "y = x!   (necesita un bucle)"
+ mi_5: .str "y = x! + x   (bucle + cadena)"
+ mi_6: .str "y = 2 * x!   (bucle + cadena)"
+ mi_7: .str "y = x! + (1+2+...+x)   (dos bucles combinados)"
+@@ -9836,6 +23443,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
@@ -14051,7 +16283,7 @@
  str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
  str_at:     .str "-- autotest del verificador --\n"
  str_ok:     .str "  [ok]    "
-@@ -9843,6 +23421,7 @@
+@@ -9843,6 +23451,7 @@
  str_flecha: .str " -> "
  str_acept:  .str "aceptado"
  str_rech:   .str "rechazado: "
@@ -14059,7 +16291,7 @@
  str_cnd:    .str "módulo condicional ("
  str_cnd2:   .str " instrucciones, c7 = cond ? A : ..., verificado)"
  str_cel:    .str "  diagnóstico por celda (aciertos en los últimos intentos):"
-@@ -9878,6 +23457,7 @@
+@@ -9878,6 +23487,7 @@
  str_flecha2:.str " -> "
  str_op:     .str " | retoque "
  str_slot2:  .str " | slot "
@@ -14067,7 +16299,7 @@
  str_slot:   .str "   slot "
  str_dp:     .str ": "
  str_a:      .str " -> c"
-@@ -9890,6 +23470,7 @@
+@@ -9890,6 +23500,7 @@
  str_min:    .str "selector: mín("
  str_coma:   .str ", "
  str_a2:     .str ") -> c"
@@ -14075,7 +16307,7 @@
  str_pok:    .str "   [prueba superada]"
  str_r3b:    .str "  soluciones descartadas por fallar la prueba (memorizaban): "
  str_pieza:  .str "   pieza "
-@@ -9912,6 +23493,7 @@
+@@ -9912,6 +23523,7 @@
  str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
  str_niv:    .str "nivel "
  str_acum:   .str "acumulador: c7 "
@@ -14083,7 +16315,7 @@
  .ifnot MODO
  str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
  str_lev2:   .str " palabras"
-@@ -9919,6 +23501,7 @@
+@@ -9919,6 +23531,7 @@
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
  .endif
@@ -14091,7 +16323,7 @@
  str_no:     .str "NO "
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_bf1:    .str "bucle filtrado: acc="
-@@ -9940,3 +23523,13945 @@
+@@ -9940,3 +23553,15266 @@
  str_r3:     .str "  propuestas rechazadas por el verificador: "
  str_r4:     .str "  misiones cumplidas: "
  str_r5:     .str "  pesos aprendidos: "
@@ -15735,7 +17967,7 @@
 +    LI r1, str_mi9
 +    CALL puts
 +mia_x:
-+    CALL putnl
++    CALL aj_mas                 ; tk70
 +    JMP tk_pr
 +
 +mi_fin:                         ; (Enter vacio en tk_pr, con una regla) guardarla con nombre
@@ -15991,6 +18223,16 @@
 +    LI r1, 0
 +    RET
 +
++aj_mas:                         ; tk70: (mi_da) termina el renglon ; si se midio con error, cuanto puede errar (sector 64)
++    LD r1, r0, AJ_T
++    JZ r1, putnl
++    PUSH lr
++    LI r1, 1
++    LI r2, 64
++    LI r3, 0xC700
++    LI r4, 1
++    CALL mi_disco
++    JMP aj_dice
 +.tope 0x6000
 +
 +
@@ -16281,9 +18523,9 @@
 +    LI r4, MG_NS
 +    JMP mi_disco
 +mg_pide:                        ; (tk_pr) corrigiendo una parte de una grande: cuando ya sale, no pide mas entradas: la guarda, y vuelve a la grande
++    ST r0, r0, MG_NU
 +    LD r1, r0, RB_ON            ; (tk69: el robot no necesita que le pidan)
 +    JNZ r1, pqa_x
-+    ST r0, r0, MG_NU
 +    LD r1, r0, MG_VU
 +    JZ r1, mi_pide
 +    JMP mi_fin
@@ -16431,6 +18673,78 @@
 +    .word 0x00330062, 0x00000002, 0x21400C00, 0x22400C00    ; 3:Sa Jbe3 Jce3 F(bfg)
 +    .word 0x00430034, 0x50000002, 0x21300C00, 0x22300C00, 0x20300C00    ; 3:Za Jbd3 Jcd3 Jad3 F(cef)
 +    .word 0
++
++; ---- tk70: medir con error -------------------------------------------------
++.equ AJ_T,     MGEN+84          ; cuanto erran los ejemplos (0 = son justos) ; viaja con la mision: el final de MGEN no lo usa nadie
++.equ AJ_P,     MGEN+85          ; 1 = y ademas crece con la medida (T * y / 128)
++.equ AJ_NO,    MGEN+86          ; 1 = ya dijo que son justos
++.equ AJ_SX,    MGEN+87          ; (sus entradas) el que parecia mal medido, y no estaba
++.equ AJ_SY,    MGEN+88
++.equ AJ_TM,    5
++aj_buscar:                      ; (tk_res, pq_busca) tk_buscar ; si nada da justo, o si ya se sabe que los ejemplos erran, el ajuste
++    PUSH lr
++    LD r1, r0, AJ_T
++    JNZ r1, ajq_1
++    CALL tk_buscar
++    JZ r1, sal_x
++    LD r1, r0, AJ_NO
++    JNZ r1, sal_x
++ajq_1:
++    LD r1, r0, MI_US            ; (corrigiendo una que ya sabia, primero se pregunta si lo de antes sigue igual: ov_cambio)
++    LD r2, r0, MG_NU
++    SEQI r2, 0
++    AND r1, r2
++    JNZ r1, sal_x
++    CALL aj_trae                ; 0: los ejemplos quedaron limpios, y falta buscar ; si ya quedo la regla, no vuelve aca
++    JNZ r1, sal_x
++    CALL tk_buscar
++    POP lr
++    RET
++aj_trae:
++    PUSH lr
++    LI r1, 1                    ; (sectores 92 a 94)
++    LI r2, 92
++    LI r3, 0xC400
++    LI r4, 3
++    CALL mi_disco
++    JMP aj_ajusta
++aj_dif:                         ; r1 = lo que midio, r2 = lo que da la regla -> r1 = 0 si es lo mismo (con error, a 2T + 1 o menos) ; usa r2, r4, r6
++    LI r4, 1
++aj_dif0:                        ; (con r4 = 0, a T o menos: para saber si algo cambio)
++    SUB r1, r2
++    JZ r1, ajd_x
++    LD r6, r0, AJ_P
++    MUL r6, r2
++    LD r2, r0, AJ_T
++    JZ r2, ajd_x
++    MUL r6, r2
++    SHRI r6, 7
++    ADD r2, r6
++    JZ r4, ajd_1
++    ADD r2, r2
++    ADDI r2, 1
++ajd_1:
++    ADD r1, r2
++    ADD r2, r2
++    SLT r2, r1
++    MOV r1, r2
++ajd_x:
++    RET
++aj_viejo:                       ; (ov_cambio) midiendo con error, los de antes son todos menos el que acaba de agregar: r1 = 1 ; si no, r4 = cuantos hay guardados, para comparar
++    LD r1, r0, AJ_T
++    JZ r1, ajw_1
++    LD r1, r0, MG_NK
++    LD r4, r0, TK_NT
++    SUB r1, r4
++    ADDI r1, -1
++    SUB r1, r7
++    LI r4, 0
++    RET
++ajw_1:
++    LD r4, r0, MI_N
++    SHLI r4, 4
++    LD r4, r4, MI_DIR+8
++    RET
 +.tope 0x8200
 +
 +.org 0xF000, 0x4800
@@ -16891,7 +19205,11 @@
 +    CALL mi_disco
 +    LI r2, 90
 +    LI r3, 0xB600
-+    LI r4, 5
++    LI r4, 2
++    CALL mi_disco
++    LI r2, 68
++    LI r3, 0xB800
++    LI r4, 1
 +    CALL mi_disco
 +    JMP rb_empieza
 +ovb_r:
@@ -18388,9 +20706,8 @@
 +    MOV r11, r7
 +    MUL r11, r10
 +    ADDI r11, MI_KM+4           ; r11 = el ejemplo
-+    LD r4, r0, MI_N             ; esta entre los guardados?
-+    SHLI r4, 4
-+    LD r4, r4, MI_DIR+8
++    CALL aj_viejo               ; esta entre los guardados?
++    JNZ r1, ofa_si
 +    LI r5, MI_BUF+164
 +ofa_g:
 +    JZ r4, ofa_n
@@ -18408,6 +20725,7 @@
 +    MOV r1, r3
 +    SUB r1, r10
 +    JNZ r1, ofa_p
++ofa_si:
 +    MOV r9, r11                 ; si
 +    JMP ofa_s
 +ofa_h:
@@ -18468,7 +20786,9 @@
 +    ADD r1, r3
 +    LD r1, r1, 0
 +    LD r5, r0, MG_L
-+    SUB r1, r5
++    MOV r2, r5
++    LI r4, 0
++    CALL aj_dif0                ; tk70
 +    JZ r1, ofa_2
 +    ADDI r3, 1
 +    LD r2, r0, TK_K
@@ -20328,6 +22648,7 @@
 +.equ RB_PO,    0xEFF0           ; (inventado) donde esta, donde esta la marca, y lo que mide el pasillo
 +.equ RB_MA,    0xEFF1
 +.equ RB_LA,    0xEFF2
++.equ RB_VE,    0xEFF3           ; tk70: (rb_erra) cuantas veces mas la repite
 +.equ RB_TAL,   0x5AE8           ; el talon: lo que queda siempre en memoria (tk_linea salta ahi)
 +.equ RB_GUA,   0x9E00           ; lo que tiene que quedar cuando empieza de nuevo sin apagar (ov_rein no lo borra)
 +.equ RB_MAG,   0x524F424F
@@ -20350,7 +22671,7 @@
 +rbc_s:
 +    LD r1, r2, 1
 +    JR r1
-+rb_tab:     .word rb_s1, rb_ej, rb_s2, rb_bien, rb_s3, rb_cuanto, rb_s4, rb_usar, rb_s5, rb_dio, rb_s6, rb_nombre, rb_s7, rb_otra, rb_s8, rb_sigue, 0
++rb_tab:     .word rb_s1, rb_ej, rb_s2, rb_bien, rb_s3, rb_cuanto, rb_s4, rb_usar, rb_s5, rb_dio, rb_s6, rb_nombre, rb_s7, rb_otra, rb_s8, rb_sigue, rb_s9, rb_erra, rb_s10, rb_otravez, 0
 +rb_nada:                        ; Enter
 +    ST r0, r0, TK_LEN
 +rb_finv:                        ; la linea esta en TKB: se ve
@@ -20451,7 +22772,7 @@
 +    JZ r7, rbh_0                ; (un Enter solo: pregunta de nuevo)
 +    JMP rbh_f
 +rbh_w:
-+    CALL rb_mundo
++    CALL rb_mide
 +    PUSH r1
 +    CALL putn
 +    CALL putnl
@@ -20459,6 +22780,22 @@
 +rbh_f:
 +    ST r1, r0, RB_D
 +    POP lr
++    LD r2, r0, RB_W             ; tk70: en el mundo de verdad, yendo a una meta, lo que prueba tambien lo mueve
++    JNZ r2, rbh_x
++    LD r2, r0, RB_GO
++    JZ r2, rbh_x
++rb_falta:                       ; r1 = lo que avanzo: lo que falta (si se paso, vuelve) ; r1 queda igual
++    LD r2, r0, RB_R
++    SUB r2, r1
++    MOV r3, r2
++    SHRI r3, 31
++    JZ r3, rbh_2
++    LI r3, 0
++    SUB r3, r2
++    MOV r2, r3
++rbh_2:
++    ST r2, r0, RB_R
++rbh_x:
 +    RET
 +rb_lee:                         ; una linea de verdad -> r1 = el numero, r7 = cuantos vinieron ; RB_ON = 0 si se cerro la entrada
 +    PUSH lr
@@ -20483,14 +22820,8 @@
 +    MOV r2, r7
 +    SLT r2, r1
 +    JZ r2, rb_nada
-+    LD r1, r7, rb_pl1
-+    LD r2, r0, RB_T1
-+    CALL rb_parte
-+    ST r1, r0, RB_X
-+    LD r1, r7, rb_pl2
-+    LD r2, r0, RB_T2
-+    CALL rb_parte
-+    ST r1, r0, RB_X+1
++    LI r10, 1                   ; tk70: (la que sigue de la lista, si no la probo ya: con una perilla que llega a poco, dos dan la misma)
++    CALL rb_nueva
 +    CALL rb_hace
 +    LD r2, r0, RB_ON
 +    JZ r2, rb_eof
@@ -20506,6 +22837,18 @@
 +    LD r1, r0, RB_D
 +    CALL rb_num
 +    JMP rb_fin
++rb_reparte:                     ; la fuerza numero r7 -> RB_X ; usa r1, r2
++    PUSH lr
++    LD r1, r7, rb_pl1
++    LD r2, r0, RB_T1
++    CALL rb_parte
++    ST r1, r0, RB_X
++    LD r1, r7, rb_pl2
++    LD r2, r0, RB_T2
++    CALL rb_parte
++    ST r1, r0, RB_X+1
++    POP lr
++    RET
 +rb_parte:                       ; r1 / 16 de r2, y al menos 1
 +    MUL r1, r2
 +    SHRI r1, 4
@@ -20526,12 +22869,26 @@
 +    LD r2, r0, RB_ON
 +    JZ r2, rb_eof
 +    LD r2, r0, RB_Y
-+    SUB r1, r2
++    CALL aj_dif                 ; tk70
++rbb_2:
 +    JNZ r1, rb_da
 +    ST r0, r0, TK_LEN           ; si
 +    JMP rb_fin
 +rb_cuanto:                      ; "Cuanto da con X?": todavia no hay regla ; si ve donde cambia, prueba ahi en vez de en X
++    CALL rb_ruido               ; tk70: (midiendo con error, lejos unas de otras: las del principio que falten ; de la mayor a la menor, salteadas)
++    JZ r1, rbq_m
++    LI r7, 4
++    LI r10, 7
++    CALL rb_nueva
++    JNZ r1, rbq_m
++    LI r1, RB_X
++    LI r2, PQ_Q
++    LI r3, 2
++    CALL copiar
++    JMP rbq_n
++rbq_m:
 +    CALL rb_mejor
++rbq_n:
 +    CALL rb_pide
 +    JNZ r1, rb_nose
 +    CALL rb_hace
@@ -20574,7 +22931,13 @@
 +    ADD r7, r1
 +    LD r1, r7, 0
 +    ST r1, r0, RB_Y
-+    JMP rbb_1
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    LD r2, r0, RB_Y
++    LI r4, 0                    ; tk70: (si cambio algo, con menos de lo que se tolera al usarla ya se nota)
++    CALL aj_dif0
++    JMP rbb_2
 +rb_nombre:                      ; "Como se llama?"
 +    LI r1, str_rb4
 +    JMP rb_texto
@@ -20604,20 +22967,14 @@
 +    LD r2, r0, RB_AC
 +    ADDI r2, 1
 +    ST r2, r0, RB_AC
-+    LD r2, r0, RB_R             ; lo que falta (si se paso, vuelve)
-+    SUB r2, r1
-+    MOV r3, r2
-+    SHRI r3, 31
-+    JZ r3, rbu_1
-+    LI r3, 0
-+    SUB r3, r2
-+    MOV r2, r3
++    LD r2, r0, RB_W             ; (tk70: en el mundo de verdad ya lo conto rb_hace)
++    JZ r2, rbu_1
++    CALL rb_falta
 +rbu_1:
-+    ST r2, r0, RB_R
 +    CALL rb_mueve
 +    LD r1, r0, RB_D
 +    LD r2, r0, RB_Y
-+    SUB r1, r2
++    CALL aj_dif                 ; tk70
 +    JZ r1, rbu_m
 +    LI r1, str_rb6              ; no paso lo que esperaba
 +    JMP rb_texto
@@ -20630,6 +22987,12 @@
 +    ST r0, r0, RB_ON            ; no hay mas metas
 +    JMP rb_nada
 +rbu_e:
++    LD r1, r0, AJ_T             ; tk70: (midiendo con error, a la mitad de ese error no vale la pena seguir)
++    ADDI r1, 1
++    SHRI r1, 1
++    LD r2, r0, RB_R
++    SLT r1, r2
++    JZ r1, rbu_c
 +    LD r1, r0, RB_AC
 +    SLTI r1, 6
 +    JZ r1, rbu_c
@@ -20718,6 +23081,7 @@
 +
 +rb_meta:                        ; -> r1 = 1 y RB_R = a que distancia esta la marca ; 0 = no hay mas
 +    PUSH lr
++    ST r0, r0, CLOCK            ; tk70: (cada meta empieza con todo el tiempo: puede andar horas)
 +    ST r0, r0, RB_AC
 +    LI r1, 1
 +    ST r1, r0, RB_GO
@@ -20820,6 +23184,15 @@
 +    LI r1, str_rbf
 +    CALL puts
 +    JMP tk_pq
++rb_abs:                         ; r1 -> |r1| ; usa r2
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, rba_1
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++rba_1:
++    RET
 +.tope 0xB600
 +.org RB_TAL, 0x5A00             ; (en el disco va primero en esta parte ; rb_empieza lo copia a su lugar)
 +rb_talon:                       ; (tk_linea, con RB_ON) trae el robot, y que conteste
@@ -20830,7 +23203,11 @@
 +    CALL mi_disco
 +    LI r2, 90
 +    LI r3, 0xB600
-+    LI r4, 5
++    LI r4, 2
++    CALL mi_disco
++    LI r2, 68
++    LI r3, 0xB800
++    LI r4, 1
 +    CALL mi_disco
 +    JMP rb_contesta
 +.tope 0x5B00
@@ -20870,8 +23247,7 @@
 +    RET
 +rb_inventa:                     ; r1 = numero: un mundo distinto con cada uno
 +    ST r1, r0, RB_SE
-+    LI r1, 1
-+    ST r1, r0, RB_W
++    CALL rb_error
 +    ST r1, r0, RB_WC
 +    ST r1, r0, RB_N
 +    ST r0, r0, RB_WR
@@ -20984,15 +23360,6 @@
 +    CALL rb_dibuja
 +    LI r1, 1
 +    POP lr
-+    RET
-+rb_abs:                         ; r1 -> |r1| ; usa r2
-+    MOV r2, r1
-+    SHRI r2, 31
-+    JZ r2, rba_1
-+    LI r2, 0
-+    SUB r2, r1
-+    MOV r1, r2
-+rba_1:
 +    RET
 +rb_cerca:                       ; de los ejemplos de antes (MI_KM), el mas cerca del que fallo (MI_E) -> r7 = MG_J = donde esta
 +    PUSH lr
@@ -21165,6 +23532,48 @@
 +    POP lr
 +    RET
 +
++rb_erra:                        ; tk70: "si tus numeros pueden errar un poco ...": repite (hasta 3 veces) lo que mas se aleja de la cuenta ; si no sale siempre lo mismo, si
++    LD r9, r0, TK_K
++    LI r8, 0                    ; r8 = la mayor diferencia ; r7 = cual
++rbo_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_C
++    LD r2, r9, AJ_Y
++    SUB r1, r2
++    CALL rb_abs
++    MOV r2, r8
++    SLT r2, r1
++    JZ r2, rbo_n
++    MOV r8, r1
++    MOV r7, r9
++rbo_n:
++    JNZ r9, rbo_l
++    LD r1, r7, AJ_Y
++    ST r1, r0, RB_Y
++    LD r1, r0, RB_N
++    ADDI r1, 1
++    MUL r1, r7
++    LD r2, r1, MGEN+4
++    ST r2, r0, RB_X
++    LD r2, r1, MGEN+5
++    ST r2, r0, RB_X+1
++    LI r1, 3
++rbo_r:
++    ST r1, r0, RB_VE
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    LD r2, r0, RB_Y
++    SUB r1, r2
++    JNZ r1, rbo_s
++    LD r1, r0, RB_VE
++    ADDI r1, -1
++    JNZ r1, rbo_r
++    JMP rb_nada
++rbo_s:
++    LI r1, str_rbi
++    JMP rb_texto
++
 +rb_mueve:                       ; (mundo inventado) avanzo RB_D hacia la marca: donde quedo
 +    LD r1, r0, RB_W
 +    JNZ r1, rbz_1
@@ -21227,14 +23636,1135 @@
 +str_rb8:    .str ")\n"
 +str_rb9:    .str "(llegue)\n"
 +str_rba:    .str "Meta (Enter = basta): "
-+str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado): "
 +str_rbc:    .str "Cuantas perillas tengo (1 = fuerza ; 2 = fuerza y tiempo)? "
 +str_rbd:    .str "Hasta cuanto llega cada una? "
 +str_rbe:    .str "No se cuanto avanzo con cada fuerza: a probar.\n"
 +str_rbf:    .str "(no me doy cuenta de como me muevo)\n"
 +str_rbg:    .str "(le cambiaron el piso, y no le avisan)\n"
 +str_rbh:    .str "Meta: a "
-+.tope 0xBB00
++str_rbi:    .str "s"
++.tope 0xB800
++
++; ---- tk70: el robot, un sector mas (68) --------------------------------------
++.org 0xB800, 0x4400
++rb_mide:                        ; (mundo inventado) lo que avanza de verdad, y si mide con error (RB_W = 1 + E), hasta E de mas o de menos
++    PUSH lr
++    CALL rb_mundo
++    JZ r1, sal_x
++    LD r2, r0, RB_W
++    ADDI r2, -1
++    JZ r2, sal_x
++    PUSH r1
++    PUSH r2
++    CALL rb_azar
++    POP r2
++    MOV r3, r2
++    ADD r3, r3
++    ADDI r3, 1
++    MOD r1, r3
++    POP r3
++    ADD r1, r3
++    SUB r1, r2
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, sal_x
++    JMP sal_0
++rb_error:                       ; (rb_inventa) r1 = el numero: desde 100, mide con error -> r1 = 1
++    SLTI r1, 100
++    XORI r1, 1
++    ADD r1, r1
++    ADDI r1, 1                  ; 1, o 3 (hasta 2 de mas o de menos)
++    ST r1, r0, RB_W
++    LI r1, 1
++    RET
++rb_ruido:                       ; (rb_cuanto) -> r1 = AJ_T ; si con 7 ejemplos no hay regla y no se sabe si mide con error, repite una: si no sale lo mismo, si
++    LD r1, r0, AJ_T
++    JNZ r1, rbr_x
++    LD r1, r0, TK_K
++    SEQI r1, 7
++    LD r2, r0, AJ_NO
++    SEQI r2, 0
++    AND r1, r2
++    JZ r1, rbr_x
++    PUSH lr
++    LD r2, r0, RB_N
++    ADDI r2, 1
++    MULI r2, 6                  ; (la ultima)
++    LD r1, r2, MGEN+4
++    ST r1, r0, RB_X
++    LD r1, r2, MGEN+5
++    ST r1, r0, RB_X+1
++    LD r1, r0, RB_N
++    ADD r2, r1
++    LD r1, r2, MGEN+4
++    ST r1, r0, RB_Y
++    CALL rb_hace
++    LD r2, r0, RB_Y
++    SUB r1, r2
++    JZ r1, sal_x
++    LI r1, 1
++    ST r1, r0, AJ_T
++    ST r0, r0, AJ_P
++    ST r0, r0, AJ_SX
++    ST r0, r0, AJ_SY
++    POP lr
++rbr_x:
++    RET
++rb_nueva:                       ; de la lista de fuerzas, desde la numero r7 y de a r10, la primera que no esta entre los ejemplos -> RB_X ; r1 = 0 si hay
++    PUSH lr
++    LI r9, 9
++rbn_a:
++    CALL rb_reparte
++    LD r8, r0, TK_K
++    LI r3, MGEN+4
++rbn_b:
++    JZ r8, sal_0
++    ADDI r8, -1
++    LD r1, r3, 0
++    LD r2, r0, RB_X
++    SUB r1, r2
++    ADDI r3, 1
++    LD r4, r0, RB_N
++    SEQI r4, 1
++    JNZ r4, rbn_c
++    LD r4, r3, 0
++    ADDI r3, 1
++    LD r2, r0, RB_X+1
++    SUB r4, r2
++    OR r1, r4
++rbn_c:
++    ADDI r3, 1
++    JNZ r1, rbn_b
++    ADD r7, r10
++    MODI r7, 9
++    ADDI r9, -1
++    JNZ r9, rbn_a
++    JMP sal_1
++rb_otravez:                     ; "no va con los demas.  Medilo de nuevo": lo hace de nuevo
++    LD r7, r0, AJ_EX
++    LD r1, r0, RB_N
++    ADDI r1, 1
++    MUL r7, r1
++    LD r1, r7, MGEN+4
++    ST r1, r0, RB_X
++    LD r1, r7, MGEN+5
++    ST r1, r0, RB_X+1
++    CALL rb_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    JMP rb_da
++str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado ; desde 100, mide con error): "
++.tope 0xB900
++
++; =====================================================================
++;  tk70: MEDIR CON ERROR.  Si ninguna regla da justo con todos los ejemplos, quiza son medidas: busca la cuenta mas sencilla que pasa a T o menos de
++;  todos, con el T mas chico que alcanza, y pregunta si los numeros pueden errar un poco.  Si dice que si, los limpia (cada salida pasa a ser lo que da
++;  esa cuenta) y sigue lo de siempre: el que encuentra, muestra y comprueba la regla es el buscador, con los ejemplos ya limpios.
++;     Se trae del disco (sectores 92 a 94) a 0xC400 cuando hace falta: ahi, fuera de una busqueda, no hay nada.
++;     y = (P*B + R) div Q, con B = a, a*a, a div s, a*b ; con un piso en 0 (lo que no se mueve), un tope, o dos rectas ; o (P*a - s)*b
++; =====================================================================
++.equ AJD,      0xC800
++.equ AJ_Y,     0xC800           ; lo medido (32 lugares cada tabla)
++.equ AJ_Z,     0xC820           ; lo que se ajusta: lo medido, o lo medido + s*b
++.equ AJ_A,     0xC840           ; a (al reves si baja: el mayor menos a), o a*b
++.equ AJ_E,     0xC860           ; b
++.equ AJ_B,     0xC880           ; la base de la recta
++.equ AJ_TL,    0xC8A0           ; cuanto puede errar cada uno
++.equ AJ_S,     0xC8C0           ; los que dan mas de 0, de menor a mayor
++.equ AJ_C,     0xC8E0           ; lo que da la cuenta
++.equ AJ_C2,    0xC900
++.equ AJ_C3,    0xC920
++.equ AJ_N,     0xC940           ; cuantos dan mas de 0
++.equ AJ_T1,    0xC941           ; el T que se prueba, y si ademas crece con la medida (T * y / 128)
++.equ AJ_P1,    0xC942
++.equ AJ_MX,    0xC943           ; la mayor medida, y la distancia a la menor
++.equ AJ_RA,    0xC944
++.equ AJ_BA,    0xC945           ; 1 = baja
++.equ AJ_TX,    0xC946           ; el T de la mayor
++.equ AJ_I0,    0xC947           ; aj_linea: desde cual, hasta cual, y el Q mayor
++.equ AJ_I1,    0xC948
++.equ AJ_QM,    0xC949
++.equ AJ_PH,    0xC94A
++.equ AJ_W,     0xC94B
++.equ AJ_LO,    0xC94C
++.equ AJ_HI,    0xC94D
++.equ AJ_Q,     0xC94E           ; lo que encontro (R + AJ_CE)
++.equ AJ_PP,    0xC94F
++.equ AJ_R,     0xC950
++.equ AJ_I,     0xC951
++.equ AJ_SS,    0xC952
++.equ AJ_SR,    0xC953
++.equ AJ_FO,    0xC954           ; que forma: 0 = de a escalones ; 1 = una recta ; 2 = con un tope ; 3 y 4 = la mayor y la menor de dos rectas
++.equ AJ_CU,    0xC955           ; la cuenta de la base, como la escribe tk55 (0 = a, 8 = a*a, 24 = a*b)
++.equ AJ_M,     0xC956           ; el tope
++.equ AJ_AM,    0xC957           ; el mayor a
++.equ AJ_L1,    0xC958           ; la primera de las dos rectas (Q, P, R)
++.equ AJ_IL,    0xC95B           ; entre que y que puede estar R: cualquiera, o 0
++.equ AJ_IH,    0xC95C
++.equ AJ_EX,    0xC95D           ; el ejemplo que se deja afuera
++.equ AJ_MT,    0xC95E           ; hasta que T
++.equ AJ_CE,    0x40000000       ; el cero (todo es sin signo)
++.org 0xC400, 0x5C00
++aj_ajusta:                      ; (aj_trae ; lr esta en la pila) -> r1 = 0: los ejemplos quedaron limpios, y AJ_T dice cuanto erran
++    LD r1, r0, TK_NIN
++    SLTI r1, 3
++    JZ r1, sal_1
++    LD r1, r0, AJ_T             ; hacen falta 5 (4 si ya se sabe que erran)
++    SEQI r1, 0
++    ADDI r1, 4
++    LD r2, r0, TK_K
++    SLT r2, r1
++    JNZ r2, sal_1
++    LI r1, 1                    ; (lo que sigue, sector 64)
++    LI r2, 64
++    LI r3, 0xC700
++    LI r4, 1
++    CALL mi_disco
++    LIW r1, 0xFFFFFFFF
++    ST r1, r0, AJ_EX            ; (ninguno afuera)
++    CALL aj_carga
++    LD r1, r0, AJ_N
++    SLTI r1, 3
++    JNZ r1, sal_1
++    JMP aj_t0
++
++aj_carga:                       ; los ejemplos (menos AJ_EX), en orden ; si bajan, a al reves
++    LD r10, r0, TK_K
++    LD r11, r0, TK_NIN
++    LI r9, 0
++    LI r8, MGEN+4
++    LI r7, 0                    ; r7, r6 = la mayor y la menor medida ; r5 = el mayor a
++    LIW r6, 0x7FFFFFFF
++    LI r5, 0
++ajc_l:
++    LD r1, r8, 0
++    LI r2, 1
++    MOV r3, r11
++    SEQI r3, 1
++    JNZ r3, ajc_1
++    ADDI r8, 1
++    LD r2, r8, 0
++    MUL r1, r2
++ajc_1:
++    ST r1, r9, AJ_A
++    ST r2, r9, AJ_E
++    MOV r3, r5
++    SLT r3, r1
++    JZ r3, ajc_2
++    MOV r5, r1
++ajc_2:
++    LD r1, r8, 1
++    ADDI r8, 2
++    ST r1, r9, AJ_Y
++    MOV r3, r7
++    SLT r3, r1
++    JZ r3, ajc_3
++    MOV r7, r1
++ajc_3:
++    MOV r3, r1
++    SLT r3, r6
++    JZ r3, ajc_4
++    MOV r6, r1
++ajc_4:
++    ADDI r9, 1
++    MOV r1, r9
++    SUB r1, r10
++    JNZ r1, ajc_l
++    ST r5, r0, AJ_AM
++    ST r7, r0, AJ_MX
++    SUB r7, r6
++    ST r7, r0, AJ_RA
++    ST r0, r0, AJ_BA
++ajo_0:                          ; en orden, sin los que dan 0
++    LI r9, 0
++    LI r8, 0
++ajo_l:
++    LD r1, r9, AJ_Y
++    JZ r1, ajo_n
++    LD r1, r0, AJ_EX
++    SUB r1, r9
++    JZ r1, ajo_n
++    MOV r7, r8
++    LD r4, r9, AJ_A
++ajo_c:
++    JZ r7, ajo_p
++    LD r2, r7, AJ_S-1
++    LD r3, r2, AJ_A
++    MOV r1, r4
++    SLT r1, r3
++    JZ r1, ajo_p
++    ST r2, r7, AJ_S
++    ADDI r7, -1
++    JMP ajo_c
++ajo_p:
++    ST r9, r7, AJ_S
++    ADDI r8, 1
++ajo_n:
++    ADDI r9, 1
++    MOV r1, r9
++    SUB r1, r10
++    JNZ r1, ajo_l
++    ST r8, r0, AJ_N
++    JZ r8, ajo_f
++    MOV r1, r11                 ; baja? (una entrada): se mira al reves
++    SEQI r1, 1
++    JZ r1, ajo_f
++    LD r1, r0, AJ_S
++    LD r1, r1, AJ_Y
++    LD r2, r8, AJ_S-1
++    LD r2, r2, AJ_Y
++    SLT r2, r1
++    JZ r2, ajo_f
++    ST r2, r0, AJ_BA
++ajb_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_A
++    MOV r2, r5
++    SUB r2, r1
++    ST r2, r9, AJ_A
++    JNZ r9, ajb_l
++    JMP ajo_0
++ajo_f:
++    RET
++
++aj_t0:                          ; ---- el T mas chico que alcanza
++    LD r1, r0, AJ_P
++    ST r1, r0, AJ_P1
++    LI r2, AJ_TM                ; (hasta que T ; corrigiendo una que ya sabia, uno mas que el que tenia: si no, se conforma con cualquier cosa)
++    LD r3, r0, MI_US
++    LD r1, r0, AJ_T
++    MUL r3, r1
++    JZ r3, aj_t3
++    MOV r2, r1
++    ADDI r2, 1
++aj_t3:
++    ST r2, r0, AJ_MT
++    JNZ r1, aj_t1
++    LI r1, 1
++aj_t1:
++    ST r1, r0, AJ_T1
++aj_tl:
++    LD r2, r0, AJ_MX
++    CALL aj_tole
++    ST r1, r0, AJ_TX
++    LD r2, r0, AJ_T             ; (lo que puede errar tiene que ser poco al lado de lo que cambian: la octava parte ; si ya se sabe, la cuarta)
++    SEQI r2, 0
++    ADDI r2, 2
++    SHL r1, r2
++    LD r2, r0, AJ_RA
++    SLT r2, r1
++    JNZ r2, aj_menos
++    CALL aj_tes
++    CALL aj_formas
++    JZ r1, aj_ok
++    LD r1, r0, AJ_T1            ; (dos rectas es mucho mas facil: solo cuando las sencillas no salen ni con un T mas)
++    ADDI r1, -1
++    JZ r1, aj_tn
++    ST r1, r0, AJ_T1
++    CALL aj_tes
++    CALL aj_dos
++    JZ r1, aj_ok
++    LD r1, r0, AJ_T1
++    ADDI r1, 1
++    ST r1, r0, AJ_T1
++aj_tn:
++    LD r1, r0, AJ_P1
++    XORI r1, 1
++    ST r1, r0, AJ_P1
++    JNZ r1, aj_tl
++    LD r1, r0, AJ_T1
++    ADDI r1, 1
++    ST r1, r0, AJ_T1
++    LD r2, r0, AJ_MT
++    SLT r2, r1
++    JNZ r2, aj_menos
++    LD r2, r0, AJ_N             ; (con n que dan mas de 0, T hasta n - 2)
++    ADDI r2, -1
++    SLT r1, r2
++    JNZ r1, aj_tl
++    JMP aj_menos
++aj_tes:
++    PUSH lr
++    LD r9, r0, TK_K
++aj_te:
++    ADDI r9, -1
++    LD r2, r9, AJ_Y
++    CALL aj_tole
++    ST r1, r9, AJ_TL
++    JNZ r9, aj_te
++    LD r9, r0, AJ_EX            ; (el que queda afuera, cualquier cosa ; sin ninguno, un lugar que no se usa)
++    LIW r1, 0x100000
++    ST r1, r9, AJ_TL
++    POP lr
++    RET
++aj_tole:                        ; r2 = una medida -> r1 = cuanto puede errar (con AJ_T1, AJ_P1)
++    LD r3, r0, AJ_T1
++    LD r1, r0, AJ_P1
++    MUL r1, r3
++    MUL r1, r2
++    SHRI r1, 7
++    ADD r1, r3
++    RET
++
++aj_ok:
++    LD r1, r0, AJ_T
++    JNZ r1, ajk_s               ; (ya se sabia)
++    LD r9, r0, TK_K             ; da justo con todos? (una de las formas sencillas, con menos ejemplos de los que pide el buscador): no hay nada que preguntar
++    LI r8, 0
++aju_j:
++    ADDI r9, -1
++    LD r1, r9, AJ_C
++    LD r2, r9, AJ_Y
++    SEQ r1, r2
++    ADD r8, r1
++    JNZ r9, aju_j
++    LD r1, r0, TK_K
++    SUB r1, r8
++    JZ r1, aju_0
++    SEQI r1, 1                  ; con todos menos uno: ese estara mal escrito (tk64), no es que erren
++    JNZ r1, sal_x
++    LI r1, str_aj1
++    CALL puts
++    LD r1, r0, AJ_TX
++    CALL putn
++    LI r1, str_aj2
++    CALL puts
++    CALL tk_linea
++rb_s9:
++    MOV r2, r1
++    ADDI r1, 1
++    JZ r1, sal_1
++    JZ r2, ajk_n
++    ST r0, r0, AJ_SX
++    ST r0, r0, AJ_SY
++    LD r1, r0, TKB
++    ORI r1, 32
++    SEQI r1, 115
++    JNZ r1, ajk_s
++ajk_n:
++    LI r1, 1                    ; no: son justos (no se pregunta mas)
++    ST r1, r0, AJ_NO
++    POP lr
++    RET
++ajk_s:                          ; si: cada salida pasa a ser lo que da la cuenta
++    LD r1, r0, AJ_T1
++    ST r1, r0, AJ_T
++    LD r1, r0, AJ_P1
++    ST r1, r0, AJ_P
++    LI r9, 0
++    LD r8, r0, TK_NIN
++    MOV r7, r8
++    ADDI r7, 1
++    ADDI r8, MGEN+4
++ajk_l:
++    LD r1, r9, AJ_C
++    ST r1, r8, 0
++    ADD r8, r7
++    ADDI r9, 1
++    LD r1, r0, TK_K
++    SUB r1, r9
++    JNZ r1, ajk_l
++aju_0:                          ; ---- y la cuenta ya es la regla: se instala como las deducidas de tk55 y tk56 ; si no se puede, la busca el de siempre
++    CALL tkb_ini
++    CALL cr_cero
++    LI r1, 1                    ; (una segunda opinion no diria nada: los ejemplos limpios salen de esta)
++    ST r1, r0, PQ_2A
++    LD r1, r0, AJ_FO
++    JZ r1, sal_0
++    SLTI r1, 3
++    JZ r1, aju_2
++    LI r7, SI_B
++    CALL aj_exp
++    LI r7, SI_B+7               ; la otra parte, una constante
++    LI r1, 1
++    ST r1, r7, 4
++    LI r1, 3
++    ST r1, r7, 1
++    ST r0, r7, 0
++    ST r0, r7, 2
++    ST r0, r7, 3
++    ST r0, r7, 5
++    ST r0, r7, 6
++    LD r1, r0, AJ_FO
++    SEQI r1, 2
++    JNZ r1, aju_t
++    LI r2, SI_MX                ; piso en 0: si alguno dio 0, si es (P*a - s)*b, o si la recta empieza por debajo
++    LD r1, r0, AJ_N
++    LD r3, r0, TK_K
++    SLT r1, r3
++    LD r3, r0, AJ_SR
++    OR r1, r3
++    JNZ r1, aju_s
++    LD r1, r0, AJ_BA
++    JNZ r1, aju_1
++    LD r1, r0, AJ_R
++    LIW r3, AJ_CE
++    SLT r1, r3
++    JNZ r1, aju_s
++aju_1:                          ; una recta sola
++    LI r1, SI_B
++    CALL si_cb
++    CALL fr_inst
++    JNZ r1, sal_0
++    LI r1, FR_B
++    LI r3, 7
++    LI r5, 12
++    JMP aju_f
++aju_t:
++    LD r1, r0, AJ_M
++    ST r1, r7, 6
++    LI r2, SI_MN
++    JMP aju_s
++aju_2:                          ; dos rectas
++    LI r7, SI_B+7
++    CALL aj_exp
++    LI r1, AJ_L1
++    LI r2, AJ_Q
++    LI r3, 3
++    CALL copiar
++    LI r7, SI_B
++    CALL aj_exp
++    LI r2, SI_MX
++    LD r1, r0, AJ_FO
++    SEQI r1, 3
++    JNZ r1, aju_s
++    LI r2, SI_MN
++aju_s:
++    ST r2, r0, SI_B+14
++    ST r0, r0, SI_B+15
++    CALL si_inst
++    JNZ r1, sal_0
++    LI r1, SI_B
++    LI r3, 16
++    LI r5, 13
++aju_f:
++    ST r5, r0, TK_MET
++    LI r2, FR_V
++    CALL copiar
++    LI r1, 0
++    POP lr                      ; (no vuelve a aj_buscar, que buscaria: a quien lo llamo)
++    POP lr
++    RET
++aj_exp:                         ; la recta AJ_Q, AJ_PP, AJ_R, como la escribe tk55: r7 = T, S, signo, m, d, c, K:  y = S + K +/- (m*T + c) div d
++    LD r1, r0, AJ_CU
++    ST r1, r7, 0
++    LI r1, 3
++    LD r2, r0, AJ_SR
++    JZ r2, ajy_0
++    LI r1, 0                    ; S = b, por -s
++    SUB r1, r2
++    SHLI r1, 16
++    ORI r1, 1
++ajy_0:
++    ST r1, r7, 1
++    LD r3, r0, AJ_BA
++    ST r3, r7, 2
++    LD r4, r0, AJ_PP
++    ST r4, r7, 3
++    LD r5, r0, AJ_Q
++    ST r5, r7, 4
++    LD r1, r0, AJ_R
++    LIW r2, AJ_CE
++    SUB r1, r2
++    JZ r3, ajy_1
++    LD r2, r0, AJ_AM
++    MUL r2, r4
++    ADD r1, r2
++ajy_1:
++    LIW r6, 65536               ; (para dividir sin signo)
++    MOV r2, r6
++    MUL r2, r5
++    ADD r1, r2
++    MOV r2, r1
++    DIV r2, r5
++    MOV r4, r2
++    MUL r4, r5
++    SUB r1, r4                  ; r1 = el resto
++    SUB r2, r6
++    ST r2, r7, 6
++    JZ r3, ajy_2
++    MOV r2, r5
++    ADDI r2, -1
++    SUB r2, r1
++    MOV r1, r2
++ajy_2:
++    ST r1, r7, 5
++    RET
++
++aj_formas:                      ; ---- de la mas sencilla a la menos -> r1 = 0: AJ_C es lo que da una que vale
++    PUSH lr
++    ST r0, r0, AJ_SR
++    LI r1, 1
++    ST r1, r0, AJ_FO
++    LD r1, r0, TK_NIN           ; a, o a*b
++    ADDI r1, -1
++    MULI r1, 24
++    ST r1, r0, AJ_CU
++    LI r13, 1
++    CALL aj_base
++    LI r1, 12
++    CALL aj_una
++    JZ r1, sal_x
++    LD r1, r0, TK_NIN
++    SEQI r1, 1
++    JZ r1, ajf_2
++    LI r1, 2
++    ST r1, r0, AJ_FO
++    CALL aj_tope
++    JZ r1, sal_x
++    LD r1, r0, AJ_BA
++    JNZ r1, sal_x
++    LI r13, 0                   ; a*a
++    CALL aj_base
++    LI r1, 1
++    ST r1, r0, AJ_FO
++    LI r1, 8
++    ST r1, r0, AJ_CU
++    LI r1, 120                  ; (sin nada suelto)
++    CALL aj_cero
++    JZ r1, sal_x
++    ST r0, r0, AJ_CU
++    ST r0, r0, AJ_FO            ; de a escalones: a div s
++    LI r1, 2
++ajf_s:
++    ST r1, r0, AJ_SS
++    MOV r13, r1
++    CALL aj_base
++    LI r1, 1
++    CALL aj_cero
++    JZ r1, sal_x
++    LD r1, r0, AJ_SS
++    ADDI r1, 1
++    MOV r2, r1
++    SEQI r2, 9
++    JZ r2, ajf_s
++    JMP sal_1
++aj_dos:                         ; dos rectas (una entrada): la mayor, o la menor
++    PUSH lr
++    LD r1, r0, TK_NIN
++    ADDI r1, -1
++    JNZ r1, sal_x
++    CALL aj_libre
++    ST r0, r0, AJ_CU
++    LI r13, 1
++    CALL aj_base
++    LD r1, r0, AJ_N
++    SLTI r1, 6
++    JNZ r1, sal_x
++    LI r1, 3
++ajw_l:
++    ST r1, r0, AJ_I
++    ST r1, r0, AJ_I1
++    ST r0, r0, AJ_I0
++    LI r1, 12
++    ST r1, r0, AJ_QM
++    CALL aj_linea
++    JNZ r1, ajw_n
++    LI r1, AJ_Q
++    LI r2, AJ_L1
++    LI r3, 3
++    CALL copiar
++    LI r4, AJ_C2
++    CALL aj_llena
++    LD r1, r0, AJ_I
++    ST r1, r0, AJ_I0
++    LD r1, r0, AJ_N
++    ST r1, r0, AJ_I1
++    CALL aj_linea
++    JNZ r1, ajw_n
++    LI r4, AJ_C3
++    CALL aj_llena
++    LI r1, 3
++    ST r1, r0, AJ_FO
++    LI r13, 1
++    CALL aj_junta
++    JZ r1, sal_x
++    LI r1, 4
++    ST r1, r0, AJ_FO
++    LI r13, 0
++    CALL aj_junta
++    JZ r1, sal_x
++ajw_n:
++    LD r1, r0, AJ_I
++    ADDI r1, 1
++    LD r2, r0, AJ_N
++    ADDI r2, -2
++    SUB r2, r1
++    JNZ r2, ajw_l
++    JMP sal_1
++ajf_2:                          ; dos entradas: (P*a - s)*b
++    LI r1, 1
++ajr_l:
++    ST r1, r0, AJ_SR
++    LI r1, 1
++    CALL aj_cero
++    JZ r1, sal_x
++    LD r1, r0, AJ_SR
++    ADDI r1, 1
++    MOV r2, r1
++    SLTI r2, 41
++    JNZ r2, ajr_l
++    JMP sal_1
++
++aj_base:                        ; AJ_B = a div r13, o a*a (r13 = 0) ; AJ_Z = lo medido
++    LD r9, r0, TK_K
++ajx_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_Y
++    ST r1, r9, AJ_Z
++    LD r1, r9, AJ_A
++    JNZ r13, ajx_1
++    MUL r1, r1
++    JMP ajx_2
++ajx_1:
++    DIV r1, r13
++ajx_2:
++    ST r1, r9, AJ_B
++    JNZ r9, ajx_l
++    RET
++
++aj_una:                         ; una sola recta (Q hasta r1) por todos los que dan mas de 0: 4, o 3 y alguno que da 0
++    PUSH lr
++    LD r2, r0, AJ_N
++    LD r3, r0, TK_K
++    MOV r4, r2
++    SLT r4, r3
++    ADD r2, r4
++    SLTI r2, 4
++    JNZ r2, sal_x
++    ST r1, r0, AJ_QM
++    CALL aj_libre
++    LD r1, r0, AJ_QM
++    CALL aj_todos
++    JNZ r1, sal_x
++    LI r4, AJ_C
++    CALL aj_llena
++    CALL aj_vale
++    POP lr
++    RET
++aj_fija:
++    LIW r1, AJ_CE
++    ST r1, r0, AJ_IL
++    JMP aj_lib2
++aj_libre:
++    ST r0, r0, AJ_IL
++    LIW r1, 0xFFFFFFFF
++aj_lib2:
++    ST r1, r0, AJ_IH
++    RET
++aj_todos:                       ; (r1 = el Q mayor)
++    ST r1, r0, AJ_QM
++    ST r0, r0, AJ_I0
++    LD r1, r0, AJ_N
++    ST r1, r0, AJ_I1
++    JMP aj_linea
++
++aj_cero:                        ; y = P*B div Q - AJ_SR*b, sin nada suelto, con Q hasta r1 (5 que dan mas de 0)
++    PUSH lr
++    ST r1, r0, AJ_QM
++    LD r1, r0, AJ_N
++    SLTI r1, 5
++    JNZ r1, sal_x
++    LD r9, r0, TK_K
++    LD r5, r0, AJ_SR
++ajz_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_E
++    MUL r1, r5
++    LD r2, r9, AJ_Y
++    ADD r1, r2
++    ST r1, r9, AJ_Z
++    JNZ r9, ajz_l
++    CALL aj_fija
++    LD r1, r0, AJ_QM
++    CALL aj_todos
++    JNZ r1, sal_x
++    LI r4, AJ_C
++    CALL aj_llena
++    LD r9, r0, TK_K
++    LD r5, r0, AJ_SR
++ajz_m:
++    ADDI r9, -1
++    LD r1, r9, AJ_E
++    MUL r1, r5
++    LD r2, r9, AJ_C
++    MOV r3, r2
++    SLT r3, r1
++    SUB r2, r1
++    JZ r3, ajz_1
++    LI r2, 0
++ajz_1:
++    ST r2, r9, AJ_C
++    JNZ r9, ajz_m
++    CALL aj_vale
++    POP lr
++    RET
++
++aj_tope:                        ; los de arriba, todos iguales (a T): el tope ; los demas, una recta
++    PUSH lr
++    LD r1, r0, AJ_N
++    ADDI r1, -2
++ajp_l:
++    ST r1, r0, AJ_I
++    SLTI r1, 2
++    JNZ r1, sal_x
++    CALL aj_libre
++    LD r1, r0, AJ_I             ; (con dos solos por debajo, una que pase por 0)
++    SEQI r1, 2
++    JZ r1, ajp_0
++    CALL aj_fija
++ajp_0:
++    LI r6, 0                    ; r6, r7 = la mayor y la menor de los de arriba
++    LIW r7, 0x7FFFFFFF
++    LD r9, r0, AJ_I
++ajp_e:
++    LD r5, r9, AJ_S
++    LD r1, r5, AJ_Y
++    MOV r2, r6
++    SLT r2, r1
++    JZ r2, ajp_a
++    MOV r6, r1
++ajp_a:
++    MOV r2, r1
++    SLT r2, r7
++    JZ r2, ajp_b
++    MOV r7, r1
++ajp_b:
++    ADDI r9, 1
++    LD r1, r0, AJ_N
++    SUB r1, r9
++    JNZ r1, ajp_e
++    MOV r1, r6
++    SUB r1, r7
++    LD r2, r5, AJ_TL
++    ADD r2, r2
++    SLT r2, r1
++    JNZ r2, sal_1
++    ADD r6, r7
++    SHRI r6, 1
++    ST r6, r0, AJ_M
++    LD r9, r0, TK_K
++ajp_m:
++    ADDI r9, -1
++    ST r6, r9, AJ_C3
++    JNZ r9, ajp_m
++    ST r0, r0, AJ_I0
++    LD r1, r0, AJ_I
++    ST r1, r0, AJ_I1
++    LI r1, 12
++    ST r1, r0, AJ_QM
++    CALL aj_linea
++    JNZ r1, ajp_n
++    LI r4, AJ_C2
++    CALL aj_llena
++    LI r13, 0
++    CALL aj_junta
++    JZ r1, sal_x
++ajp_n:
++    LD r1, r0, AJ_I
++    ADDI r1, -1
++    JMP ajp_l
++
++aj_llena:                       ; (r4 = donde) (P*B + R) div Q, y 0 si da menos
++    LD r9, r0, TK_K
++    LD r5, r0, AJ_PP
++    LD r6, r0, AJ_R
++    LD r7, r0, AJ_Q
++    LIW r8, AJ_CE
++    ADD r4, r9
++ajl_l:
++    ADDI r9, -1
++    ADDI r4, -1
++    LD r1, r9, AJ_B
++    MUL r1, r5
++    ADD r1, r6
++    MOV r2, r1
++    SLT r2, r8
++    SUB r1, r8
++    JZ r2, ajl_1
++    LI r1, 0
++ajl_1:
++    DIV r1, r7
++    ST r1, r4, 0
++    JNZ r9, ajl_l
++    RET
++
++aj_junta:                       ; AJ_C = la mayor (r13 = 1) o la menor (0) de AJ_C2 y AJ_C3 -> r1 = 0 si vale
++    LD r9, r0, TK_K
++ajm_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_C2
++    LD r2, r9, AJ_C3
++    MOV r3, r1
++    SLT r3, r2
++    XOR r3, r13
++    JNZ r3, ajm_1
++    MOV r1, r2
++ajm_1:
++    ST r1, r9, AJ_C
++    JNZ r9, ajm_l
++aj_vale:                        ; -> r1 = 0 si AJ_C queda a T o menos de todo lo medido
++    LD r9, r0, TK_K
++ajv_l:
++    ADDI r9, -1
++    LD r1, r9, AJ_C
++    LD r2, r9, AJ_Y
++    SUB r1, r2
++    LD r2, r9, AJ_TL
++    ADD r1, r2
++    ADD r2, r2
++    SLT r2, r1
++    JNZ r2, aj_no
++    JNZ r9, ajv_l
++    LI r1, 0
++    RET
++
++aj_linea:                       ; ---- y = (P*B + R) div Q a T o menos de AJ_S[I0 .. I1), con el Q mas chico, y el P que deja mas lugar -> r1 = 0
++    LD r1, r0, AJ_I0
++    LD r12, r1, AJ_S            ; r12, r13 = el primero y el ultimo ; r10 = lo que cambia la base
++    LD r1, r0, AJ_I1
++    LD r13, r1, AJ_S-1
++    LD r10, r13, AJ_B
++    LD r1, r12, AJ_B
++    SUB r10, r1
++    JZ r10, aj_no
++    LI r11, 1                   ; r11 = Q
++aji_q:
++    LD r1, r13, AJ_Z
++    LD r2, r12, AJ_Z
++    SUB r1, r2
++    LD r2, r13, AJ_TL
++    LD r3, r12, AJ_TL
++    ADD r2, r3
++    ADDI r2, 1
++    MOV r3, r1
++    SUB r3, r2                  ; r3, r2 = lo menos y lo mas que puede cambiar la salida
++    ADD r2, r1
++    MOV r4, r2
++    SHRI r4, 31
++    JNZ r4, aj_no
++    MOV r4, r3
++    SHRI r4, 31
++    JZ r4, aji_1
++    LI r3, 0
++aji_1:
++    MUL r3, r11
++    DIV r3, r10
++    MOV r8, r3                  ; r8 = P
++    MUL r2, r11
++    DIV r2, r10
++    ADDI r2, 1
++    MOV r1, r2                  ; (si son muchos, los 64 del medio)
++    SUB r1, r8
++    SHRI r1, 6
++    JZ r1, aji_2
++    ADD r2, r8
++    SHRI r2, 1
++    MOV r8, r2
++    ADDI r8, -32
++    ADDI r2, 32
++aji_2:
++    ST r2, r0, AJ_PH
++    ST r0, r0, AJ_W
++aji_p:
++    LD r6, r0, AJ_IL            ; r6, r7 = entre que y que puede estar R
++    LD r7, r0, AJ_IH
++    LD r9, r0, AJ_I0
++aji_e:
++    LD r5, r9, AJ_S
++    LD r1, r5, AJ_B
++    MUL r1, r8
++    LIW r2, AJ_CE
++    SUB r2, r1
++    LD r3, r5, AJ_Z
++    MUL r3, r11
++    ADD r2, r3
++    LD r3, r5, AJ_TL
++    MUL r3, r11
++    MOV r1, r2
++    SUB r1, r3
++    ADD r2, r3
++    ADD r2, r11
++    ADDI r2, -1
++    MOV r3, r6
++    SLT r3, r1
++    JZ r3, aji_a
++    MOV r6, r1
++aji_a:
++    MOV r3, r2
++    SLT r3, r7
++    JZ r3, aji_b
++    MOV r7, r2
++aji_b:
++    MOV r3, r7
++    SLT r3, r6
++    JNZ r3, aji_n
++    ADDI r9, 1
++    LD r1, r0, AJ_I1
++    SUB r1, r9
++    JNZ r1, aji_e
++    MOV r1, r7
++    SUB r1, r6
++    ADDI r1, 1
++    LD r2, r0, AJ_W
++    SLT r2, r1
++    JZ r2, aji_n
++    ST r1, r0, AJ_W
++    ST r8, r0, AJ_PP
++    ST r6, r0, AJ_LO
++    ST r7, r0, AJ_HI
++aji_n:
++    ADDI r8, 1
++    LD r1, r0, AJ_PH
++    SLT r1, r8
++    JZ r1, aji_p
++    LD r1, r0, AJ_W
++    JNZ r1, aji_s
++    ADDI r11, 1
++    LD r1, r0, AJ_QM
++    SLT r1, r11
++    JZ r1, aji_q
++aj_no:
++    LI r1, 1
++    RET
++aji_s:
++    ST r11, r0, AJ_Q
++    LD r1, r0, AJ_LO            ; R = 0 si puede ; si no, el medio
++    LD r2, r0, AJ_HI
++    LIW r3, AJ_CE
++    MOV r4, r3
++    SLT r4, r1
++    MOV r5, r2
++    SLT r5, r3
++    OR r4, r5
++    JZ r4, aji_r
++    ADD r1, r2
++    SHRI r1, 1
++    MOV r3, r1
++aji_r:
++    ST r3, r0, AJ_R
++    LI r1, 0
++    RET
++
++.tope 0xC700
++
++.org 0xC700, 0x4000             ; (sector 64)
++aj_menos:                       ; ya se sabe que erran, y ninguna pasa cerca de todos: y sin uno?  (una medida equivocada): con 6 o mas, el que hay que sacar
++    LD r1, r0, AJ_T
++    JZ r1, sal_1
++    LD r1, r0, AJ_N
++    SLTI r1, 6
++    JNZ r1, sal_1
++    LD r1, r0, AJ_P
++    ST r1, r0, AJ_P1
++    LD r1, r0, AJ_T
++aje_t:
++    ST r1, r0, AJ_T1
++    LD r1, r0, TK_K
++aje_l:
++    ADDI r1, -1
++    ST r1, r0, AJ_EX
++    CALL aje_donde              ; (el que ya se midio dos veces y dio lo mismo, no)
++    LD r1, r7, 0
++    LD r2, r0, AJ_SX
++    SUB r1, r2
++    LD r2, r7, 1
++    LD r3, r0, AJ_SY
++    SUB r2, r3
++    OR r1, r2
++    JZ r1, aje_n
++    CALL aj_carga
++    CALL aj_tes
++    CALL aj_formas
++    JZ r1, aje_si
++    CALL aj_dos
++    JZ r1, aje_si
++aje_n:
++    LD r1, r0, AJ_EX
++    JNZ r1, aje_l
++    LD r1, r0, AJ_T1            ; (y con un T mas)
++    LD r2, r0, AJ_MT
++    SUB r2, r1
++    ADDI r1, 1
++    JNZ r2, aje_t
++    JMP sal_1
++aje_donde:                      ; -> r7 = donde esta el ejemplo AJ_EX ; r8 = donde esta su salida
++    LD r7, r0, AJ_EX
++    LD r8, r0, TK_NIN
++    MOV r1, r8
++    ADDI r1, 1
++    MUL r7, r1
++    ADDI r7, MGEN+4
++    ADD r8, r7
++    RET
++aje_si:                         ; dice cual, y pide que lo mida de nuevo
++    CALL aje_donde
++    LD r1, r7, 0
++    CALL putn
++    LD r1, r0, TK_NIN
++    SEQI r1, 1
++    JNZ r1, aje_1
++    CALL putsp
++    LD r1, r7, 1
++    CALL putn
++aje_1:
++    LI r1, str_aj5
++    CALL puts
++    LD r1, r8, 0
++    CALL putn
++    LI r1, str_aj6
++    CALL puts
++    LD r1, r0, AJ_EX
++    LD r1, r1, AJ_C
++    CALL putn
++    LI r1, str_aj7
++    CALL puts
++    CALL tk_linea
++rb_s10:
++    ADDI r1, 1
++    JZ r1, sal_1
++    CALL tk_numeros
++    CALL aje_donde
++    LD r1, r0, TK_CNT
++    SEQI r1, 1
++    JZ r1, aje_2                ; (Enter: esta bien asi)
++    LD r1, r0, TKN
++    LD r3, r0, AJ_EX
++    LD r2, r3, AJ_C
++    ST r1, r8, 0
++    CALL aj_dif
++    JZ r1, ajk_s                ; ahora da lo que da la cuenta: la otra vez estaba mal medido
++aje_2:                          ; no: es asi ; hacen falta mas ejemplos
++    LD r1, r7, 0
++    ST r1, r0, AJ_SX
++    LD r1, r7, 1
++    ST r1, r0, AJ_SY
++    JMP sal_1
++
++aj_dice:                        ; (aj_mas ; lr en la pila) usando una que se midio con error: cuanto puede errar lo que da
++    LI r1, str_aj4
++    CALL puts
++    LD r1, r0, AJ_P
++    LD r2, r0, AJ_T
++    MUL r1, r2
++    LD r3, r0, CH+7
++    MUL r1, r3
++    SHRI r1, 7
++    ADD r1, r2
++    CALL putn
++    LI r1, 41
++    CALL putc
++    POP lr
++    JMP putnl
++
++str_aj1:    .str "Ninguna da justo.  Si tus numeros pueden errar un poco (hasta "
++str_aj2:    .str "), hay una que pasa cerca.  La uso? (s = si ; Enter = no, son justos): "
++str_aj4:    .str " (mas o menos "
++str_aj5:    .str " -> "
++str_aj6:    .str " no va con los demas (me da "
++str_aj7:    .str ").  Medilo de nuevo: "
++.tope 0xC800
++
 +
 +
 +.org 0x6100
@@ -21271,6 +24801,11 @@
 +.equ PQ_S,     0x5AB0           ; (segunda opinion) lo que da la regla en las entradas de sondeo (28) ; tk68: y despues, lo que da la otra (28)
 +
 +pq_ini:                         ; (ya estan los ejemplos escritos)
++    LD r2, r0, MI_US            ; tk70: (corrigiendo una que ya sabia, como era)
++    JNZ r2, pqi_0
++    ST r0, r0, AJ_T
++    ST r0, r0, AJ_NO
++pqi_0:
 +    LI r2, 8
 +pqi_l:
 +    ADDI r2, -1
@@ -21991,7 +25526,7 @@
 +    ST r0, r0, CLOCK            ; (y con todo el tiempo)
 +    CALL tk_reservar
 +pqs_1:
-+    CALL tk_buscar
++    CALL aj_buscar               ; tk70
 +    POP lr
 +    RET
 +
@@ -22036,6 +25571,24 @@
 +    JNZ r1, pqn_l
 +    POP lr
 +    RET
++
++aj_lleno:                       ; tk70: (tk_cx2) ya hay 20 ejemplos: usando una que ya sabia, se olvida de uno viejo
++    LD r1, r0, MI_US
++    JZ r1, ajn_1
++    LD r3, r0, TK_NIN
++    ADDI r3, 1
++    LI r2, MGEN+4
++    MOV r1, r2
++    ADD r1, r3
++    LI r3, 80
++    CALL copiar
++    LI r1, TK_MAXEJ-1
++    ST r1, r0, TK_K
++    JMP tk_ca
++ajn_1:
++    LI r1, str_tkf
++    CALL puts
++    JMP tk_pr
 +
 +str_pq0:    .str "Con pocos ejemplos puede ser casualidad: "
 +str_pq1:    .str "con "

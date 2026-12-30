@@ -841,7 +841,11 @@ v2_bf:
     LI r13, 0                   ; (e) nadie salta desde antes hacia adentro (se saltaría la cota)
 v2_j:
     MOV r2, r13
+.if TECLADO
+    SLT r2, r9                  ; tk70: (f) y nadie salta desde adentro justo al JNZ: se saltaria la resta, y no terminaria nunca
+.else
     SLT r2, r7
+.endif
     JZ r2, v2_sig
     MOV r3, r10
     ADD r3, r13
@@ -862,7 +866,16 @@ v2_j:
     MOV r1, r9
     SLT r1, r3
     JNZ r1, v2_jn               ; cae después del bucle: ok
+.if TECLADO
+    MOV r1, r13
+    SLT r1, r7
+    JNZ r1, v_e8                ; desde antes, cae dentro del bucle: prohibido
+    SUB r3, r9
+v2_res:
+    JZ r3, v_e8                 ; desde adentro, cae en el JNZ: prohibido (en otro lado del cuerpo, si)
+.else
     JMP v_e8                    ; cae dentro del bucle: prohibido
+.endif
 v2_jn:
     ADDI r13, 1
     JMP v2_j
@@ -961,7 +974,11 @@ at_fin:
     POP lr
     RET
 
+.if TECLADO
+.equ N_TESTS, 23
+.else
 .equ N_TESTS, 22
+.endif
 .if TECLADO                     ; tk59: en el modo teclado, en el lugar libre del sector 0
 at_volver:
 .org boot_fin
@@ -989,6 +1006,9 @@ TESTS:                          ; dirección, nº instr., código esperado, nomb
     .word t_bsube, t_bsube_f-t_bsube, 8, n_bsube
     .word t_bguarda, t_bguarda_f-t_bguarda, 8, n_bguarda
     .word t_bguarda2, t_bguarda2_f-t_bguarda2, 8, n_bguarda2
+.if TECLADO
+    .word t_bresta, t_bresta_f-t_bresta, 8, n_bresta   ; tk70
+.endif
 
 t_ok:
     LD r1, r0, CH
@@ -1192,6 +1212,18 @@ t_bguarda2_m:
     RET
 t_bguarda2_f:
 .if TECLADO
+t_bresta:                       ; tk70: un salto adentro del bucle cae justo en el JNZ: se saltea la resta
+    ANDI r3, 15
+    JZ r3, t_bresta_x
+t_bresta_h:
+    JMP t_bresta_n
+    ADDI r3, -1
+t_bresta_n:
+    JNZ r3, t_bresta_h
+t_bresta_x:
+    RET
+t_bresta_f:
+n_bresta:   .str "bucle que se saltea la resta"
 at_final:                       ; (tiene que ser 256 o menos)
 .org at_volver
 .endif
@@ -9769,7 +9801,7 @@ tk_res:                         ; ---- hay ejemplos: se busca la regla
     ST r0, r0, SG_NH
     CALL pq_ini                 ; tk65: con menos de 9, el resto lo pregunta el
     CALL tk_reservar
-    CALL tk_buscar
+    CALL aj_buscar               ; tk70
     JZ r1, tk_si
 tk_nq:
     CALL mg_nada                ; tk65, tk68
@@ -9891,7 +9923,7 @@ tk_cfh:
 tk_cx:                          ; ---- contraejemplo: se agrega y se busca de nuevo
     LD r1, r0, TKN              ; si coincide con lo que dio el sistema, no hay nada que corregir
     LD r2, r0, CH+7
-    SUB r1, r2
+    CALL aj_dif                 ; tk70: (o queda cerca)
     JZ r1, tk_conf
     CALL pq_mal                 ; tk65
 tk_cx2:
@@ -9899,9 +9931,7 @@ tk_cx2:
     MOV r3, r2
     SLTI r3, TK_MAXEJ
     JNZ r3, tk_ca
-    LI r1, str_tkf
-    CALL puts
-    JMP tk_pr
+    JMP aj_lleno                ; tk70
 tk_ca:
     LI r1, CA_REG
     LI r2, CA_RB
@@ -25163,7 +25193,7 @@ mia_f:
     LI r1, str_mi9
     CALL puts
 mia_x:
-    CALL putnl
+    CALL aj_mas                 ; tk70
     JMP tk_pr
 
 mi_fin:                         ; (Enter vacio en tk_pr, con una regla) guardarla con nombre
@@ -25419,6 +25449,16 @@ cfl_0:
     LI r1, 0
     RET
 
+aj_mas:                         ; tk70: (mi_da) termina el renglon ; si se midio con error, cuanto puede errar (sector 64)
+    LD r1, r0, AJ_T
+    JZ r1, putnl
+    PUSH lr
+    LI r1, 1
+    LI r2, 64
+    LI r3, 0xC700
+    LI r4, 1
+    CALL mi_disco
+    JMP aj_dice
 .tope 0x6000
 
 
@@ -25709,9 +25749,9 @@ mg_trae:
     LI r4, MG_NS
     JMP mi_disco
 mg_pide:                        ; (tk_pr) corrigiendo una parte de una grande: cuando ya sale, no pide mas entradas: la guarda, y vuelve a la grande
+    ST r0, r0, MG_NU
     LD r1, r0, RB_ON            ; (tk69: el robot no necesita que le pidan)
     JNZ r1, pqa_x
-    ST r0, r0, MG_NU
     LD r1, r0, MG_VU
     JZ r1, mi_pide
     JMP mi_fin
@@ -25859,6 +25899,78 @@ CF_FAB:                         ; [pasos << 20 | entradas << 16 | columnas de la
     .word 0x00330062, 0x00000002, 0x21400C00, 0x22400C00    ; 3:Sa Jbe3 Jce3 F(bfg)
     .word 0x00430034, 0x50000002, 0x21300C00, 0x22300C00, 0x20300C00    ; 3:Za Jbd3 Jcd3 Jad3 F(cef)
     .word 0
+
+; ---- tk70: medir con error -------------------------------------------------
+.equ AJ_T,     MGEN+84          ; cuanto erran los ejemplos (0 = son justos) ; viaja con la mision: el final de MGEN no lo usa nadie
+.equ AJ_P,     MGEN+85          ; 1 = y ademas crece con la medida (T * y / 128)
+.equ AJ_NO,    MGEN+86          ; 1 = ya dijo que son justos
+.equ AJ_SX,    MGEN+87          ; (sus entradas) el que parecia mal medido, y no estaba
+.equ AJ_SY,    MGEN+88
+.equ AJ_TM,    5
+aj_buscar:                      ; (tk_res, pq_busca) tk_buscar ; si nada da justo, o si ya se sabe que los ejemplos erran, el ajuste
+    PUSH lr
+    LD r1, r0, AJ_T
+    JNZ r1, ajq_1
+    CALL tk_buscar
+    JZ r1, sal_x
+    LD r1, r0, AJ_NO
+    JNZ r1, sal_x
+ajq_1:
+    LD r1, r0, MI_US            ; (corrigiendo una que ya sabia, primero se pregunta si lo de antes sigue igual: ov_cambio)
+    LD r2, r0, MG_NU
+    SEQI r2, 0
+    AND r1, r2
+    JNZ r1, sal_x
+    CALL aj_trae                ; 0: los ejemplos quedaron limpios, y falta buscar ; si ya quedo la regla, no vuelve aca
+    JNZ r1, sal_x
+    CALL tk_buscar
+    POP lr
+    RET
+aj_trae:
+    PUSH lr
+    LI r1, 1                    ; (sectores 92 a 94)
+    LI r2, 92
+    LI r3, 0xC400
+    LI r4, 3
+    CALL mi_disco
+    JMP aj_ajusta
+aj_dif:                         ; r1 = lo que midio, r2 = lo que da la regla -> r1 = 0 si es lo mismo (con error, a 2T + 1 o menos) ; usa r2, r4, r6
+    LI r4, 1
+aj_dif0:                        ; (con r4 = 0, a T o menos: para saber si algo cambio)
+    SUB r1, r2
+    JZ r1, ajd_x
+    LD r6, r0, AJ_P
+    MUL r6, r2
+    LD r2, r0, AJ_T
+    JZ r2, ajd_x
+    MUL r6, r2
+    SHRI r6, 7
+    ADD r2, r6
+    JZ r4, ajd_1
+    ADD r2, r2
+    ADDI r2, 1
+ajd_1:
+    ADD r1, r2
+    ADD r2, r2
+    SLT r2, r1
+    MOV r1, r2
+ajd_x:
+    RET
+aj_viejo:                       ; (ov_cambio) midiendo con error, los de antes son todos menos el que acaba de agregar: r1 = 1 ; si no, r4 = cuantos hay guardados, para comparar
+    LD r1, r0, AJ_T
+    JZ r1, ajw_1
+    LD r1, r0, MG_NK
+    LD r4, r0, TK_NT
+    SUB r1, r4
+    ADDI r1, -1
+    SUB r1, r7
+    LI r4, 0
+    RET
+ajw_1:
+    LD r4, r0, MI_N
+    SHLI r4, 4
+    LD r4, r4, MI_DIR+8
+    RET
 .tope 0x8200
 
 .org 0xF000, 0x4800
@@ -26319,7 +26431,11 @@ ovb_n:
     CALL mi_disco
     LI r2, 90
     LI r3, 0xB600
-    LI r4, 5
+    LI r4, 2
+    CALL mi_disco
+    LI r2, 68
+    LI r3, 0xB800
+    LI r4, 1
     CALL mi_disco
     JMP rb_empieza
 ovb_r:
@@ -27816,9 +27932,8 @@ ofa_l:
     MOV r11, r7
     MUL r11, r10
     ADDI r11, MI_KM+4           ; r11 = el ejemplo
-    LD r4, r0, MI_N             ; esta entre los guardados?
-    SHLI r4, 4
-    LD r4, r4, MI_DIR+8
+    CALL aj_viejo               ; esta entre los guardados?
+    JNZ r1, ofa_si
     LI r5, MI_BUF+164
 ofa_g:
     JZ r4, ofa_n
@@ -27836,6 +27951,7 @@ ofa_p:
     MOV r1, r3
     SUB r1, r10
     JNZ r1, ofa_p
+ofa_si:
     MOV r9, r11                 ; si
     JMP ofa_s
 ofa_h:
@@ -27896,7 +28012,9 @@ rb_s8:
     ADD r1, r3
     LD r1, r1, 0
     LD r5, r0, MG_L
-    SUB r1, r5
+    MOV r2, r5
+    LI r4, 0
+    CALL aj_dif0                ; tk70
     JZ r1, ofa_2
     ADDI r3, 1
     LD r2, r0, TK_K
@@ -29756,6 +29874,7 @@ str_med:    .str "(todavia no estoy seguro)\n"
 .equ RB_PO,    0xEFF0           ; (inventado) donde esta, donde esta la marca, y lo que mide el pasillo
 .equ RB_MA,    0xEFF1
 .equ RB_LA,    0xEFF2
+.equ RB_VE,    0xEFF3           ; tk70: (rb_erra) cuantas veces mas la repite
 .equ RB_TAL,   0x5AE8           ; el talon: lo que queda siempre en memoria (tk_linea salta ahi)
 .equ RB_GUA,   0x9E00           ; lo que tiene que quedar cuando empieza de nuevo sin apagar (ov_rein no lo borra)
 .equ RB_MAG,   0x524F424F
@@ -29778,7 +29897,7 @@ rbc_l:
 rbc_s:
     LD r1, r2, 1
     JR r1
-rb_tab:     .word rb_s1, rb_ej, rb_s2, rb_bien, rb_s3, rb_cuanto, rb_s4, rb_usar, rb_s5, rb_dio, rb_s6, rb_nombre, rb_s7, rb_otra, rb_s8, rb_sigue, 0
+rb_tab:     .word rb_s1, rb_ej, rb_s2, rb_bien, rb_s3, rb_cuanto, rb_s4, rb_usar, rb_s5, rb_dio, rb_s6, rb_nombre, rb_s7, rb_otra, rb_s8, rb_sigue, rb_s9, rb_erra, rb_s10, rb_otravez, 0
 rb_nada:                        ; Enter
     ST r0, r0, TK_LEN
 rb_finv:                        ; la linea esta en TKB: se ve
@@ -29879,7 +29998,7 @@ rbh_1:
     JZ r7, rbh_0                ; (un Enter solo: pregunta de nuevo)
     JMP rbh_f
 rbh_w:
-    CALL rb_mundo
+    CALL rb_mide
     PUSH r1
     CALL putn
     CALL putnl
@@ -29887,6 +30006,22 @@ rbh_w:
 rbh_f:
     ST r1, r0, RB_D
     POP lr
+    LD r2, r0, RB_W             ; tk70: en el mundo de verdad, yendo a una meta, lo que prueba tambien lo mueve
+    JNZ r2, rbh_x
+    LD r2, r0, RB_GO
+    JZ r2, rbh_x
+rb_falta:                       ; r1 = lo que avanzo: lo que falta (si se paso, vuelve) ; r1 queda igual
+    LD r2, r0, RB_R
+    SUB r2, r1
+    MOV r3, r2
+    SHRI r3, 31
+    JZ r3, rbh_2
+    LI r3, 0
+    SUB r3, r2
+    MOV r2, r3
+rbh_2:
+    ST r2, r0, RB_R
+rbh_x:
     RET
 rb_lee:                         ; una linea de verdad -> r1 = el numero, r7 = cuantos vinieron ; RB_ON = 0 si se cerro la entrada
     PUSH lr
@@ -29911,14 +30046,8 @@ rb_ej:                          ; "Ejemplo n": las primeras fuerzas, repartidas 
     MOV r2, r7
     SLT r2, r1
     JZ r2, rb_nada
-    LD r1, r7, rb_pl1
-    LD r2, r0, RB_T1
-    CALL rb_parte
-    ST r1, r0, RB_X
-    LD r1, r7, rb_pl2
-    LD r2, r0, RB_T2
-    CALL rb_parte
-    ST r1, r0, RB_X+1
+    LI r10, 1                   ; tk70: (la que sigue de la lista, si no la probo ya: con una perilla que llega a poco, dos dan la misma)
+    CALL rb_nueva
     CALL rb_hace
     LD r2, r0, RB_ON
     JZ r2, rb_eof
@@ -29934,6 +30063,18 @@ rbj_1:
     LD r1, r0, RB_D
     CALL rb_num
     JMP rb_fin
+rb_reparte:                     ; la fuerza numero r7 -> RB_X ; usa r1, r2
+    PUSH lr
+    LD r1, r7, rb_pl1
+    LD r2, r0, RB_T1
+    CALL rb_parte
+    ST r1, r0, RB_X
+    LD r1, r7, rb_pl2
+    LD r2, r0, RB_T2
+    CALL rb_parte
+    ST r1, r0, RB_X+1
+    POP lr
+    RET
 rb_parte:                       ; r1 / 16 de r2, y al menos 1
     MUL r1, r2
     SHRI r1, 4
@@ -29954,12 +30095,26 @@ rbb_1:
     LD r2, r0, RB_ON
     JZ r2, rb_eof
     LD r2, r0, RB_Y
-    SUB r1, r2
+    CALL aj_dif                 ; tk70
+rbb_2:
     JNZ r1, rb_da
     ST r0, r0, TK_LEN           ; si
     JMP rb_fin
 rb_cuanto:                      ; "Cuanto da con X?": todavia no hay regla ; si ve donde cambia, prueba ahi en vez de en X
+    CALL rb_ruido               ; tk70: (midiendo con error, lejos unas de otras: las del principio que falten ; de la mayor a la menor, salteadas)
+    JZ r1, rbq_m
+    LI r7, 4
+    LI r10, 7
+    CALL rb_nueva
+    JNZ r1, rbq_m
+    LI r1, RB_X
+    LI r2, PQ_Q
+    LI r3, 2
+    CALL copiar
+    JMP rbq_n
+rbq_m:
     CALL rb_mejor
+rbq_n:
     CALL rb_pide
     JNZ r1, rb_nose
     CALL rb_hace
@@ -30002,7 +30157,13 @@ rb_sigue:                       ; "Y lo que me ensenaste antes, sigue igual? con
     ADD r7, r1
     LD r1, r7, 0
     ST r1, r0, RB_Y
-    JMP rbb_1
+    CALL rb_hace
+    LD r2, r0, RB_ON
+    JZ r2, rb_eof
+    LD r2, r0, RB_Y
+    LI r4, 0                    ; tk70: (si cambio algo, con menos de lo que se tolera al usarla ya se nota)
+    CALL aj_dif0
+    JMP rbb_2
 rb_nombre:                      ; "Como se llama?"
     LI r1, str_rb4
     JMP rb_texto
@@ -30032,20 +30193,14 @@ rb_usar:                        ; usando lo que aprendio: hace lo que eligio, y 
     LD r2, r0, RB_AC
     ADDI r2, 1
     ST r2, r0, RB_AC
-    LD r2, r0, RB_R             ; lo que falta (si se paso, vuelve)
-    SUB r2, r1
-    MOV r3, r2
-    SHRI r3, 31
-    JZ r3, rbu_1
-    LI r3, 0
-    SUB r3, r2
-    MOV r2, r3
+    LD r2, r0, RB_W             ; (tk70: en el mundo de verdad ya lo conto rb_hace)
+    JZ r2, rbu_1
+    CALL rb_falta
 rbu_1:
-    ST r2, r0, RB_R
     CALL rb_mueve
     LD r1, r0, RB_D
     LD r2, r0, RB_Y
-    SUB r1, r2
+    CALL aj_dif                 ; tk70
     JZ r1, rbu_m
     LI r1, str_rb6              ; no paso lo que esperaba
     JMP rb_texto
@@ -30058,6 +30213,12 @@ rbu_g:
     ST r0, r0, RB_ON            ; no hay mas metas
     JMP rb_nada
 rbu_e:
+    LD r1, r0, AJ_T             ; tk70: (midiendo con error, a la mitad de ese error no vale la pena seguir)
+    ADDI r1, 1
+    SHRI r1, 1
+    LD r2, r0, RB_R
+    SLT r1, r2
+    JZ r1, rbu_c
     LD r1, r0, RB_AC
     SLTI r1, 6
     JZ r1, rbu_c
@@ -30146,6 +30307,7 @@ rbe_2:
 
 rb_meta:                        ; -> r1 = 1 y RB_R = a que distancia esta la marca ; 0 = no hay mas
     PUSH lr
+    ST r0, r0, CLOCK            ; tk70: (cada meta empieza con todo el tiempo: puede andar horas)
     ST r0, r0, RB_AC
     LI r1, 1
     ST r1, r0, RB_GO
@@ -30248,6 +30410,15 @@ rbi_x:
     LI r1, str_rbf
     CALL puts
     JMP tk_pq
+rb_abs:                         ; r1 -> |r1| ; usa r2
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, rba_1
+    LI r2, 0
+    SUB r2, r1
+    MOV r1, r2
+rba_1:
+    RET
 .tope 0xB600
 .org RB_TAL, 0x5A00             ; (en el disco va primero en esta parte ; rb_empieza lo copia a su lugar)
 rb_talon:                       ; (tk_linea, con RB_ON) trae el robot, y que conteste
@@ -30258,7 +30429,11 @@ rb_talon:                       ; (tk_linea, con RB_ON) trae el robot, y que con
     CALL mi_disco
     LI r2, 90
     LI r3, 0xB600
-    LI r4, 5
+    LI r4, 2
+    CALL mi_disco
+    LI r2, 68
+    LI r3, 0xB800
+    LI r4, 1
     CALL mi_disco
     JMP rb_contesta
 .tope 0x5B00
@@ -30298,8 +30473,7 @@ rb_azar:                        ; -> r1 = 0 .. 32767
     RET
 rb_inventa:                     ; r1 = numero: un mundo distinto con cada uno
     ST r1, r0, RB_SE
-    LI r1, 1
-    ST r1, r0, RB_W
+    CALL rb_error
     ST r1, r0, RB_WC
     ST r1, r0, RB_N
     ST r0, r0, RB_WR
@@ -30412,15 +30586,6 @@ rbk_4:
     CALL rb_dibuja
     LI r1, 1
     POP lr
-    RET
-rb_abs:                         ; r1 -> |r1| ; usa r2
-    MOV r2, r1
-    SHRI r2, 31
-    JZ r2, rba_1
-    LI r2, 0
-    SUB r2, r1
-    MOV r1, r2
-rba_1:
     RET
 rb_cerca:                       ; de los ejemplos de antes (MI_KM), el mas cerca del que fallo (MI_E) -> r7 = MG_J = donde esta
     PUSH lr
@@ -30593,6 +30758,48 @@ rbg_f:                          ; no cambia en ningun lado, o ya no hay hueco: q
     POP lr
     RET
 
+rb_erra:                        ; tk70: "si tus numeros pueden errar un poco ...": repite (hasta 3 veces) lo que mas se aleja de la cuenta ; si no sale siempre lo mismo, si
+    LD r9, r0, TK_K
+    LI r8, 0                    ; r8 = la mayor diferencia ; r7 = cual
+rbo_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_C
+    LD r2, r9, AJ_Y
+    SUB r1, r2
+    CALL rb_abs
+    MOV r2, r8
+    SLT r2, r1
+    JZ r2, rbo_n
+    MOV r8, r1
+    MOV r7, r9
+rbo_n:
+    JNZ r9, rbo_l
+    LD r1, r7, AJ_Y
+    ST r1, r0, RB_Y
+    LD r1, r0, RB_N
+    ADDI r1, 1
+    MUL r1, r7
+    LD r2, r1, MGEN+4
+    ST r2, r0, RB_X
+    LD r2, r1, MGEN+5
+    ST r2, r0, RB_X+1
+    LI r1, 3
+rbo_r:
+    ST r1, r0, RB_VE
+    CALL rb_hace
+    LD r2, r0, RB_ON
+    JZ r2, rb_eof
+    LD r2, r0, RB_Y
+    SUB r1, r2
+    JNZ r1, rbo_s
+    LD r1, r0, RB_VE
+    ADDI r1, -1
+    JNZ r1, rbo_r
+    JMP rb_nada
+rbo_s:
+    LI r1, str_rbi
+    JMP rb_texto
+
 rb_mueve:                       ; (mundo inventado) avanzo RB_D hacia la marca: donde quedo
     LD r1, r0, RB_W
     JNZ r1, rbz_1
@@ -30655,14 +30862,1135 @@ str_rb7:    .str "(mas cerca no puedo: me faltan "
 str_rb8:    .str ")\n"
 str_rb9:    .str "(llegue)\n"
 str_rba:    .str "Meta (Enter = basta): "
-str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado): "
 str_rbc:    .str "Cuantas perillas tengo (1 = fuerza ; 2 = fuerza y tiempo)? "
 str_rbd:    .str "Hasta cuanto llega cada una? "
 str_rbe:    .str "No se cuanto avanzo con cada fuerza: a probar.\n"
 str_rbf:    .str "(no me doy cuenta de como me muevo)\n"
 str_rbg:    .str "(le cambiaron el piso, y no le avisan)\n"
 str_rbh:    .str "Meta: a "
-.tope 0xBB00
+str_rbi:    .str "s"
+.tope 0xB800
+
+; ---- tk70: el robot, un sector mas (68) --------------------------------------
+.org 0xB800, 0x4400
+rb_mide:                        ; (mundo inventado) lo que avanza de verdad, y si mide con error (RB_W = 1 + E), hasta E de mas o de menos
+    PUSH lr
+    CALL rb_mundo
+    JZ r1, sal_x
+    LD r2, r0, RB_W
+    ADDI r2, -1
+    JZ r2, sal_x
+    PUSH r1
+    PUSH r2
+    CALL rb_azar
+    POP r2
+    MOV r3, r2
+    ADD r3, r3
+    ADDI r3, 1
+    MOD r1, r3
+    POP r3
+    ADD r1, r3
+    SUB r1, r2
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, sal_x
+    JMP sal_0
+rb_error:                       ; (rb_inventa) r1 = el numero: desde 100, mide con error -> r1 = 1
+    SLTI r1, 100
+    XORI r1, 1
+    ADD r1, r1
+    ADDI r1, 1                  ; 1, o 3 (hasta 2 de mas o de menos)
+    ST r1, r0, RB_W
+    LI r1, 1
+    RET
+rb_ruido:                       ; (rb_cuanto) -> r1 = AJ_T ; si con 7 ejemplos no hay regla y no se sabe si mide con error, repite una: si no sale lo mismo, si
+    LD r1, r0, AJ_T
+    JNZ r1, rbr_x
+    LD r1, r0, TK_K
+    SEQI r1, 7
+    LD r2, r0, AJ_NO
+    SEQI r2, 0
+    AND r1, r2
+    JZ r1, rbr_x
+    PUSH lr
+    LD r2, r0, RB_N
+    ADDI r2, 1
+    MULI r2, 6                  ; (la ultima)
+    LD r1, r2, MGEN+4
+    ST r1, r0, RB_X
+    LD r1, r2, MGEN+5
+    ST r1, r0, RB_X+1
+    LD r1, r0, RB_N
+    ADD r2, r1
+    LD r1, r2, MGEN+4
+    ST r1, r0, RB_Y
+    CALL rb_hace
+    LD r2, r0, RB_Y
+    SUB r1, r2
+    JZ r1, sal_x
+    LI r1, 1
+    ST r1, r0, AJ_T
+    ST r0, r0, AJ_P
+    ST r0, r0, AJ_SX
+    ST r0, r0, AJ_SY
+    POP lr
+rbr_x:
+    RET
+rb_nueva:                       ; de la lista de fuerzas, desde la numero r7 y de a r10, la primera que no esta entre los ejemplos -> RB_X ; r1 = 0 si hay
+    PUSH lr
+    LI r9, 9
+rbn_a:
+    CALL rb_reparte
+    LD r8, r0, TK_K
+    LI r3, MGEN+4
+rbn_b:
+    JZ r8, sal_0
+    ADDI r8, -1
+    LD r1, r3, 0
+    LD r2, r0, RB_X
+    SUB r1, r2
+    ADDI r3, 1
+    LD r4, r0, RB_N
+    SEQI r4, 1
+    JNZ r4, rbn_c
+    LD r4, r3, 0
+    ADDI r3, 1
+    LD r2, r0, RB_X+1
+    SUB r4, r2
+    OR r1, r4
+rbn_c:
+    ADDI r3, 1
+    JNZ r1, rbn_b
+    ADD r7, r10
+    MODI r7, 9
+    ADDI r9, -1
+    JNZ r9, rbn_a
+    JMP sal_1
+rb_otravez:                     ; "no va con los demas.  Medilo de nuevo": lo hace de nuevo
+    LD r7, r0, AJ_EX
+    LD r1, r0, RB_N
+    ADDI r1, 1
+    MUL r7, r1
+    LD r1, r7, MGEN+4
+    ST r1, r0, RB_X
+    LD r1, r7, MGEN+5
+    ST r1, r0, RB_X+1
+    CALL rb_hace
+    LD r2, r0, RB_ON
+    JZ r2, rb_eof
+    JMP rb_da
+str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado ; desde 100, mide con error): "
+.tope 0xB900
+
+; =====================================================================
+;  tk70: MEDIR CON ERROR.  Si ninguna regla da justo con todos los ejemplos, quiza son medidas: busca la cuenta mas sencilla que pasa a T o menos de
+;  todos, con el T mas chico que alcanza, y pregunta si los numeros pueden errar un poco.  Si dice que si, los limpia (cada salida pasa a ser lo que da
+;  esa cuenta) y sigue lo de siempre: el que encuentra, muestra y comprueba la regla es el buscador, con los ejemplos ya limpios.
+;     Se trae del disco (sectores 92 a 94) a 0xC400 cuando hace falta: ahi, fuera de una busqueda, no hay nada.
+;     y = (P*B + R) div Q, con B = a, a*a, a div s, a*b ; con un piso en 0 (lo que no se mueve), un tope, o dos rectas ; o (P*a - s)*b
+; =====================================================================
+.equ AJD,      0xC800
+.equ AJ_Y,     0xC800           ; lo medido (32 lugares cada tabla)
+.equ AJ_Z,     0xC820           ; lo que se ajusta: lo medido, o lo medido + s*b
+.equ AJ_A,     0xC840           ; a (al reves si baja: el mayor menos a), o a*b
+.equ AJ_E,     0xC860           ; b
+.equ AJ_B,     0xC880           ; la base de la recta
+.equ AJ_TL,    0xC8A0           ; cuanto puede errar cada uno
+.equ AJ_S,     0xC8C0           ; los que dan mas de 0, de menor a mayor
+.equ AJ_C,     0xC8E0           ; lo que da la cuenta
+.equ AJ_C2,    0xC900
+.equ AJ_C3,    0xC920
+.equ AJ_N,     0xC940           ; cuantos dan mas de 0
+.equ AJ_T1,    0xC941           ; el T que se prueba, y si ademas crece con la medida (T * y / 128)
+.equ AJ_P1,    0xC942
+.equ AJ_MX,    0xC943           ; la mayor medida, y la distancia a la menor
+.equ AJ_RA,    0xC944
+.equ AJ_BA,    0xC945           ; 1 = baja
+.equ AJ_TX,    0xC946           ; el T de la mayor
+.equ AJ_I0,    0xC947           ; aj_linea: desde cual, hasta cual, y el Q mayor
+.equ AJ_I1,    0xC948
+.equ AJ_QM,    0xC949
+.equ AJ_PH,    0xC94A
+.equ AJ_W,     0xC94B
+.equ AJ_LO,    0xC94C
+.equ AJ_HI,    0xC94D
+.equ AJ_Q,     0xC94E           ; lo que encontro (R + AJ_CE)
+.equ AJ_PP,    0xC94F
+.equ AJ_R,     0xC950
+.equ AJ_I,     0xC951
+.equ AJ_SS,    0xC952
+.equ AJ_SR,    0xC953
+.equ AJ_FO,    0xC954           ; que forma: 0 = de a escalones ; 1 = una recta ; 2 = con un tope ; 3 y 4 = la mayor y la menor de dos rectas
+.equ AJ_CU,    0xC955           ; la cuenta de la base, como la escribe tk55 (0 = a, 8 = a*a, 24 = a*b)
+.equ AJ_M,     0xC956           ; el tope
+.equ AJ_AM,    0xC957           ; el mayor a
+.equ AJ_L1,    0xC958           ; la primera de las dos rectas (Q, P, R)
+.equ AJ_IL,    0xC95B           ; entre que y que puede estar R: cualquiera, o 0
+.equ AJ_IH,    0xC95C
+.equ AJ_EX,    0xC95D           ; el ejemplo que se deja afuera
+.equ AJ_MT,    0xC95E           ; hasta que T
+.equ AJ_CE,    0x40000000       ; el cero (todo es sin signo)
+.org 0xC400, 0x5C00
+aj_ajusta:                      ; (aj_trae ; lr esta en la pila) -> r1 = 0: los ejemplos quedaron limpios, y AJ_T dice cuanto erran
+    LD r1, r0, TK_NIN
+    SLTI r1, 3
+    JZ r1, sal_1
+    LD r1, r0, AJ_T             ; hacen falta 5 (4 si ya se sabe que erran)
+    SEQI r1, 0
+    ADDI r1, 4
+    LD r2, r0, TK_K
+    SLT r2, r1
+    JNZ r2, sal_1
+    LI r1, 1                    ; (lo que sigue, sector 64)
+    LI r2, 64
+    LI r3, 0xC700
+    LI r4, 1
+    CALL mi_disco
+    LIW r1, 0xFFFFFFFF
+    ST r1, r0, AJ_EX            ; (ninguno afuera)
+    CALL aj_carga
+    LD r1, r0, AJ_N
+    SLTI r1, 3
+    JNZ r1, sal_1
+    JMP aj_t0
+
+aj_carga:                       ; los ejemplos (menos AJ_EX), en orden ; si bajan, a al reves
+    LD r10, r0, TK_K
+    LD r11, r0, TK_NIN
+    LI r9, 0
+    LI r8, MGEN+4
+    LI r7, 0                    ; r7, r6 = la mayor y la menor medida ; r5 = el mayor a
+    LIW r6, 0x7FFFFFFF
+    LI r5, 0
+ajc_l:
+    LD r1, r8, 0
+    LI r2, 1
+    MOV r3, r11
+    SEQI r3, 1
+    JNZ r3, ajc_1
+    ADDI r8, 1
+    LD r2, r8, 0
+    MUL r1, r2
+ajc_1:
+    ST r1, r9, AJ_A
+    ST r2, r9, AJ_E
+    MOV r3, r5
+    SLT r3, r1
+    JZ r3, ajc_2
+    MOV r5, r1
+ajc_2:
+    LD r1, r8, 1
+    ADDI r8, 2
+    ST r1, r9, AJ_Y
+    MOV r3, r7
+    SLT r3, r1
+    JZ r3, ajc_3
+    MOV r7, r1
+ajc_3:
+    MOV r3, r1
+    SLT r3, r6
+    JZ r3, ajc_4
+    MOV r6, r1
+ajc_4:
+    ADDI r9, 1
+    MOV r1, r9
+    SUB r1, r10
+    JNZ r1, ajc_l
+    ST r5, r0, AJ_AM
+    ST r7, r0, AJ_MX
+    SUB r7, r6
+    ST r7, r0, AJ_RA
+    ST r0, r0, AJ_BA
+ajo_0:                          ; en orden, sin los que dan 0
+    LI r9, 0
+    LI r8, 0
+ajo_l:
+    LD r1, r9, AJ_Y
+    JZ r1, ajo_n
+    LD r1, r0, AJ_EX
+    SUB r1, r9
+    JZ r1, ajo_n
+    MOV r7, r8
+    LD r4, r9, AJ_A
+ajo_c:
+    JZ r7, ajo_p
+    LD r2, r7, AJ_S-1
+    LD r3, r2, AJ_A
+    MOV r1, r4
+    SLT r1, r3
+    JZ r1, ajo_p
+    ST r2, r7, AJ_S
+    ADDI r7, -1
+    JMP ajo_c
+ajo_p:
+    ST r9, r7, AJ_S
+    ADDI r8, 1
+ajo_n:
+    ADDI r9, 1
+    MOV r1, r9
+    SUB r1, r10
+    JNZ r1, ajo_l
+    ST r8, r0, AJ_N
+    JZ r8, ajo_f
+    MOV r1, r11                 ; baja? (una entrada): se mira al reves
+    SEQI r1, 1
+    JZ r1, ajo_f
+    LD r1, r0, AJ_S
+    LD r1, r1, AJ_Y
+    LD r2, r8, AJ_S-1
+    LD r2, r2, AJ_Y
+    SLT r2, r1
+    JZ r2, ajo_f
+    ST r2, r0, AJ_BA
+ajb_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_A
+    MOV r2, r5
+    SUB r2, r1
+    ST r2, r9, AJ_A
+    JNZ r9, ajb_l
+    JMP ajo_0
+ajo_f:
+    RET
+
+aj_t0:                          ; ---- el T mas chico que alcanza
+    LD r1, r0, AJ_P
+    ST r1, r0, AJ_P1
+    LI r2, AJ_TM                ; (hasta que T ; corrigiendo una que ya sabia, uno mas que el que tenia: si no, se conforma con cualquier cosa)
+    LD r3, r0, MI_US
+    LD r1, r0, AJ_T
+    MUL r3, r1
+    JZ r3, aj_t3
+    MOV r2, r1
+    ADDI r2, 1
+aj_t3:
+    ST r2, r0, AJ_MT
+    JNZ r1, aj_t1
+    LI r1, 1
+aj_t1:
+    ST r1, r0, AJ_T1
+aj_tl:
+    LD r2, r0, AJ_MX
+    CALL aj_tole
+    ST r1, r0, AJ_TX
+    LD r2, r0, AJ_T             ; (lo que puede errar tiene que ser poco al lado de lo que cambian: la octava parte ; si ya se sabe, la cuarta)
+    SEQI r2, 0
+    ADDI r2, 2
+    SHL r1, r2
+    LD r2, r0, AJ_RA
+    SLT r2, r1
+    JNZ r2, aj_menos
+    CALL aj_tes
+    CALL aj_formas
+    JZ r1, aj_ok
+    LD r1, r0, AJ_T1            ; (dos rectas es mucho mas facil: solo cuando las sencillas no salen ni con un T mas)
+    ADDI r1, -1
+    JZ r1, aj_tn
+    ST r1, r0, AJ_T1
+    CALL aj_tes
+    CALL aj_dos
+    JZ r1, aj_ok
+    LD r1, r0, AJ_T1
+    ADDI r1, 1
+    ST r1, r0, AJ_T1
+aj_tn:
+    LD r1, r0, AJ_P1
+    XORI r1, 1
+    ST r1, r0, AJ_P1
+    JNZ r1, aj_tl
+    LD r1, r0, AJ_T1
+    ADDI r1, 1
+    ST r1, r0, AJ_T1
+    LD r2, r0, AJ_MT
+    SLT r2, r1
+    JNZ r2, aj_menos
+    LD r2, r0, AJ_N             ; (con n que dan mas de 0, T hasta n - 2)
+    ADDI r2, -1
+    SLT r1, r2
+    JNZ r1, aj_tl
+    JMP aj_menos
+aj_tes:
+    PUSH lr
+    LD r9, r0, TK_K
+aj_te:
+    ADDI r9, -1
+    LD r2, r9, AJ_Y
+    CALL aj_tole
+    ST r1, r9, AJ_TL
+    JNZ r9, aj_te
+    LD r9, r0, AJ_EX            ; (el que queda afuera, cualquier cosa ; sin ninguno, un lugar que no se usa)
+    LIW r1, 0x100000
+    ST r1, r9, AJ_TL
+    POP lr
+    RET
+aj_tole:                        ; r2 = una medida -> r1 = cuanto puede errar (con AJ_T1, AJ_P1)
+    LD r3, r0, AJ_T1
+    LD r1, r0, AJ_P1
+    MUL r1, r3
+    MUL r1, r2
+    SHRI r1, 7
+    ADD r1, r3
+    RET
+
+aj_ok:
+    LD r1, r0, AJ_T
+    JNZ r1, ajk_s               ; (ya se sabia)
+    LD r9, r0, TK_K             ; da justo con todos? (una de las formas sencillas, con menos ejemplos de los que pide el buscador): no hay nada que preguntar
+    LI r8, 0
+aju_j:
+    ADDI r9, -1
+    LD r1, r9, AJ_C
+    LD r2, r9, AJ_Y
+    SEQ r1, r2
+    ADD r8, r1
+    JNZ r9, aju_j
+    LD r1, r0, TK_K
+    SUB r1, r8
+    JZ r1, aju_0
+    SEQI r1, 1                  ; con todos menos uno: ese estara mal escrito (tk64), no es que erren
+    JNZ r1, sal_x
+    LI r1, str_aj1
+    CALL puts
+    LD r1, r0, AJ_TX
+    CALL putn
+    LI r1, str_aj2
+    CALL puts
+    CALL tk_linea
+rb_s9:
+    MOV r2, r1
+    ADDI r1, 1
+    JZ r1, sal_1
+    JZ r2, ajk_n
+    ST r0, r0, AJ_SX
+    ST r0, r0, AJ_SY
+    LD r1, r0, TKB
+    ORI r1, 32
+    SEQI r1, 115
+    JNZ r1, ajk_s
+ajk_n:
+    LI r1, 1                    ; no: son justos (no se pregunta mas)
+    ST r1, r0, AJ_NO
+    POP lr
+    RET
+ajk_s:                          ; si: cada salida pasa a ser lo que da la cuenta
+    LD r1, r0, AJ_T1
+    ST r1, r0, AJ_T
+    LD r1, r0, AJ_P1
+    ST r1, r0, AJ_P
+    LI r9, 0
+    LD r8, r0, TK_NIN
+    MOV r7, r8
+    ADDI r7, 1
+    ADDI r8, MGEN+4
+ajk_l:
+    LD r1, r9, AJ_C
+    ST r1, r8, 0
+    ADD r8, r7
+    ADDI r9, 1
+    LD r1, r0, TK_K
+    SUB r1, r9
+    JNZ r1, ajk_l
+aju_0:                          ; ---- y la cuenta ya es la regla: se instala como las deducidas de tk55 y tk56 ; si no se puede, la busca el de siempre
+    CALL tkb_ini
+    CALL cr_cero
+    LI r1, 1                    ; (una segunda opinion no diria nada: los ejemplos limpios salen de esta)
+    ST r1, r0, PQ_2A
+    LD r1, r0, AJ_FO
+    JZ r1, sal_0
+    SLTI r1, 3
+    JZ r1, aju_2
+    LI r7, SI_B
+    CALL aj_exp
+    LI r7, SI_B+7               ; la otra parte, una constante
+    LI r1, 1
+    ST r1, r7, 4
+    LI r1, 3
+    ST r1, r7, 1
+    ST r0, r7, 0
+    ST r0, r7, 2
+    ST r0, r7, 3
+    ST r0, r7, 5
+    ST r0, r7, 6
+    LD r1, r0, AJ_FO
+    SEQI r1, 2
+    JNZ r1, aju_t
+    LI r2, SI_MX                ; piso en 0: si alguno dio 0, si es (P*a - s)*b, o si la recta empieza por debajo
+    LD r1, r0, AJ_N
+    LD r3, r0, TK_K
+    SLT r1, r3
+    LD r3, r0, AJ_SR
+    OR r1, r3
+    JNZ r1, aju_s
+    LD r1, r0, AJ_BA
+    JNZ r1, aju_1
+    LD r1, r0, AJ_R
+    LIW r3, AJ_CE
+    SLT r1, r3
+    JNZ r1, aju_s
+aju_1:                          ; una recta sola
+    LI r1, SI_B
+    CALL si_cb
+    CALL fr_inst
+    JNZ r1, sal_0
+    LI r1, FR_B
+    LI r3, 7
+    LI r5, 12
+    JMP aju_f
+aju_t:
+    LD r1, r0, AJ_M
+    ST r1, r7, 6
+    LI r2, SI_MN
+    JMP aju_s
+aju_2:                          ; dos rectas
+    LI r7, SI_B+7
+    CALL aj_exp
+    LI r1, AJ_L1
+    LI r2, AJ_Q
+    LI r3, 3
+    CALL copiar
+    LI r7, SI_B
+    CALL aj_exp
+    LI r2, SI_MX
+    LD r1, r0, AJ_FO
+    SEQI r1, 3
+    JNZ r1, aju_s
+    LI r2, SI_MN
+aju_s:
+    ST r2, r0, SI_B+14
+    ST r0, r0, SI_B+15
+    CALL si_inst
+    JNZ r1, sal_0
+    LI r1, SI_B
+    LI r3, 16
+    LI r5, 13
+aju_f:
+    ST r5, r0, TK_MET
+    LI r2, FR_V
+    CALL copiar
+    LI r1, 0
+    POP lr                      ; (no vuelve a aj_buscar, que buscaria: a quien lo llamo)
+    POP lr
+    RET
+aj_exp:                         ; la recta AJ_Q, AJ_PP, AJ_R, como la escribe tk55: r7 = T, S, signo, m, d, c, K:  y = S + K +/- (m*T + c) div d
+    LD r1, r0, AJ_CU
+    ST r1, r7, 0
+    LI r1, 3
+    LD r2, r0, AJ_SR
+    JZ r2, ajy_0
+    LI r1, 0                    ; S = b, por -s
+    SUB r1, r2
+    SHLI r1, 16
+    ORI r1, 1
+ajy_0:
+    ST r1, r7, 1
+    LD r3, r0, AJ_BA
+    ST r3, r7, 2
+    LD r4, r0, AJ_PP
+    ST r4, r7, 3
+    LD r5, r0, AJ_Q
+    ST r5, r7, 4
+    LD r1, r0, AJ_R
+    LIW r2, AJ_CE
+    SUB r1, r2
+    JZ r3, ajy_1
+    LD r2, r0, AJ_AM
+    MUL r2, r4
+    ADD r1, r2
+ajy_1:
+    LIW r6, 65536               ; (para dividir sin signo)
+    MOV r2, r6
+    MUL r2, r5
+    ADD r1, r2
+    MOV r2, r1
+    DIV r2, r5
+    MOV r4, r2
+    MUL r4, r5
+    SUB r1, r4                  ; r1 = el resto
+    SUB r2, r6
+    ST r2, r7, 6
+    JZ r3, ajy_2
+    MOV r2, r5
+    ADDI r2, -1
+    SUB r2, r1
+    MOV r1, r2
+ajy_2:
+    ST r1, r7, 5
+    RET
+
+aj_formas:                      ; ---- de la mas sencilla a la menos -> r1 = 0: AJ_C es lo que da una que vale
+    PUSH lr
+    ST r0, r0, AJ_SR
+    LI r1, 1
+    ST r1, r0, AJ_FO
+    LD r1, r0, TK_NIN           ; a, o a*b
+    ADDI r1, -1
+    MULI r1, 24
+    ST r1, r0, AJ_CU
+    LI r13, 1
+    CALL aj_base
+    LI r1, 12
+    CALL aj_una
+    JZ r1, sal_x
+    LD r1, r0, TK_NIN
+    SEQI r1, 1
+    JZ r1, ajf_2
+    LI r1, 2
+    ST r1, r0, AJ_FO
+    CALL aj_tope
+    JZ r1, sal_x
+    LD r1, r0, AJ_BA
+    JNZ r1, sal_x
+    LI r13, 0                   ; a*a
+    CALL aj_base
+    LI r1, 1
+    ST r1, r0, AJ_FO
+    LI r1, 8
+    ST r1, r0, AJ_CU
+    LI r1, 120                  ; (sin nada suelto)
+    CALL aj_cero
+    JZ r1, sal_x
+    ST r0, r0, AJ_CU
+    ST r0, r0, AJ_FO            ; de a escalones: a div s
+    LI r1, 2
+ajf_s:
+    ST r1, r0, AJ_SS
+    MOV r13, r1
+    CALL aj_base
+    LI r1, 1
+    CALL aj_cero
+    JZ r1, sal_x
+    LD r1, r0, AJ_SS
+    ADDI r1, 1
+    MOV r2, r1
+    SEQI r2, 9
+    JZ r2, ajf_s
+    JMP sal_1
+aj_dos:                         ; dos rectas (una entrada): la mayor, o la menor
+    PUSH lr
+    LD r1, r0, TK_NIN
+    ADDI r1, -1
+    JNZ r1, sal_x
+    CALL aj_libre
+    ST r0, r0, AJ_CU
+    LI r13, 1
+    CALL aj_base
+    LD r1, r0, AJ_N
+    SLTI r1, 6
+    JNZ r1, sal_x
+    LI r1, 3
+ajw_l:
+    ST r1, r0, AJ_I
+    ST r1, r0, AJ_I1
+    ST r0, r0, AJ_I0
+    LI r1, 12
+    ST r1, r0, AJ_QM
+    CALL aj_linea
+    JNZ r1, ajw_n
+    LI r1, AJ_Q
+    LI r2, AJ_L1
+    LI r3, 3
+    CALL copiar
+    LI r4, AJ_C2
+    CALL aj_llena
+    LD r1, r0, AJ_I
+    ST r1, r0, AJ_I0
+    LD r1, r0, AJ_N
+    ST r1, r0, AJ_I1
+    CALL aj_linea
+    JNZ r1, ajw_n
+    LI r4, AJ_C3
+    CALL aj_llena
+    LI r1, 3
+    ST r1, r0, AJ_FO
+    LI r13, 1
+    CALL aj_junta
+    JZ r1, sal_x
+    LI r1, 4
+    ST r1, r0, AJ_FO
+    LI r13, 0
+    CALL aj_junta
+    JZ r1, sal_x
+ajw_n:
+    LD r1, r0, AJ_I
+    ADDI r1, 1
+    LD r2, r0, AJ_N
+    ADDI r2, -2
+    SUB r2, r1
+    JNZ r2, ajw_l
+    JMP sal_1
+ajf_2:                          ; dos entradas: (P*a - s)*b
+    LI r1, 1
+ajr_l:
+    ST r1, r0, AJ_SR
+    LI r1, 1
+    CALL aj_cero
+    JZ r1, sal_x
+    LD r1, r0, AJ_SR
+    ADDI r1, 1
+    MOV r2, r1
+    SLTI r2, 41
+    JNZ r2, ajr_l
+    JMP sal_1
+
+aj_base:                        ; AJ_B = a div r13, o a*a (r13 = 0) ; AJ_Z = lo medido
+    LD r9, r0, TK_K
+ajx_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_Y
+    ST r1, r9, AJ_Z
+    LD r1, r9, AJ_A
+    JNZ r13, ajx_1
+    MUL r1, r1
+    JMP ajx_2
+ajx_1:
+    DIV r1, r13
+ajx_2:
+    ST r1, r9, AJ_B
+    JNZ r9, ajx_l
+    RET
+
+aj_una:                         ; una sola recta (Q hasta r1) por todos los que dan mas de 0: 4, o 3 y alguno que da 0
+    PUSH lr
+    LD r2, r0, AJ_N
+    LD r3, r0, TK_K
+    MOV r4, r2
+    SLT r4, r3
+    ADD r2, r4
+    SLTI r2, 4
+    JNZ r2, sal_x
+    ST r1, r0, AJ_QM
+    CALL aj_libre
+    LD r1, r0, AJ_QM
+    CALL aj_todos
+    JNZ r1, sal_x
+    LI r4, AJ_C
+    CALL aj_llena
+    CALL aj_vale
+    POP lr
+    RET
+aj_fija:
+    LIW r1, AJ_CE
+    ST r1, r0, AJ_IL
+    JMP aj_lib2
+aj_libre:
+    ST r0, r0, AJ_IL
+    LIW r1, 0xFFFFFFFF
+aj_lib2:
+    ST r1, r0, AJ_IH
+    RET
+aj_todos:                       ; (r1 = el Q mayor)
+    ST r1, r0, AJ_QM
+    ST r0, r0, AJ_I0
+    LD r1, r0, AJ_N
+    ST r1, r0, AJ_I1
+    JMP aj_linea
+
+aj_cero:                        ; y = P*B div Q - AJ_SR*b, sin nada suelto, con Q hasta r1 (5 que dan mas de 0)
+    PUSH lr
+    ST r1, r0, AJ_QM
+    LD r1, r0, AJ_N
+    SLTI r1, 5
+    JNZ r1, sal_x
+    LD r9, r0, TK_K
+    LD r5, r0, AJ_SR
+ajz_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_E
+    MUL r1, r5
+    LD r2, r9, AJ_Y
+    ADD r1, r2
+    ST r1, r9, AJ_Z
+    JNZ r9, ajz_l
+    CALL aj_fija
+    LD r1, r0, AJ_QM
+    CALL aj_todos
+    JNZ r1, sal_x
+    LI r4, AJ_C
+    CALL aj_llena
+    LD r9, r0, TK_K
+    LD r5, r0, AJ_SR
+ajz_m:
+    ADDI r9, -1
+    LD r1, r9, AJ_E
+    MUL r1, r5
+    LD r2, r9, AJ_C
+    MOV r3, r2
+    SLT r3, r1
+    SUB r2, r1
+    JZ r3, ajz_1
+    LI r2, 0
+ajz_1:
+    ST r2, r9, AJ_C
+    JNZ r9, ajz_m
+    CALL aj_vale
+    POP lr
+    RET
+
+aj_tope:                        ; los de arriba, todos iguales (a T): el tope ; los demas, una recta
+    PUSH lr
+    LD r1, r0, AJ_N
+    ADDI r1, -2
+ajp_l:
+    ST r1, r0, AJ_I
+    SLTI r1, 2
+    JNZ r1, sal_x
+    CALL aj_libre
+    LD r1, r0, AJ_I             ; (con dos solos por debajo, una que pase por 0)
+    SEQI r1, 2
+    JZ r1, ajp_0
+    CALL aj_fija
+ajp_0:
+    LI r6, 0                    ; r6, r7 = la mayor y la menor de los de arriba
+    LIW r7, 0x7FFFFFFF
+    LD r9, r0, AJ_I
+ajp_e:
+    LD r5, r9, AJ_S
+    LD r1, r5, AJ_Y
+    MOV r2, r6
+    SLT r2, r1
+    JZ r2, ajp_a
+    MOV r6, r1
+ajp_a:
+    MOV r2, r1
+    SLT r2, r7
+    JZ r2, ajp_b
+    MOV r7, r1
+ajp_b:
+    ADDI r9, 1
+    LD r1, r0, AJ_N
+    SUB r1, r9
+    JNZ r1, ajp_e
+    MOV r1, r6
+    SUB r1, r7
+    LD r2, r5, AJ_TL
+    ADD r2, r2
+    SLT r2, r1
+    JNZ r2, sal_1
+    ADD r6, r7
+    SHRI r6, 1
+    ST r6, r0, AJ_M
+    LD r9, r0, TK_K
+ajp_m:
+    ADDI r9, -1
+    ST r6, r9, AJ_C3
+    JNZ r9, ajp_m
+    ST r0, r0, AJ_I0
+    LD r1, r0, AJ_I
+    ST r1, r0, AJ_I1
+    LI r1, 12
+    ST r1, r0, AJ_QM
+    CALL aj_linea
+    JNZ r1, ajp_n
+    LI r4, AJ_C2
+    CALL aj_llena
+    LI r13, 0
+    CALL aj_junta
+    JZ r1, sal_x
+ajp_n:
+    LD r1, r0, AJ_I
+    ADDI r1, -1
+    JMP ajp_l
+
+aj_llena:                       ; (r4 = donde) (P*B + R) div Q, y 0 si da menos
+    LD r9, r0, TK_K
+    LD r5, r0, AJ_PP
+    LD r6, r0, AJ_R
+    LD r7, r0, AJ_Q
+    LIW r8, AJ_CE
+    ADD r4, r9
+ajl_l:
+    ADDI r9, -1
+    ADDI r4, -1
+    LD r1, r9, AJ_B
+    MUL r1, r5
+    ADD r1, r6
+    MOV r2, r1
+    SLT r2, r8
+    SUB r1, r8
+    JZ r2, ajl_1
+    LI r1, 0
+ajl_1:
+    DIV r1, r7
+    ST r1, r4, 0
+    JNZ r9, ajl_l
+    RET
+
+aj_junta:                       ; AJ_C = la mayor (r13 = 1) o la menor (0) de AJ_C2 y AJ_C3 -> r1 = 0 si vale
+    LD r9, r0, TK_K
+ajm_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_C2
+    LD r2, r9, AJ_C3
+    MOV r3, r1
+    SLT r3, r2
+    XOR r3, r13
+    JNZ r3, ajm_1
+    MOV r1, r2
+ajm_1:
+    ST r1, r9, AJ_C
+    JNZ r9, ajm_l
+aj_vale:                        ; -> r1 = 0 si AJ_C queda a T o menos de todo lo medido
+    LD r9, r0, TK_K
+ajv_l:
+    ADDI r9, -1
+    LD r1, r9, AJ_C
+    LD r2, r9, AJ_Y
+    SUB r1, r2
+    LD r2, r9, AJ_TL
+    ADD r1, r2
+    ADD r2, r2
+    SLT r2, r1
+    JNZ r2, aj_no
+    JNZ r9, ajv_l
+    LI r1, 0
+    RET
+
+aj_linea:                       ; ---- y = (P*B + R) div Q a T o menos de AJ_S[I0 .. I1), con el Q mas chico, y el P que deja mas lugar -> r1 = 0
+    LD r1, r0, AJ_I0
+    LD r12, r1, AJ_S            ; r12, r13 = el primero y el ultimo ; r10 = lo que cambia la base
+    LD r1, r0, AJ_I1
+    LD r13, r1, AJ_S-1
+    LD r10, r13, AJ_B
+    LD r1, r12, AJ_B
+    SUB r10, r1
+    JZ r10, aj_no
+    LI r11, 1                   ; r11 = Q
+aji_q:
+    LD r1, r13, AJ_Z
+    LD r2, r12, AJ_Z
+    SUB r1, r2
+    LD r2, r13, AJ_TL
+    LD r3, r12, AJ_TL
+    ADD r2, r3
+    ADDI r2, 1
+    MOV r3, r1
+    SUB r3, r2                  ; r3, r2 = lo menos y lo mas que puede cambiar la salida
+    ADD r2, r1
+    MOV r4, r2
+    SHRI r4, 31
+    JNZ r4, aj_no
+    MOV r4, r3
+    SHRI r4, 31
+    JZ r4, aji_1
+    LI r3, 0
+aji_1:
+    MUL r3, r11
+    DIV r3, r10
+    MOV r8, r3                  ; r8 = P
+    MUL r2, r11
+    DIV r2, r10
+    ADDI r2, 1
+    MOV r1, r2                  ; (si son muchos, los 64 del medio)
+    SUB r1, r8
+    SHRI r1, 6
+    JZ r1, aji_2
+    ADD r2, r8
+    SHRI r2, 1
+    MOV r8, r2
+    ADDI r8, -32
+    ADDI r2, 32
+aji_2:
+    ST r2, r0, AJ_PH
+    ST r0, r0, AJ_W
+aji_p:
+    LD r6, r0, AJ_IL            ; r6, r7 = entre que y que puede estar R
+    LD r7, r0, AJ_IH
+    LD r9, r0, AJ_I0
+aji_e:
+    LD r5, r9, AJ_S
+    LD r1, r5, AJ_B
+    MUL r1, r8
+    LIW r2, AJ_CE
+    SUB r2, r1
+    LD r3, r5, AJ_Z
+    MUL r3, r11
+    ADD r2, r3
+    LD r3, r5, AJ_TL
+    MUL r3, r11
+    MOV r1, r2
+    SUB r1, r3
+    ADD r2, r3
+    ADD r2, r11
+    ADDI r2, -1
+    MOV r3, r6
+    SLT r3, r1
+    JZ r3, aji_a
+    MOV r6, r1
+aji_a:
+    MOV r3, r2
+    SLT r3, r7
+    JZ r3, aji_b
+    MOV r7, r2
+aji_b:
+    MOV r3, r7
+    SLT r3, r6
+    JNZ r3, aji_n
+    ADDI r9, 1
+    LD r1, r0, AJ_I1
+    SUB r1, r9
+    JNZ r1, aji_e
+    MOV r1, r7
+    SUB r1, r6
+    ADDI r1, 1
+    LD r2, r0, AJ_W
+    SLT r2, r1
+    JZ r2, aji_n
+    ST r1, r0, AJ_W
+    ST r8, r0, AJ_PP
+    ST r6, r0, AJ_LO
+    ST r7, r0, AJ_HI
+aji_n:
+    ADDI r8, 1
+    LD r1, r0, AJ_PH
+    SLT r1, r8
+    JZ r1, aji_p
+    LD r1, r0, AJ_W
+    JNZ r1, aji_s
+    ADDI r11, 1
+    LD r1, r0, AJ_QM
+    SLT r1, r11
+    JZ r1, aji_q
+aj_no:
+    LI r1, 1
+    RET
+aji_s:
+    ST r11, r0, AJ_Q
+    LD r1, r0, AJ_LO            ; R = 0 si puede ; si no, el medio
+    LD r2, r0, AJ_HI
+    LIW r3, AJ_CE
+    MOV r4, r3
+    SLT r4, r1
+    MOV r5, r2
+    SLT r5, r3
+    OR r4, r5
+    JZ r4, aji_r
+    ADD r1, r2
+    SHRI r1, 1
+    MOV r3, r1
+aji_r:
+    ST r3, r0, AJ_R
+    LI r1, 0
+    RET
+
+.tope 0xC700
+
+.org 0xC700, 0x4000             ; (sector 64)
+aj_menos:                       ; ya se sabe que erran, y ninguna pasa cerca de todos: y sin uno?  (una medida equivocada): con 6 o mas, el que hay que sacar
+    LD r1, r0, AJ_T
+    JZ r1, sal_1
+    LD r1, r0, AJ_N
+    SLTI r1, 6
+    JNZ r1, sal_1
+    LD r1, r0, AJ_P
+    ST r1, r0, AJ_P1
+    LD r1, r0, AJ_T
+aje_t:
+    ST r1, r0, AJ_T1
+    LD r1, r0, TK_K
+aje_l:
+    ADDI r1, -1
+    ST r1, r0, AJ_EX
+    CALL aje_donde              ; (el que ya se midio dos veces y dio lo mismo, no)
+    LD r1, r7, 0
+    LD r2, r0, AJ_SX
+    SUB r1, r2
+    LD r2, r7, 1
+    LD r3, r0, AJ_SY
+    SUB r2, r3
+    OR r1, r2
+    JZ r1, aje_n
+    CALL aj_carga
+    CALL aj_tes
+    CALL aj_formas
+    JZ r1, aje_si
+    CALL aj_dos
+    JZ r1, aje_si
+aje_n:
+    LD r1, r0, AJ_EX
+    JNZ r1, aje_l
+    LD r1, r0, AJ_T1            ; (y con un T mas)
+    LD r2, r0, AJ_MT
+    SUB r2, r1
+    ADDI r1, 1
+    JNZ r2, aje_t
+    JMP sal_1
+aje_donde:                      ; -> r7 = donde esta el ejemplo AJ_EX ; r8 = donde esta su salida
+    LD r7, r0, AJ_EX
+    LD r8, r0, TK_NIN
+    MOV r1, r8
+    ADDI r1, 1
+    MUL r7, r1
+    ADDI r7, MGEN+4
+    ADD r8, r7
+    RET
+aje_si:                         ; dice cual, y pide que lo mida de nuevo
+    CALL aje_donde
+    LD r1, r7, 0
+    CALL putn
+    LD r1, r0, TK_NIN
+    SEQI r1, 1
+    JNZ r1, aje_1
+    CALL putsp
+    LD r1, r7, 1
+    CALL putn
+aje_1:
+    LI r1, str_aj5
+    CALL puts
+    LD r1, r8, 0
+    CALL putn
+    LI r1, str_aj6
+    CALL puts
+    LD r1, r0, AJ_EX
+    LD r1, r1, AJ_C
+    CALL putn
+    LI r1, str_aj7
+    CALL puts
+    CALL tk_linea
+rb_s10:
+    ADDI r1, 1
+    JZ r1, sal_1
+    CALL tk_numeros
+    CALL aje_donde
+    LD r1, r0, TK_CNT
+    SEQI r1, 1
+    JZ r1, aje_2                ; (Enter: esta bien asi)
+    LD r1, r0, TKN
+    LD r3, r0, AJ_EX
+    LD r2, r3, AJ_C
+    ST r1, r8, 0
+    CALL aj_dif
+    JZ r1, ajk_s                ; ahora da lo que da la cuenta: la otra vez estaba mal medido
+aje_2:                          ; no: es asi ; hacen falta mas ejemplos
+    LD r1, r7, 0
+    ST r1, r0, AJ_SX
+    LD r1, r7, 1
+    ST r1, r0, AJ_SY
+    JMP sal_1
+
+aj_dice:                        ; (aj_mas ; lr en la pila) usando una que se midio con error: cuanto puede errar lo que da
+    LI r1, str_aj4
+    CALL puts
+    LD r1, r0, AJ_P
+    LD r2, r0, AJ_T
+    MUL r1, r2
+    LD r3, r0, CH+7
+    MUL r1, r3
+    SHRI r1, 7
+    ADD r1, r2
+    CALL putn
+    LI r1, 41
+    CALL putc
+    POP lr
+    JMP putnl
+
+str_aj1:    .str "Ninguna da justo.  Si tus numeros pueden errar un poco (hasta "
+str_aj2:    .str "), hay una que pasa cerca.  La uso? (s = si ; Enter = no, son justos): "
+str_aj4:    .str " (mas o menos "
+str_aj5:    .str " -> "
+str_aj6:    .str " no va con los demas (me da "
+str_aj7:    .str ").  Medilo de nuevo: "
+.tope 0xC800
+
 
 
 .org 0x6100
@@ -30699,6 +32027,11 @@ str_rbh:    .str "Meta: a "
 .equ PQ_S,     0x5AB0           ; (segunda opinion) lo que da la regla en las entradas de sondeo (28) ; tk68: y despues, lo que da la otra (28)
 
 pq_ini:                         ; (ya estan los ejemplos escritos)
+    LD r2, r0, MI_US            ; tk70: (corrigiendo una que ya sabia, como era)
+    JNZ r2, pqi_0
+    ST r0, r0, AJ_T
+    ST r0, r0, AJ_NO
+pqi_0:
     LI r2, 8
 pqi_l:
     ADDI r2, -1
@@ -31419,7 +32752,7 @@ pq_busca:                       ; (con un ejemplo mas) -> r1 = 0 si hay regla
     ST r0, r0, CLOCK            ; (y con todo el tiempo)
     CALL tk_reservar
 pqs_1:
-    CALL tk_buscar
+    CALL aj_buscar               ; tk70
     POP lr
     RET
 
@@ -31464,6 +32797,24 @@ pqn_1:
     JNZ r1, pqn_l
     POP lr
     RET
+
+aj_lleno:                       ; tk70: (tk_cx2) ya hay 20 ejemplos: usando una que ya sabia, se olvida de uno viejo
+    LD r1, r0, MI_US
+    JZ r1, ajn_1
+    LD r3, r0, TK_NIN
+    ADDI r3, 1
+    LI r2, MGEN+4
+    MOV r1, r2
+    ADD r1, r3
+    LI r3, 80
+    CALL copiar
+    LI r1, TK_MAXEJ-1
+    ST r1, r0, TK_K
+    JMP tk_ca
+ajn_1:
+    LI r1, str_tkf
+    CALL puts
+    JMP tk_pr
 
 str_pq0:    .str "Con pocos ejemplos puede ser casualidad: "
 str_pq1:    .str "con "
