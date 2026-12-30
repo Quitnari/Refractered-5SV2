@@ -38,8 +38,14 @@ case "$caso" in
       ./maquina_k "$IMG" --teclas $'robot\n7\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   robot2) # tk69: lo mismo, con fuerza y tiempo (el 8)
       ./maquina_k "$IMG" --teclas $'robot\n8\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+  robot3) # tk70: lo mismo, pero nada le sale justo: la misma fuerza un dia avanza 47 y otro 49 (desde el 100, los mundos inventados miden con error)
+      ./maquina_k "$IMG" --teclas $'robot\n107\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+  vela) # tk70: una persona que mide: una vela que se gasta 7 por hora, medida con una regla que le erra hasta 3 ; un numero lo anoto mal (129), y el se lo hace medir de nuevo ; en otro arranque la usa
+     for t in $'vela\n1\n5 206\n9 175\n14 144\n20 98\n28 45\n\ns\n221\n129\n70\n122\n\n\n\n\n\n' $'vela\n12\n25\n\n\n'; do
+       echo "----- arranque -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Cuantas entradas\|^Se hacer/,$p'
+     done; exit 0 ;;
   cuerpo) # tk69: el mundo es de verdad: el robot dice que hace ("> 12 : ") y le contestan cuanto avanzo (aca, 5 por cada fuerza, menos 8 ; y desde la cuarta meta, 7) ; las metas tambien se las dan
-      ./maquina_k "$IMG" --teclas $'robot\n\n1\n60\n27\n82\n142\n217\n292\n12\n252\n177\n100\n102\n2\n37\n37\n200\n202\n2\n90\n132\n118\n55\n153\n27\n146\n111\n104\n41\n150\n153\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+      ./maquina_k "$IMG" --teclas $'robot\n\n1\n60\n27\n82\n142\n217\n292\n12\n252\n177\n100\n102\n2\n37\n37\n200\n202\n2\n90\n132\n118\n55\n153\n27\n146\n111\n104\n34\n150\n153\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   grande) # tk68: escribe "total = alquiler + luz" con el disco vacio: le faltan las dos, se las ensenan ahi mismo, y sigue (= 1845 para 3 40 100 y = 2660 para 6 100 45)
       ./maquina_k "$IMG" --teclas $'total = alquiler + luz\n2\n7 95 2575\n4 52 1460\n7 157 2885\n5 151 2255\n5 108 2040\n\n\n\n\n\n1\n67 514\n22 199\n150 1095\n135 990\n124 913\n\n\n\n\n\n3 40 100\n6 100 45\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   cambio) # tk68: aprende "luz" (7 por a, mas 45), y sin apagar la usa: ahora sale 9 por a ; pregunta si lo de antes sigue igual, y la aprende de nuevo (= 745 para 100, y despues = 1845 para 200)
@@ -54,8 +60,8 @@ case "$caso" in
       ./maquina_k "$IMG" --teclas $'2\n2 150 1350\n5 420 3600\n3 80 1300\n7 610 5150\n4 260 2500\n\n\n\n\n6 100\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   charla) # tk65 (tk67: otras preguntas): "50 mas 8 cada 100 metros empezados" con 5 ejemplos: pregunta por un multiplo justo (1000: 130, y le daba 138), y acierta los demas (= 154 para 1300 y = 162 para 1301)
       ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n1212 154\n944 130\n\n130\n\n\n\n\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
-  malescrito) # tk64: "50 mas 8 cada 100 metros empezados", con un ejemplo mal escrito (2022 228, y era 218): dice cual es ; escrito bien, encuentra la regla (= 154 para 1300 y = 162 para 1301)
-      ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n2660 266\n1212 154\n2022 228\n944 130\n2004 218\n1200 146\n811 122\n2128 226\n2220 234\n1026 138\n73 58\n\n2022 218\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
+  malescrito) # tk64: "50 mas 8 cada 100 metros empezados", con un ejemplo mal escrito (2022 228, y era 218): primero pregunta si los numeros pueden errar (tk70 ; Enter = son justos), y dice cual es ; escrito bien, encuentra la regla (= 154 para 1300 y = 162 para 1301)
+      ./maquina_k "$IMG" --teclas $'1\n735 114\n1772 194\n2885 282\n2660 266\n1212 154\n2022 228\n944 130\n2004 218\n1200 146\n811 122\n2128 226\n2220 234\n1026 138\n73 58\n\n\n2022 218\n1300\n\n1301\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   hasta) # tk64: "a personas en autos de b lugares, a c cada auto, hasta 900" (= 650 para 100 8 50 y = 900 para 140 4 60): un tope sobre una cuenta de varios pasos
       ./maquina_k "$IMG" --teclas $'3\n6 5 74 148\n13 4 49 196\n34 8 25 125\n60 8 72 576\n83 6 24 336\n47 7 83 581\n93 3 67 900\n7 4 31 62\n20 3 78 546\n25 7 63 252\n56 6 39 390\n28 8 24 96\n104 4 46 900\n48 4 88 900\n75 7 86 900\n85 5 62 900\n\n100 8 50\n\n140 4 60\n\n\n' | sed -n '/Buscando/,$p'; exit 0 ;;
   practica) # tk63: "un numero de 3 cifras al reves, en docenas y sueltos" no le sale: queda pendiente y prueba todo lo que sabe (medio minuto) ; despues aprende "3 cifras al reves" (= 714 para 417), practica solo con lo pendiente y le sale ; con 0 lo muestra (= 5906 para 417)
@@ -110,6 +116,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 cuerpo grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 robot3 cuerpo vela grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

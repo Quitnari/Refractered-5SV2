@@ -1124,3 +1124,37 @@ Escribiendo `robot` en la primera pregunta, ya no hace falta que nadie le enseñ
 **Memoria:** lo nuevo (929 palabras) se trae del disco cuando se usa (sectores 87, 88 y 90 a 94, corre en 0xB400). Primer bloque: 16380 de 16384 palabras. No cambia la máquina ni el ensamblador.
 
 `./probar.sh robot`, `./probar.sh robot2` (fuerza y tiempo) y `./probar.sh cuerpo` (el mundo de verdad) lo muestran.
+
+## tk70: medir con error, y un arreglo en el verificador (2026-12-30)
+Hasta ahora una regla tenía que dar justo con todos los ejemplos. Si son medidas (con una regla, un reloj, o un robot que nunca avanza lo mismo), ninguna da justo. Ahora, cuando ninguna sirve, busca la cuenta más sencilla que pasa cerca de todos y pregunta:
+
+    Ninguna da justo.  Si tus numeros pueden errar un poco (hasta 2), hay una que pasa cerca.  La uso? (s = si ; Enter = no, son justos): s
+    Encontre una regla:
+       slot 0: deducida de los datos: y = 240 - 7*a
+    con 24 me da 72. Esta bien? (...): 129
+    24 -> 129 no va con los demas (me da 72).  Medilo de nuevo: 70
+
+- Con Enter todo sigue como antes.
+- Con `s`, tolera ese error al comprobar y al usar (`= 156 (mas o menos 2)`). Lo que parece mal medido, lo hace medir de nuevo.
+- El robot se da cuenta solo: repite una prueba, y si no sale lo mismo, contesta que sí.
+- Mundos inventados desde el número 100: miden con error.
+
+**Medición** (banco AX, escrito antes de implementar; todas corridas ciegas):
+
+| 24 mundos por semilla | mundos con las 8 metas bien elegidas | metas bien elegidas; llegó | pruebas antes de la primera | después del cambio, bien elegidas (las últimas cuatro); llegó | otro día, sin probar nada | acciones en total (tanteando) | pasos por mundo |
+|---|---|---|---|---|---|---|---|
+| semilla 1, tk69 | 1 de 24 | 8 de 192; 7 | 23,0 | 0 de 192 (0 de 96); 8 | 1 de 96 | 629 (2115) | 16725 M |
+| semilla 1, tk70 | 21 de 24 | 186 de 192; 192 | 9,9 | 149 de 192 (88 de 96); 189 | 90 de 96 | 965 (2111) | 860 M |
+| semillas 2 a 5, tk70 | 89 de 96 | 756 de 768; 764 | 10,4 | 645 de 768 (367 de 384); 766 | 372 de 384 | 3955 (8374) | 740 M |
+
+| cosas medidas por una persona | aprendidas (las 8 consultas bien) | consultas bien otro día | preguntas |
+|---|---|---|---|
+| semilla 1, tk69 | 0 de 12 | 0 de 96 | 7,8 |
+| semilla 1, tk70 | 12 de 12 | 96 de 96 | 4,5 |
+| semillas 2 a 5, tk70 | 47 de 48 | 383 de 384 | 4,7 |
+
+**Verificador**: dejaba pasar un bucle que no termina (un salto de adentro que cae justo en el `JNZ`, y se saltea la resta). Arreglado, con su caso en la autoprueba (son 23). Con 60 millones de códigos al azar, todo lo que acepta termina.
+
+**Memoria:** lo nuevo (1056 palabras) se trae del disco cuando se usa (sectores 64, 68 y 92 a 94). Primer bloque: 16382 de 16384 palabras. No cambia la máquina, el ensamblador, ni el formato de lo que se guarda.
+
+`./probar.sh vela` y `./probar.sh robot3` lo muestran.

@@ -303,3 +303,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - En el banco nuevo (ciego): en 22 de 24 mundos que no conocía llegó a las 8 marcas a la primera, después de unas 9,9 pruebas. Corregido lo que falló, en 72 de 72 mundos nuevos.
 
 `./probar.sh robot`, `robot2` y `cuerpo` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk70 (2026-12-30): medir con error, y un arreglo en el verificador
+- Si ninguna regla da justo porque los ejemplos son medidas, propone la cuenta más sencilla que pasa cerca, y desde ahí tolera ese error. Vale para una persona y para el robot.
+- Banco nuevo (ciego), con medidas que erran 1 a 3%: el robot llegó a 956 de 960 metas (tk69 aprendía 1 de 24 mundos), y una persona pudo enseñarle 59 de 60 cosas medidas (tk69: ninguna).
+- El verificador dejaba pasar un bucle que no termina. Arreglado, y agregado a la autoprueba.
+
+`./probar.sh vela` y `robot3` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
