@@ -1,5 +1,5 @@
 --- k_v6_2.asm	2026-12-23 04:12:25.704236097 -0300
-+++ kernel.asm	2026-12-30 13:29:35.977260485 -0300
++++ kernel.asm	2026-12-30 14:45:46.280815780 -0300
 @@ -37,6 +37,15 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -398,12 +398,12 @@
      LD r1, r0, PRO_N
      ST r1, r0, RV_J2
 +.if TECLADO
-     LD r1, r0, RV_PP
-+    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
-     JNZ r1, cb_pz
-+.else
 +    LD r1, r0, RV_PP
++    SEQI r1, 1                  ; tk37: PP = 0 filtra con JNZ, 1 con JZ, 2 = MAPEO (no filtra: acumula p(i), la salida de la pieza en r4)
 +    JNZ r1, cb_pz
++.else
+     LD r1, r0, RV_PP
+     JNZ r1, cb_pz
 +.endif
      LI r1, OP_JNZ
      JMP cb_pw
@@ -1447,9 +1447,9 @@
 +    CALL pr_inicio              ; tk63: reglas para usar como paso, y problemas pendientes
 +    CALL mi_inicio              ; tk66: las misiones con nombre
 +tk_pq:
-+    CALL mi_pregunta
++    CALL mg_preg                ; tk68: trae la parte de las misiones grandes, y pregunta
 +tk_pq2:
-+    CALL tk_linea
++    CALL ov_linea               ; (o sigue con la linea que traia)
 +    ADDI r1, 1
 +    JZ r1, tk_eof
 +    CALL mi_lee                 ; tk66: escribio un nombre?
@@ -1475,7 +1475,7 @@
 +    SLTI r2, 3                  ; 1, 2 o 3
 +    JNZ r2, tk_pn3
 +    LI r1, str_tkm
-+    CALL puts
++    CALL ov_num                 ; tk68: con 4 a 6, lo arma con lo que sabe
 +    JMP tk_pq
 +tk_pn3:
 +    LD r1, r0, TKN
@@ -1538,18 +1538,18 @@
 +    CALL tk_buscar
 +    JZ r1, tk_si
 +tk_nq:
-+    CALL pq_nada                ; tk65
++    CALL mg_nada                ; tk65, tk68
 +    JZ r1, tk_si
 +    LD r1, r0, MI_US            ; tk66
 +    JNZ r1, mi_falla
-+    CALL pr_nuevo               ; tk63: queda como problema pendiente, y se practica con lo que queda de tiempo
++    CALL mg_nuevo               ; tk68, tk63: queda como problema pendiente, y se practica con lo que queda de tiempo
 +    JNZ r1, tk_no
 +tk_si:
 +    CALL tk_mostrar
 +tk_pr:                          ; ---- probar con entradas nuevas
 +    CALL pq_regla               ; tk65: la elige el?
 +    JZ r1, tk_pu
-+    CALL mi_pide                ; tk66
++    CALL mg_pide                ; tk66, tk68
 +    CALL mi_linea
 +    MOV r2, r1
 +    ADDI r2, 1
@@ -1739,7 +1739,7 @@
 +    CALL puts
 +tk_eof:
 +    CALL tk_salir               ; (con Ctrl-D también: si confirmó la regla, se guarda)
-+    POP lr
++    JMP mg_fin                  ; tk68: otra cosa?
 +    LI r1, 1
 +    ST r1, r0, POWER
 +    HALT
@@ -14087,7 +14087,7 @@
  str_no:     .str "NO "
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_bf1:    .str "bucle filtrado: acc="
-@@ -9940,3 +23519,9352 @@
+@@ -9940,3 +23519,12975 @@
  str_r3:     .str "  propuestas rechazadas por el verificador: "
  str_r4:     .str "  misiones cumplidas: "
  str_r5:     .str "  pesos aprendidos: "
@@ -15592,7 +15592,7 @@
 +
 +; ---- (sigue modo_teclado: saltos, no llamadas)
 +mi_nom:                         ; en la primera pregunta escribio un nombre
-+    CALL mi_busca
++    CALL ov_busca               ; tk68: una cuenta, o el nombre de una grande?
 +    LD r2, r0, MI_BO
 +    JNZ r2, mi_olvida
 +    JNZ r1, mi_usa
@@ -16260,6 +16260,28 @@
 +    RET
 +
 +
++; ===== tk68: misiones grandes hechas de misiones chicas =====
++; (lo que esta siempre) trae del disco la parte que hace falta: de 0x8600 a 0xDFFF son las tablas de las busquedas, y fuera de una busqueda no las usa nadie
++mg_preg:                        ; (tk_pq)
++    PUSH lr
++    CALL mg_trae
++    POP lr
++    JMP ov_preg
++mg_trae:
++    LI r1, 1
++    LI r2, MG_SEC
++    LI r3, 0x9000
++    LI r4, MG_NS
++    JMP mi_disco
++mg_pide:                        ; (tk_pr) corrigiendo una parte de una grande: cuando ya sale, no pide mas entradas: la guarda, y vuelve a la grande
++    ST r0, r0, MG_NU
++    LD r1, r0, MG_VU
++    JZ r1, mi_pide
++    JMP mi_fin
++mg_fin:                         ; (tk_eof)
++    CALL mg_trae
++    JMP ov_fin
++
 +.tope 0x5A00
 +
 +.org 0x8000, 0x4600
@@ -16421,7 +16443,7 @@
 +    SUB r2, r1
 +    JZ r2, cfu_f
 +    CALL cf_dec
-+    JNZ r1, sal_x               ; (el corrimiento no llega a k)
++    JNZ r1, sal_0               ; (el corrimiento no llega a k ; tk68: con un k mayor, puede ser)
 +    LD r7, r0, CF_L             ; (queda escrito como un nivel del recorrido: lo que sigue es lo de siempre)
 +    LD r1, r0, CS_KD
 +    SEQI r1, KR                 ; (un cambio de base de algo que siempre es menor no hace nada: sobra)
@@ -16639,7 +16661,3608 @@
 +    JNZ r5, cfv_2
 +    RET
 +str_cf1:    .str "(ya conozco esa forma: cambian los numeros)\n"
-+.tope 0xF100
++mg_nada:                        ; (tk_nq) no hay regla para todos los ejemplos ; antes de pedir mas (pq_nada): si corregia una que ya sabia, quiza cambio ;
++    LI r1, pq_nada              ;    si es algo nuevo, quiza se arma con lo que ya sabe
++    JMP mgn_0
++mg_nuevo:                       ; (tk_nq) ... y otra vez, con todos los ejemplos, antes de dejarlo pendiente (pr_nuevo)
++    LI r1, pr_nuevo
++mgn_0:
++    PUSH lr
++    PUSH r1
++    LD r1, r0, MI_DIR           ; (sabe algo con nombre?)
++    LD r2, r0, MI_DIR+16
++    OR r1, r2
++    LD r2, r0, MI_US
++    OR r1, r2
++    JZ r1, mgn_1
++    CALL mg_trae
++    CALL ov_duda
++mgn_1:
++    POP r1
++    POP lr
++    JR r1
++
++.tope 0xF0EC                    ; (tk68) ahi queda la linea con que sigue
++
++.equ MG_SEC,   73               ; tk68: sectores MG_SEC ... : corren en 0x9000
++.equ MG_NS,    14
++.equ MG_NK,    0xF0EC           ; (ov_falla) cuantos ejemplos habia ; 1 = ya pregunto si lo de antes cambio
++.equ MG_NU,    0xF0ED
++.equ MG_VU,    0xF0EE           ; 1 = se corrige una parte de una grande: al terminar, vuelve
++.equ MG_CL,    0xF0EF           ; la linea con que sigue al terminar: largo (0 = nada) y las letras, de a 4 (15)
++.org 0x9000, 0x4900
++; =====================================================================
++;  tk68: MISIONES GRANDES HECHAS DE MISIONES CHICAS.  "total = alquiler + luz": la cuenta se guarda escrita, con los nombres.  Cada parte es una mision
++;  que ya sabe (o una letra: a, b, c ... son las entradas de la grande), y puede ser otra grande.  Si le falta una, pide que se la ensenen y sigue.
++;  Cuando algo esta mal, pregunta parte por parte, corrige la que falla, y vuelve.  Al terminar una cosa pregunta que mas, sin apagar.
++;  Esto se trae del disco (sectores MG_SEC ...) cada vez que hace falta: corre en 0x9000, y despues una busqueda lo puede pisar.
++; =====================================================================
++.equ MR_T,     0x9F00           ; la linea con que sigue despues de empezar de nuevo (60) ; esto no lo borra ov_rein
++.equ MR_L,     0x9F3F           ;    su largo (0 = no hay)
++.equ MR_P,     0x9F3E           ;    la primera palabra de putn, mientras esta callado
++.equ MG_NO,    0xA000           ; el nombre de la grande (5 palabras y un 0)
++.equ MC_P,     0xA008           ; (leer la cuenta) por donde va ; donde empieza y termina la palabra
++.equ MC_A,     0xA009
++.equ MC_B,     0xA00A
++.equ MC_MX,    0xA00B           ; entradas (la letra mas alta)
++.equ MC_LV,    0xA00C           ; que tan adentro de otras grandes
++.equ MC_D,     0xA00D           ; adonde se escribe la cuenta con todo dicho
++.equ MC_N,     0xA00E           ; donde va el paso que sigue
++.equ MC_SP,    0xA00F           ; la pila, para salir de golpe
++.equ MC_R,     0xA010
++.equ MG_NI,    0xA011           ; entradas de la grande
++.equ MG_IN,    0xA012           ; la mision que esta instalada + 1
++.equ MV_I,     0xA013           ; (hacer la cuenta) paso, tope de la pila, entradas de este nivel
++.equ MV_S,     0xA014
++.equ MV_F,     0xA015
++.equ MV_FP,    0xA016
++.equ MG_NP,    0xA017           ; partes que se hicieron
++.equ MG_V,     0xA018           ; la salida
++.equ MG_I,     0xA019
++.equ MG_J,     0xA01A
++.equ MG_HA,    0xA01B           ; 1 = hay una cuenta hecha (se puede decir "no")
++.equ MG_W,     0xA01C
++.equ MG_X,     0xA020           ; las entradas (8)
++.equ MG_L,     0xA030           ; numeros de la linea (10) y cuantos
++.equ MG_LN,    0xA03C
++.equ MG_S,     0xA080           ; el texto de cada nivel (5 de 128)
++.equ MG_D,     0xA300           ; la cuenta con todo dicho (160)
++.equ MG_TK,    0xA3A0           ; los pasos: operacion, dato (80 x 2)
++.equ MG_VS,    0xA440           ; pila de la cuenta (40)
++.equ MG_FR,    0xA470           ; niveles (6 de 12): el de antes, donde vuelve, entradas (8), la parte
++.equ MG_PA,    0xA4C0           ; las partes (12 de 12): mision, entradas, sus valores (8), lo que dio
++
++ov_preg:                        ; (tk_pq) la primera pregunta ; si ya tiene la linea, no pregunta nada
++    LD r1, r0, MR_L
++    JNZ r1, ovp_1
++    ST r0, r0, MG_CL            ; (lo que habia quedado a medias, ya no)
++    LI r5, MI_DIR               ; si sabe dos chicas o mas, y ninguna grande: como se juntan
++    LI r6, 0                    ; r6 = cuantas ; r7, r8 = las dos primeras
++ovp_2:
++    LD r1, r5, 0
++    JZ r1, ovp_3
++    LD r1, r5, 7
++    SHRI r1, 8
++    JNZ r1, mi_pregunta
++    ADDI r6, 1
++    MOV r1, r6
++    SEQI r1, 1
++    JZ r1, ovp_4
++    MOV r7, r5
++ovp_4:
++    MOV r1, r6
++    SEQI r1, 2
++    JZ r1, ovp_3
++    MOV r9, r5
++ovp_3:
++    ADDI r5, 16
++    MOV r1, r5
++    SEQI r1, MI_DIR+256
++    JZ r1, ovp_2
++    MOV r1, r6
++    SLTI r1, 2
++    JNZ r1, mi_pregunta
++    PUSH lr
++    LI r1, str_ov2
++    CALL puts
++    MOV r1, r7
++    ADDI r1, 1
++    CALL puts
++    LI r1, str_ov3
++    CALL puts
++    MOV r1, r9
++    ADDI r1, 1
++    CALL puts
++    LI r1, str_ov4
++    CALL puts
++    POP lr
++    JMP mi_pregunta
++ovp_1:
++    ST r0, r0, PQ_MU            ; vuelve a hablar
++    LD r1, r0, MR_P
++    ST r1, r0, putn
++ovp_r:
++    RET
++ov_linea:                       ; (tk_pq2) la linea que traia, o una nueva -> r1 = largo, como tk_linea
++    LD r3, r0, MR_L
++    JNZ r3, ovl_1
++    PUSH lr
++    CALL tk_linea
++    POP lr
++    MOV r2, r1
++    ADDI r2, 1
++    JNZ r2, ovl_2
++    ST r0, r0, MG_CL            ; (se cerro la entrada: no hay nada que seguir)
++    RET
++ovl_2:                          ; (la BIOS lee el teclado como si fuera ingles: en uno espanol, la tecla del - da /)
++    LD r2, r0, TKB
++    SEQI r2, 47
++    JZ r2, ovp_r
++    LI r2, 45
++    ST r2, r0, TKB
++    RET
++ovl_1:
++    ST r0, r0, MR_L
++    ST r3, r0, TK_LEN
++    PUSH lr
++    PUSH r3
++    LI r1, MR_T
++    LI r2, TKB
++    CALL copiar
++    POP r1
++    POP lr
++    JMP ovl_2
++ov_num:                         ; (tk_pn2) no es 1, 2 ni 3 entradas (r1 = lo que se decia) ; con 4 a 6, lo arma con lo que sabe
++    LD r2, r0, TKN
++    ADDI r2, -4
++    SLTI r2, 3
++    JZ r2, puts
++    JMP me_empieza
++ov_busca:                       ; (mi_nom) lo que se escribio es una cuenta, o el nombre de una grande? si no, lo de siempre
++    LI r3, 0
++    LD r2, r0, TK_LEN
++ovb_l:
++    MOV r1, r3
++    SLT r1, r2
++    JZ r1, ovb_n
++    LD r1, r3, TKB
++    MOV r4, r1
++    SEQI r4, 61
++    JNZ r4, mg_define
++    MOV r4, r1
++    SEQI r4, 41                 ; (un ) sin su ( : es un = de un teclado espanol, leido por la BIOS como si fuera ingles)
++    JNZ r4, ovb_t
++    SEQI r1, 40
++    JNZ r1, ovb_n
++    ADDI r3, 1
++    JMP ovb_l
++ovb_t:                          ; las demas teclas, tambien: ] = + ; / = - ; } = * ; & = / ; y * ( = ( )
++    MOV r5, r2                  ; (de atras para adelante ; r6 = parentesis que faltan abrir: un * que no abre ninguno es del teclado numerico, y es un por)
++    LI r6, 0
++ovt_l:
++    ADDI r5, -1
++    LD r1, r5, TKB
++    LI r4, ovt_t
++ovt_b:
++    LD r7, r4, 0
++    JZ r7, ovt_n
++    ADDI r4, 2
++    SUB r7, r1
++    JNZ r7, ovt_b
++    MOV r7, r1
++    SEQI r7, 40
++    ADD r6, r7
++    SEQI r1, 42
++    JZ r1, ovt_p
++    JZ r6, ovt_n
++    ADDI r6, -1
++ovt_p:
++    LD r1, r4, -1
++    ST r1, r5, TKB
++ovt_n:
++    JNZ r5, ovt_l
++    JMP mg_define
++ovt_t:      .word 41, 61, 40, 41, 42, 40, 93, 43, 125, 42, 38, 47, 47, 45, 0
++ovb_n:
++    PUSH lr
++    CALL mi_busca
++    POP lr
++    JZ r1, ovp_r
++    LD r2, r0, MI_BO
++    JNZ r2, ovp_r
++    LD r2, r6, 7
++    SHRI r2, 8
++    JZ r2, ovp_r
++    JMP mg_abre
++
++ov_fin:                         ; (tk_eof) termino una cosa: sigue con lo que quedo a medias, o pregunta que mas
++    LD r5, r0, MG_CL
++    JZ r5, ovf_1
++    LI r6, 0
++ovf_d:
++    MOV r1, r6
++    SHRI r1, 2
++    LD r1, r1, MG_CL+1
++    MOV r2, r6
++    ANDI r2, 3
++    SHLI r2, 3
++    SHR r1, r2
++    ANDI r1, 255
++    ST r1, r6, MR_T
++    ADDI r6, 1
++    MOV r1, r6
++    SUB r1, r5
++    JNZ r1, ovf_d
++    ST r5, r0, MR_L
++    JMP ov_rein
++ovf_1:
++    LI r1, str_ov1
++    CALL puts
++    CALL tk_linea
++    MOV r3, r1
++    ADDI r1, 1
++    JZ r1, ovf_c
++    JZ r3, ovf_a
++    ST r3, r0, MR_L
++    LI r1, TKB
++    LI r2, MR_T
++    CALL copiar
++ov_rein:                        ; empieza de nuevo sin apagar: el programa otra vez del disco, y la memoria en 0 (menos esto)
++    LI r3, 0
++ovr_s:
++    ST r3, r0, DISK_SEC
++    MOV r1, r3
++    SHLI r1, 8
++    ST r1, r0, DISK_ADDR
++    LI r1, 1
++    ST r1, r0, DISK_CMD
++    ADDI r3, 1
++    MOV r1, r3
++    SLTI r1, KSECT
++    JNZ r1, ovr_s
++    LI r3, 0x4000
++ovr_z:
++    ST r0, r3, 0
++    ADDI r3, 1
++    MOV r1, r3
++    SEQI r1, 0x9000
++    JZ r1, ovr_1
++    LI r3, 0xA000
++ovr_1:
++    MOV r1, r3
++    SEQI r1, 0xFF00
++    JZ r1, ovr_z
++    LI sp, 0x8000
++    ST r0, r0, CLOCK
++    CALL tk_iniciar
++    LI r1, 1                    ; callado hasta la primera pregunta (lo que sabe ya lo dijo)
++    ST r1, r0, PQ_MU
++    LD r1, r0, putn
++    ST r1, r0, MR_P
++    LD r1, r0, ovp_r
++    ST r1, r0, putn
++    JMP modo_teclado
++ovf_c:
++    CALL putnl
++ovf_a:
++    LI r1, 1
++    ST r1, r0, POWER
++    HALT
++
++mg_lleva:                       ; deja anotada la linea TKB (o r1 = donde, r2 = largo) para seguir con ella al terminar
++    LI r1, TKB
++    LD r2, r0, TK_LEN
++mg_llev2:
++    ST r2, r0, MG_CL
++    LI r3, 15
++mgl_z:
++    ST r0, r3, MG_CL
++    ADDI r3, -1
++    JNZ r3, mgl_z
++mgl_l:                          ; r3 = letra
++    LD r4, r1, 0
++    ADDI r1, 1
++    MOV r5, r3
++    ANDI r5, 3
++    SHLI r5, 3
++    SHL r4, r5
++    MOV r5, r3
++    SHRI r5, 2
++    LD r6, r5, MG_CL+1
++    OR r6, r4
++    ST r6, r5, MG_CL+1
++    ADDI r3, 1
++    MOV r4, r3
++    SUB r4, r2
++    JNZ r4, mgl_l
++    RET
++
++; ---- leer la cuenta -------------------------------------------------------
++mc_compila:                     ; el texto MG_S -> los pasos MG_TK, la cuenta con todo dicho MG_D, y las entradas MG_NI -> r1 = 0 si se entiende ; 1 no ; 2 falta
++    PUSH lr                     ;    MI_T ; 3 se usa a si misma ; 4 MI_T lleva r2 entradas ; 5 demasiadas entradas ; 6 larga
++    MOV r1, sp
++    ST r1, r0, MC_SP
++    LI r1, MG_S
++    ST r1, r0, MC_P
++    LI r1, MG_D
++    ST r1, r0, MC_D
++    ST r0, r0, MG_D
++    ST r0, r0, MC_LV
++    ST r0, r0, MC_MX
++    ST r0, r0, MC_N
++    ST r0, r0, MG_IN
++    CALL mc_expr
++    CALL mc_sig
++    JNZ r1, mc_mal
++    LI r1, 0
++    LI r2, 0
++    CALL mc_tok
++    LD r1, r0, MC_MX
++    ST r1, r0, MG_NI
++    JZ r1, mc_mal
++    LI r1, 0
++    POP lr
++    RET
++mc_mal:
++    LI r1, 1
++mc_sale:                        ; sale de golpe, con r1 (y r2)
++    LD sp, r0, MC_SP
++    POP lr
++    RET
++
++mc_sig:                         ; salta espacios -> r1 = la letra que sigue (0 = termino)
++    LD r2, r0, MC_P
++mcs_l:
++    LD r1, r2, 0
++    MOV r3, r1
++    SEQI r3, 32
++    ADD r2, r3
++    JNZ r3, mcs_l
++    ST r2, r0, MC_P
++    RET
++mc_come:                        ; pasa a la otra, y escribe r1
++    LD r2, r0, MC_P
++    ADDI r2, 1
++    ST r2, r0, MC_P
++mc_esc:                         ; r1 = letra, a la cuenta con todo dicho (solo la de afuera)
++    LD r2, r0, MC_LV
++    JNZ r2, ovp_r
++    LD r2, r0, MC_D
++    ST r1, r2, 0
++    ST r0, r2, 1
++    ADDI r2, 1
++    ST r2, r0, MC_D
++    SEQI r2, MG_D+150
++    JNZ r2, mc_larga
++    RET
++mc_larga:
++    LI r1, 6
++    JMP mc_sale
++mc_esp:
++    LI r1, 32
++    JMP mc_esc
++mc_tok:                         ; r1 = operacion, r2 = dato: un paso mas
++    LD r3, r0, MC_N
++    MOV r4, r3
++    SLTI r4, 158
++    JZ r4, mc_larga
++    ST r1, r3, MG_TK
++    ST r2, r3, MG_TK+1
++    ADDI r3, 2
++    ST r3, r0, MC_N
++    RET
++
++mc_expr:                        ; termino, y mas o menos otros
++    PUSH lr
++    CALL mc_sig
++    SEQI r1, 45
++    JZ r1, mcx_0
++    LI r1, 1                    ; (empieza con menos: 0 menos eso)
++    LI r2, 0
++    CALL mc_tok
++    LI r6, 45
++    LI r5, 5
++    PUSH r5
++    LI r1, 45
++    CALL mc_come
++    JMP mcx_t
++mcx_0:
++    CALL mc_term
++mcx_l:
++    CALL mc_sig
++    LI r5, 4
++    MOV r6, r1
++    SEQI r6, 43
++    JNZ r6, mcx_o
++    LI r5, 5
++    MOV r6, r1
++    SEQI r6, 45
++    JNZ r6, mcx_o
++    POP lr
++    RET
++mcx_o:
++    PUSH r5
++    PUSH r1
++    CALL mc_esp
++    POP r1
++    CALL mc_come
++    CALL mc_esp
++mcx_t:
++    CALL mc_term
++    POP r1
++    LI r2, 0
++    CALL mc_tok
++    JMP mcx_l
++mc_term:                        ; factor, y por o dividido otros
++    PUSH lr
++    CALL mc_fac
++mct_l:
++    CALL mc_sig
++    LI r5, 6
++    MOV r6, r1
++    SEQI r6, 42
++    JNZ r6, mct_o
++    LI r5, 7
++    MOV r6, r1
++    SEQI r6, 47
++    JNZ r6, mct_o
++    POP lr
++    RET
++mct_o:
++    PUSH r5
++    CALL mc_come
++    CALL mc_fac
++    POP r1
++    LI r2, 0
++    CALL mc_tok
++    JMP mct_l
++mc_fac:                         ; un numero, una letra, una mision, o una cuenta entre parentesis
++    PUSH lr
++    CALL mc_sig
++    SEQI r1, 40
++    JZ r1, mcf_1
++    LI r1, 40
++    CALL mc_come
++    CALL mc_expr
++mcf_c:                          ; el ) que cierra
++    CALL mc_sig
++    SEQI r1, 41
++    JZ r1, mc_mal
++    LI r1, 41
++    CALL mc_come
++    POP lr
++    RET
++mcf_1:
++    CALL mc_pal
++    JZ r1, mc_mal
++    PUSH r1
++    CALL mc_copia
++    POP r1
++    JNZ r6, mcf_2
++    LI r1, 1                    ; un numero
++    MOV r2, r7
++    CALL mc_tok
++    POP lr
++    RET
++mcf_2:
++    SEQI r1, 1
++    JZ r1, mcf_3
++    LD r2, r0, MI_T             ; una letra sola: una entrada
++    ADDI r2, -97
++    MOV r1, r2
++    SLTI r1, 8
++    JZ r1, mcf_3
++    MOV r1, r2
++    ADDI r1, 1
++    LD r3, r0, MC_MX
++    SLT r3, r1
++    JZ r3, mcf_e
++    ST r1, r0, MC_MX
++mcf_e:
++    LI r1, 2
++    CALL mc_tok
++    POP lr
++    RET
++mcf_3:                          ; una mision
++    LI r5, 4                    ; (ella misma?)
++mcf_m:
++    LD r1, r5, MI_T
++    LD r2, r5, MG_NO
++    SUB r1, r2
++    JNZ r1, mcf_4
++    ADDI r5, -1
++    MOV r1, r5
++    ADDI r1, 1
++    JNZ r1, mcf_m
++mcf_y:
++    LI r1, 3
++    JMP mc_sale
++mcf_4:
++    CALL mi_busca
++    JZ r1, mcf_f
++    CALL mg_sirve               ; (y en el disco esta sana)
++    JNZ r1, mcf_5
++mcf_f:
++    LI r1, 2
++    JMP mc_sale
++mcf_5:
++    LD r1, r0, MI_N             ; r11 = cual | 256 si es otra grande ; r12 = sus entradas ; r13 = las que ya tiene
++    LD r2, r6, 7
++    MOV r12, r2
++    ANDI r12, 255
++    SHRI r2, 8
++    SHLI r2, 8
++    OR r1, r2
++    MOV r11, r1
++    LI r13, 0
++    CALL mc_sig
++    SEQI r1, 40
++    JZ r1, mcf_i
++    LI r1, 40                   ; con sus entradas dichas
++    CALL mc_come
++mcf_a:
++    PUSH r11
++    PUSH r12
++    PUSH r13
++    CALL mc_expr
++    POP r13
++    POP r12
++    POP r11
++    ADDI r13, 1
++    CALL mc_sig
++    MOV r2, r1
++    SEQI r2, 44
++    JZ r2, mcf_z
++    CALL mc_come
++    CALL mc_esp
++    JMP mcf_a
++mcf_z:
++    MOV r2, r12
++    SUB r2, r13
++    JNZ r2, mcf_w
++    SEQI r1, 41
++    JZ r1, mc_mal
++    LI r1, 41
++    CALL mc_come
++    JMP mcf_p
++mcf_w:
++    MOV r2, r11                 ; (el nombre, para decirlo)
++    ANDI r2, 255
++    CALL mg_nomt
++    MOV r2, r12
++    LI r1, 4
++    JMP mc_sale
++mcf_i:                          ; sin decir sus entradas: las letras que siguen
++    LI r1, 40
++    CALL mc_esc
++mcf_j:
++    LD r2, r0, MC_MX
++    MOV r1, r2
++    SLTI r1, 8
++    JNZ r1, mcf_k
++    LI r1, 5
++    JMP mc_sale
++mcf_k:
++    MOV r1, r2
++    ADDI r1, 1
++    ST r1, r0, MC_MX
++    PUSH r2
++    LI r1, 2
++    CALL mc_tok
++    POP r1
++    ADDI r1, 97
++    CALL mc_esc
++    ADDI r13, 1
++    MOV r1, r13
++    SUB r1, r12
++    JZ r1, mcf_q
++    LI r1, 44
++    CALL mc_esc
++    CALL mc_esp
++    JMP mcf_j
++mcf_q:
++    LI r1, 41
++    CALL mc_esc
++mcf_p:
++    MOV r2, r12                 ; el paso: hacer esa mision
++    SHLI r2, 8
++    MOV r1, r11
++    ANDI r1, 255
++    OR r2, r1
++    MOV r1, r11
++    SHRI r1, 8
++    JNZ r1, mcf_g
++    LI r1, 3
++    CALL mc_tok
++    POP lr
++    RET
++mcf_g:                          ; otra grande: su cuenta, ahi mismo, con sus entradas
++    LI r1, 8
++    CALL mc_tok
++    LD r1, r0, MC_LV
++    ADDI r1, 1
++    MOV r2, r1
++    SLTI r2, 5
++    JZ r2, mcf_y
++    LD r2, r0, MC_P
++    PUSH r2
++    LD r2, r0, MC_MX
++    PUSH r2
++    PUSH r11
++    ST r1, r0, MC_LV
++    ST r0, r0, MC_MX
++    SHLI r1, 7
++    ADDI r1, MG_S
++    ST r1, r0, MC_P
++    PUSH r1
++    MOV r1, r11
++    ANDI r1, 255
++    ST r1, r0, MI_N
++    LI r1, 1
++    CALL mi_datos
++    LI r1, MI_BUF
++    POP r2
++    LI r3, 128
++    CALL copiar
++    CALL mc_expr
++    CALL mc_sig
++    JNZ r1, mc_mal
++    POP r11
++    POP r1
++    ST r1, r0, MC_MX
++    POP r1
++    ST r1, r0, MC_P
++    LD r1, r0, MC_LV
++    ADDI r1, -1
++    ST r1, r0, MC_LV
++    LI r1, 9
++    MOV r2, r11
++    ANDI r2, 255
++    CALL mc_tok
++    POP lr
++    RET
++
++mc_pal:                         ; una palabra (hasta un signo) -> MI_T (de a 4 letras), r1 = cuantas letras ; r6 = 0: es el numero r7
++    PUSH lr
++    LI r1, 6
++mcp_z:
++    ADDI r1, -1
++    ST r0, r1, MI_T
++    JNZ r1, mcp_z
++    LD r3, r0, MC_P
++    ST r3, r0, MC_A
++    LI r5, 0
++    LI r6, 0
++    LI r7, 0
++    LI r8, 0                    ; r8 = espacios que quedaron (cuentan si viene otra letra)
++mcp_l:
++    LD r1, r3, 0
++    JZ r1, mcp_f
++    MOV r2, r1
++    SEQI r2, 61
++    JNZ r2, mcp_f
++    MOV r2, r1
++    ADDI r2, -40
++    SLTI r2, 8
++    JNZ r2, mcp_f
++    ADDI r3, 1
++    MOV r2, r1
++    SEQI r2, 32
++    ADD r8, r2
++    JNZ r2, mcp_l
++    OR r6, r8                   ; (dos numeros con un espacio: no es un numero)
++    MOV r2, r1
++    ADDI r2, -48
++    MOV r4, r2
++    SLTI r4, 10
++    JZ r4, mcp_n
++    MOV r4, r7
++    SHRI r4, 27
++    JNZ r4, mc_mal              ; (demasiado grande)
++    MULI r7, 10
++    ADD r7, r2
++    JMP mcp_e
++mcp_n:
++    LI r6, 1
++mcp_e:
++    JZ r8, mcp_c
++    ADDI r8, -1
++    MOV r9, r1
++    LI r1, 32
++    CALL mcp_g
++    MOV r1, r9
++    JMP mcp_e
++mcp_c:
++    CALL mcp_g
++    JMP mcp_l
++mcp_f:
++    ST r3, r0, MC_P
++    SUB r3, r8
++    ST r3, r0, MC_B
++    MOV r1, r5
++    POP lr
++    RET
++mcp_g:                          ; r1 = una letra mas (hasta 20)
++    MOV r2, r5
++    SLTI r2, 20
++    JZ r2, ovp_r
++    MOV r2, r5
++    ANDI r2, 3
++    SHLI r2, 3
++    SHL r1, r2
++    MOV r2, r5
++    SHRI r2, 2
++    LD r4, r2, MI_T
++    OR r4, r1
++    ST r4, r2, MI_T
++    ADDI r5, 1
++    RET
++mc_copia:                       ; la palabra, a la cuenta con todo dicho ; no toca r6, r7
++    PUSH lr
++mco_l:
++    LD r3, r0, MC_A
++    LD r1, r0, MC_B
++    SUB r1, r3
++    JZ r1, sal_x
++    LD r1, r3, 0
++    ADDI r3, 1
++    ST r3, r0, MC_A
++    CALL mc_esc
++    JMP mco_l
++
++mg_nomt:                        ; el nombre de la mision r2 -> MI_T
++    SHLI r2, 4
++    ADDI r2, MI_DIR+1
++    MOV r1, r2
++    LI r2, MI_T
++    JMP mi_seis
++mg_sirve:                       ; la mision MI_N (r6 = su lugar): en el disco esta sana? -> r1 = 1 ; si no, la borra del directorio
++    PUSH lr
++    LI r1, 1
++    CALL mi_datos
++    CALL mi_suma
++    LD r2, r6, 10
++    SUB r1, r2
++    JZ r1, sal_1
++    ST r0, r6, 0
++    JMP sal_0
++
++; ---- hacer la cuenta -------------------------------------------------------
++mg_pone:                        ; instala la mision r1 (si no es la que ya esta)
++    LD r2, r0, MG_IN
++    ADDI r1, 1
++    SUB r2, r1
++    JZ r2, ovp_r
++    ST r1, r0, MG_IN
++    PUSH lr
++    ADDI r1, -1
++    ST r1, r0, MI_N
++    LI r1, 1
++    CALL mi_datos
++    LI r1, CA_REG
++    LI r2, MI_BUF
++    CALL mt_volver
++    LD r6, r0, MI_N
++    SHLI r6, 4
++    ADDI r6, MI_DIR
++    LD r1, r6, 7
++    ST r1, r0, TK_NIN
++    LD r1, r6, 8
++    ST r1, r0, TK_K
++    LD r1, r6, 9
++    ST r1, r0, TK_NT
++    LI r1, NMIS
++    ST r1, r0, P_MIS
++    POP lr
++    RET
++mg_corre:                       ; lo que da la instalada, con PQ_X -> r1
++    LD r1, r0, CZ_ON
++    JZ r1, pq_corre
++    LD r1, r0, PQ_X
++    LD r2, r0, PQ_X+1
++    JMP cz_pred
++
++mv_hace:                        ; los pasos MG_TK con las entradas MG_X -> r1 = MG_V ; las partes, en MG_PA
++    PUSH lr
++    ST r0, r0, MV_I
++    ST r0, r0, MG_NP
++    LI r1, MG_VS
++    ST r1, r0, MV_S
++    LI r1, MG_X
++    ST r1, r0, MV_F
++    LI r1, MG_FR
++    ST r1, r0, MV_FP
++mvh_l:
++    LD r7, r0, MV_I
++    LD r1, r7, MG_TK
++    LD r2, r7, MG_TK+1
++    ADDI r7, 2
++    ST r7, r0, MV_I
++    LD r6, r0, MV_S             ; r6 = el primer lugar libre de la pila
++    LD r1, r1, mvh_t
++    JR r1
++mvh_t:      .word mvh_f, mvh_n, mvh_e, mvh_m, mvh_o, mvh_o, mvh_o, mvh_o, mvh_g, mvh_c
++mvh_f:
++    LD r1, r6, -1
++    ST r1, r0, MG_V
++    POP lr
++    RET
++mvh_e:                          ; una entrada
++    LD r3, r0, MV_F
++    ADD r2, r3
++    LD r2, r2, 0
++mvh_n:                          ; un numero
++    ST r2, r6, 0
++    ADDI r6, 1
++mvh_s:
++    ST r6, r0, MV_S
++    JMP mvh_l
++mvh_o:                          ; mas, menos, por, dividido
++    LD r3, r7, MG_TK-2
++    LD r1, r6, -2
++    LD r2, r6, -1
++    ADDI r6, -1
++    ADDI r3, -4
++    JZ r3, mvo_s
++    ADDI r3, -1
++    JZ r3, mvo_r
++    ADDI r3, -1
++    JZ r3, mvo_m
++    MOV r5, r1                  ; dividido, con signo
++    XOR r5, r2
++    SHRI r5, 31
++    MOV r4, r1
++    SHRI r4, 31
++    JZ r4, mvo_1
++    LI r4, 0
++    SUB r4, r1
++    MOV r1, r4
++mvo_1:
++    MOV r4, r2
++    SHRI r4, 31
++    JZ r4, mvo_2
++    LI r4, 0
++    SUB r4, r2
++    MOV r2, r4
++mvo_2:
++    DIV r1, r2
++    JZ r5, mvo_f
++    LI r4, 0
++    SUB r4, r1
++    MOV r1, r4
++    JMP mvo_f
++mvo_s:
++    ADD r1, r2
++    JMP mvo_f
++mvo_r:
++    SUB r1, r2
++    JMP mvo_f
++mvo_m:
++    MUL r1, r2
++mvo_f:
++    ST r1, r6, -1
++    JMP mvh_s
++mvh_m:                          ; una mision: r2 = entradas << 8 | cual
++    CALL mvh_p
++    LD r3, r5, 1
++    SUB r6, r3
++    ST r6, r0, MV_S
++    PUSH r5
++    LI r4, 0
++mvm_l:
++    MOV r1, r6
++    ADD r1, r4
++    LD r1, r1, 0
++    ST r1, r4, PQ_X
++    ADDI r4, 1
++    MOV r1, r4
++    SUB r1, r3
++    JNZ r1, mvm_l
++    LD r1, r5, 0
++    CALL mg_pone
++    CALL mg_corre
++    POP r5
++    ST r1, r5, 10
++    CALL mg_fuera
++    LD r1, r5, 10
++    LD r6, r0, MV_S
++    ST r1, r6, 0
++    ADDI r6, 1
++    JMP mvh_s
++mg_fuera:                       ; la parte r5 (instalada): alguna de sus entradas cae fuera de lo que mostraron sus ejemplos? -> su palabra 11
++    ST r0, r5, 11
++    LD r8, r0, TK_NIN
++mfu_c:
++    ADDI r8, -1
++    MOV r1, r5
++    ADD r1, r8
++    LD r7, r1, 2                ; r7 = la entrada ; r3, r4 = 1: algun ejemplo la tiene o es menor ; o es mayor
++    LI r3, 0
++    LI r4, 0
++    MOV r6, r8
++    ADDI r6, MGEN+4
++    LD r9, r0, TK_K
++mfu_l:
++    JZ r9, mfu_f
++    LD r1, r6, 0
++    MOV r2, r1
++    SUB r2, r7
++    JZ r2, mfu_n                ; (justo esa)
++    SLT r1, r7
++    OR r3, r1
++    XORI r1, 1
++    OR r4, r1
++    MOV r1, r3
++    AND r1, r4
++    JNZ r1, mfu_n
++    LD r1, r0, TK_NIN
++    ADD r6, r1
++    ADDI r6, 1
++    ADDI r9, -1
++    JMP mfu_l
++mfu_n:
++    JNZ r8, mfu_c
++    RET
++mfu_f:
++    LI r1, 1
++    ST r1, r5, 11
++    RET
++mvh_g:                          ; otra grande: un nivel nuevo, con sus entradas
++    CALL mvh_p
++    LD r4, r0, MV_FP
++    LD r1, r0, MV_F
++    ST r1, r4, 0
++    LD r3, r5, 1
++    SUB r6, r3
++    ST r6, r4, 1                ; donde va a quedar lo que de
++    ST r6, r0, MV_S
++    MOV r1, r4
++    ADDI r1, 2
++    ST r1, r0, MV_F
++    MOV r2, r1
++    MOV r1, r6
++    ADDI r4, 12
++    ST r4, r0, MV_FP
++    ST r5, r4, -2               ; (la parte)
++    CALL copiar
++    JMP mvh_l
++mvh_c:                          ; ... y termina
++    LD r4, r0, MV_FP
++    ADDI r4, -12
++    ST r4, r0, MV_FP
++    LD r1, r4, 0
++    ST r1, r0, MV_F
++    LD r1, r6, -1
++    LD r6, r4, 1
++    ST r1, r6, 0
++    LD r5, r4, 10
++    ST r1, r5, 10
++    ADDI r6, 1
++    JMP mvh_s
++mvh_p:                          ; anota una parte: r2 = entradas << 8 | cual ; sus entradas son lo ultimo de la pila (r6) -> r5 = donde
++    LD r5, r0, MG_NP
++    MOV r1, r5
++    SLTI r1, 11
++    ADD r1, r5
++    ST r1, r0, MG_NP            ; (si son mas de 12, la ultima se pisa)
++    MULI r5, 12
++    ADDI r5, MG_PA
++    MOV r1, r2
++    ANDI r1, 255
++    ST r1, r5, 0
++    SHRI r2, 8
++    ST r2, r5, 1
++    MOV r3, r6
++    SUB r3, r2
++    MOV r4, r5
++mvp_l:
++    LD r1, r3, 0
++    ST r1, r4, 2
++    ADDI r3, 1
++    ADDI r4, 1
++    ADDI r2, -1
++    JNZ r2, mvp_l
++    ST r0, r5, 11
++    RET
++
++; ---- escribir ---------------------------------------------------------------
++mg_putn:                        ; r1, con su signo
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, putn
++    PUSH lr
++    PUSH r1
++    LI r1, 45
++    CALL putc
++    POP r2
++    LI r1, 0
++    SUB r1, r2
++    CALL putn
++    POP lr
++    RET
++mg_putd:                        ; "nombre = " y la cuenta con todo dicho
++    PUSH lr
++    LI r1, MG_NO
++    CALL puts
++    LI r1, str_mg1
++    CALL puts
++    LI r6, MG_D
++mpd_l:
++    LD r1, r6, 0
++    JZ r1, mpd_f
++    CALL putc
++    ADDI r6, 1
++    JMP mpd_l
++mpd_f:
++    CALL putnl
++    POP lr
++    RET
++mg_nomp:                        ; escribe el nombre de la parte r7 (su lugar en MG_PA)
++    LD r1, r7, 0
++    SHLI r1, 4
++    ADDI r1, MI_DIR+1
++    JMP puts
++mg_args:                        ; escribe las entradas de la parte r7 ; r8 = lo que va entre una y otra
++    PUSH lr
++    LI r9, 0
++mga_l:
++    MOV r1, r7
++    ADD r1, r9
++    LD r1, r1, 2
++    CALL mg_putn
++    ADDI r9, 1
++    LD r1, r7, 1
++    SUB r1, r9
++    JZ r1, sal_x
++    MOV r1, r8
++    CALL puts
++    JMP mga_l
++mg_repe:                        ; la parte r7 ya estaba antes, igual? -> r1 = 1
++    LI r5, MG_PA
++mgr_l:
++    MOV r1, r5
++    SUB r1, r7
++    JZ r1, mgr_0
++    LI r4, 10
++mgr_p:
++    ADDI r4, -1
++    MOV r1, r5
++    ADD r1, r4
++    LD r1, r1, 0
++    MOV r2, r7
++    ADD r2, r4
++    LD r2, r2, 0
++    LD r3, r7, 1                ; (solo hasta sus entradas)
++    ADDI r3, 1
++    SLT r3, r4
++    JNZ r3, mgr_q
++    SUB r1, r2
++    JNZ r1, mgr_n
++mgr_q:
++    JNZ r4, mgr_p
++    LI r1, 1
++mgr_0:
++    RET
++mgr_n:
++    ADDI r5, 12
++    JMP mgr_l
++mg_partes:                      ; "   alquiler(6, 100) = 2300 ; luz(45) = 360"
++    PUSH lr
++    LD r1, r0, MG_NP
++    JZ r1, sal_x
++    ST r0, r0, MG_I
++    LI r7, MG_PA
++mgp_l:
++    CALL mg_repe
++    JNZ r1, mgp_n
++    LI r1, str_mg2
++    LD r2, r0, MG_I
++    JZ r2, mgp_1
++    LI r1, str_mg3
++mgp_1:
++    CALL puts
++    CALL mg_nomp
++    LI r1, 40
++    CALL putc
++    LI r8, str_mg4
++    CALL mg_args
++    LI r1, str_mg5
++    CALL puts
++    LD r1, r7, 10
++    CALL mg_putn
++    LD r1, r7, 11
++    JZ r1, mgp_n
++    LI r1, str_mi9
++    CALL puts
++mgp_n:
++    ADDI r7, 12
++    LD r1, r0, MG_I
++    ADDI r1, 1
++    ST r1, r0, MG_I
++    LD r2, r0, MG_NP
++    SUB r1, r2
++    JNZ r1, mgp_l
++    CALL putnl
++    POP lr
++    RET
++
++; ---- escribir una cuenta nueva ----------------------------------------------
++mg_define:                      ; "nombre = cuenta" (r3 = donde esta el =)
++    LD r1, r0, TK_LEN
++    PUSH r1
++    PUSH r3
++    ST r3, r0, TK_LEN
++    CALL mi_lee                 ; el nombre
++    POP r3
++    POP r2
++    ST r2, r0, TK_LEN
++    JZ r1, mgd_mal
++    CALL mg_toma
++    LI r1, MI_T
++    LI r2, MG_NO
++    CALL mi_seis
++    CALL mi_busca               ; ya hay una chica que se llama asi?
++    JZ r1, mgd_1
++    LD r2, r6, 7
++    SHRI r2, 8
++    JNZ r2, mgd_1
++    LI r1, str_mg6
++    CALL puts
++    JMP mgd_v
++mgd_1:
++    CALL mc_compila
++    JZ r1, mgd_ok
++    CALL mg_error
++    JNZ r1, mgd_v
++    CALL mg_lleva               ; le falta una: se la piden, y despues sigue con esta linea
++    JMP mg_ensena
++mgd_v:                          ; de nuevo la primera pregunta
++    JMP tk_pq
++mgd_mal:
++    LI r1, str_mg7
++    CALL puts
++    JMP tk_pq
++mgd_ok:
++    CALL mg_guarda
++    JNZ r1, tk_fin              ; (no hay lugar)
++    JMP mg_usa
++mg_toma:                        ; lo que sigue al = (r3) de la linea TKB, en minusculas -> MG_S
++    LI r4, MG_S
++    LD r5, r0, TK_LEN
++mgt_l:
++    ADDI r3, 1
++    MOV r1, r3
++    SLT r1, r5
++    JZ r1, mgt_f
++    LD r1, r3, TKB
++    MOV r2, r1
++    ADDI r2, -65
++    SLTI r2, 26
++    SHLI r2, 5
++    ADD r1, r2
++    ST r1, r4, 0
++    ADDI r4, 1
++    JMP mgt_l
++mgt_f:
++    ST r0, r4, 0
++    RET
++mg_ensena:                      ; la que falta (MI_T): queda como nombre de lo que se ensene ahora
++    CALL mi_guarda_nom
++    JMP tk_pq2
++mg_error:                       ; r1 = que paso (mc_compila), y lo dice -> r1 = 0 si es que falta una (MI_T)
++    PUSH lr
++    MOV r5, r1
++    PUSH r2
++    SEQI r1, 1
++    LI r2, str_mg7
++    JNZ r1, mge_d
++    MOV r1, r5
++    SEQI r1, 3
++    LI r2, str_mg8
++    JNZ r1, mge_d
++    MOV r1, r5
++    SEQI r1, 5
++    LI r2, str_mg9
++    JNZ r1, mge_d
++    MOV r1, r5
++    SEQI r1, 6
++    LI r2, str_mgn
++    JNZ r1, mge_d
++    SEQI r5, 4
++    JNZ r5, mge_4
++    LI r1, str_mga              ; "Me falta "
++    CALL puts
++    LI r1, MI_T
++    CALL puts
++    LI r1, str_mgb
++    CALL puts
++    POP r2
++    JMP sal_0
++mge_4:
++    LI r1, MI_T
++    CALL puts
++    LI r1, str_mgc
++    CALL puts
++    POP r1
++    CALL putn
++    LI r1, str_mgd
++    CALL puts
++    JMP sal_1
++mge_d:
++    MOV r1, r2
++    CALL puts
++    POP r2
++    JMP sal_1
++
++mg_guarda:                      ; la cuenta MG_S (y su nombre MG_NO), al disco -> r1 = 0 si habia lugar
++    PUSH lr
++    LI r1, MG_NO
++    LI r2, MI_T
++    CALL mi_seis
++    CALL mi_busca
++    JNZ r1, mgg_h
++    LI r5, 0
++    LI r6, MI_DIR
++mgg_l:
++    LD r1, r6, 0
++    JZ r1, mgg_n
++    ADDI r6, 16
++    ADDI r5, 1
++    MOV r1, r5
++    SEQI r1, 16
++    JZ r1, mgg_l
++    LI r1, str_mi11
++    CALL puts
++    JMP sal_1
++mgg_n:
++    ST r5, r0, MI_N
++mgg_h:
++    LI r2, 1024
++mgg_z:
++    ADDI r2, -1
++    ST r0, r2, MI_BUF
++    JNZ r2, mgg_z
++    LI r1, MG_S
++    LI r2, MI_BUF
++    LI r3, 128
++    CALL copiar
++    LI r1, MG_NO
++    MOV r2, r6
++    ADDI r2, 1
++    CALL mi_seis
++    LD r1, r0, MG_NI
++    ORI r1, 256
++    ST r1, r6, 7
++    ST r0, r6, 8
++    ST r0, r6, 9
++    CALL mi_suma
++    ST r1, r6, 10
++    LIW r1, MI_MAR
++    ST r1, r6, 0
++    LI r1, 2
++    CALL mi_datos
++    LI r1, 2
++    CALL mi_dirs
++    LI r1, str_mi12
++    CALL puts
++    LI r1, MG_NO
++    CALL puts
++    LI r1, str_mi13
++    CALL puts
++    JMP sal_0
++
++; ---- usarla -----------------------------------------------------------------
++mg_abre:                        ; (ov_busca) el nombre de una grande: MI_N, r6
++    CALL mg_sirve
++    JZ r1, mga_no
++    LI r1, MI_T
++    LI r2, MG_NO
++    CALL mi_seis
++    LI r1, MI_BUF
++    LI r2, MG_S
++    LI r3, 128
++    CALL copiar
++    CALL mc_compila
++    JZ r1, mg_usa
++    CALL mg_error
++    JNZ r1, mgd_v
++    LI r1, TKB                  ; le falta una parte (se olvido, o se arruino): se la piden, y despues sigue con esta
++    LD r2, r0, TK_LEN
++    CALL mg_llev2
++    JMP mg_ensena
++mga_no:
++    LI r1, 0
++    JMP mi_nose
++mg_usa:
++    CALL mg_putd
++    ST r0, r0, MG_HA
++mgu_l:
++    LI r1, MG_NO
++    CALL puts
++    LI r1, str_mge
++    CALL puts
++    LI r6, 0
++mgu_e:
++    CALL putsp
++    MOV r1, r6
++    ADDI r1, 97
++    CALL putc
++    ADDI r6, 1
++    MOV r1, r6
++    LD r2, r0, MG_NI
++    SUB r1, r2
++    JNZ r1, mgu_e
++    LI r1, str_mgf
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, mgu_f
++    LD r2, r0, TKB
++    ORI r2, 32
++    SEQI r2, 110
++    LD r3, r0, MG_HA
++    AND r2, r3
++    JNZ r2, mg_no
++    LD r3, r0, TK_LEN           ; (con un signo menos: todavia no)
++mgu_n:
++    ADDI r3, -1
++    LD r1, r3, TKB
++    SEQI r1, 45
++    JNZ r1, mgu_m
++    JNZ r3, mgu_n
++    CALL mg_numeros
++    LD r2, r0, MG_NI
++    SUB r1, r2
++    JZ r1, mgu_c
++    LI r1, str_mgg              ; "Van "
++    CALL puts
++    LD r1, r0, MG_NI
++    CALL putn
++    LI r1, str_mgd
++    CALL puts
++    JMP mgu_l
++mgu_m:
++    LI r1, str_mgo
++    CALL puts
++    JMP mgu_l
++mgu_f:
++    ST r0, r0, TK_CONF
++    JMP tk_fin
++mgu_c:
++    LI r1, MG_L
++    LI r2, MG_X
++    LI r3, 8
++    CALL copiar
++    CALL mg_da
++    JMP mgu_l
++mg_da:                          ; hace la cuenta y la muestra
++    PUSH lr
++    CALL mv_hace
++    CALL mg_partes
++    LI r1, str_tka
++    CALL puts
++    LD r1, r0, MG_V
++    CALL mg_putn
++    CALL putnl
++    LI r1, 1
++    ST r1, r0, MG_HA
++    POP lr
++    RET
++mg_numeros:                     ; los numeros de la linea TKB -> MG_L, r1 = cuantos (hasta 9) ; otra cosa los separa ; 99 = uno demasiado grande
++    LI r3, 0                    ; r3 = letra, r4 = cuantos, r5 = el que se arma, r6 = 1: hay uno empezado
++    LI r4, 0
++    LI r5, 0
++    LI r6, 0
++mgn_l:
++    LD r1, r0, TK_LEN
++    SUB r1, r3
++    JZ r1, mgn_c
++    LD r1, r3, TKB
++    ADDI r3, 1
++    ADDI r1, -48
++    MOV r2, r1
++    SLTI r2, 10
++    JZ r2, mgn_c
++    MOV r2, r5
++    SHRI r2, 27
++    JNZ r2, mgn_g
++    MULI r5, 10
++    ADD r5, r1
++    LI r6, 1
++    JMP mgn_l
++mgn_c:                          ; termina uno
++    JZ r6, mgn_s
++    ST r5, r4, MG_L
++    ADDI r4, 1
++    MOV r1, r4
++    SEQI r1, 10
++    JNZ r1, mgn_g
++    LI r5, 0
++    LI r6, 0
++mgn_s:
++    LD r1, r0, TK_LEN
++    SUB r1, r3
++    JNZ r1, mgn_l
++    MOV r1, r4
++    RET
++mgn_g:
++    LI r1, 99
++    RET
++
++; ---- "no": que parte esta mal? -------------------------------------------------
++mg_no:
++    LI r1, str_mi8
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL mg_numeros
++    SEQI r1, 1
++    JZ r1, mgu_l
++    LD r1, r0, MG_L
++    LD r2, r0, TKB
++    SEQI r2, 45
++    JZ r2, mgq_p
++    LI r1, 0
++    LD r2, r0, MG_L
++    SUB r1, r2
++mgq_p:
++    ST r1, r0, MG_W             ; MG_W = lo que tenia que dar
++    LD r2, r0, MG_V
++    SUB r1, r2
++    JNZ r1, mgq_0
++    LI r1, str_mgh
++    CALL puts
++    JMP mgu_l
++mgq_0:
++    ST r0, r0, MG_J
++mgq_l:                          ; cada parte (las chicas, una vez cada una)
++    LD r1, r0, MG_J
++    LD r2, r0, MG_NP
++    SUB r2, r1
++    JZ r2, mgq_c
++    MULI r1, 12
++    LI r7, MG_PA
++    ADD r7, r1
++    CALL mg_repe
++    JNZ r1, mgq_n
++    LD r1, r7, 0
++    SHLI r1, 4
++    LD r1, r1, MI_DIR+7
++    SHRI r1, 8
++    JNZ r1, mgq_n
++    CALL mg_parte
++    JNZ r1, mg_culpa
++mgq_n:
++    LD r1, r0, MG_J
++    ADDI r1, 1
++    ST r1, r0, MG_J
++    JMP mgq_l
++mgq_c:                          ; las chicas estan bien ; y las partes que son otra cuenta? (de la de mas adentro a la de mas afuera)
++    LD r1, r0, MG_NP
++    ST r1, r0, MG_J
++mgq_u:
++    LD r1, r0, MG_J
++    JZ r1, mgq_v
++    ADDI r1, -1
++    ST r1, r0, MG_J
++    MULI r1, 12
++    LI r7, MG_PA
++    ADD r7, r1
++    CALL mg_repe
++    JNZ r1, mgq_u
++    LD r1, r7, 0
++    SHLI r1, 4
++    LD r1, r1, MI_DIR+7
++    SHRI r1, 8
++    JZ r1, mgq_u
++    CALL mg_parte
++    JZ r1, mgq_u
++    LD r2, r7, 0                ; lo que esta mal es como se arma esa: se la ensenan de nuevo, y despues sigue con la grande
++    MOV r1, r2
++    SHLI r1, 4
++    ST r0, r1, MI_DIR
++    CALL mg_nomt
++    LI r1, 2
++    CALL mi_dirs
++    LI r1, str_mgp
++    CALL puts
++    CALL mg_nomb
++    ST r3, r0, TK_LEN
++    CALL mg_lleva
++    LI r1, 2
++    CALL mg_error
++    JMP mg_ensena
++mg_parte:                       ; pregunta por la parte r7 -> r1 = 0 si esta bien (o no sabe) ; si no, r2 = lo que tenia que dar ; r7 queda
++    PUSH lr
++    PUSH r7
++    CALL mg_nomp
++    LI r1, str_mgi              ; " con "
++    CALL puts
++    LI r8, str_mgj
++    CALL mg_args
++    LI r1, str_mgk              ; " me da "
++    CALL puts
++    LD r1, r7, 10
++    CALL mg_putn
++    LI r1, str_mgl              ; ". Esta bien? (Enter = si; si no, la salida correcta; n = no se): "
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL mg_numeros
++    POP r7
++    SEQI r1, 1
++    JZ r1, sal_x
++    LD r2, r0, MG_L
++    LD r1, r7, 10
++    SUB r1, r2
++    POP lr
++    RET
++mgq_v:                          ; las partes estan bien: la cuenta es otra
++    LI r1, str_mgm
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, mgu_l
++    LI r3, 0                    ; (con o sin "nombre =")
++    ADDI r3, -1
++    LI r4, 0
++mgq_i:
++    LD r1, r4, TKB
++    SEQI r1, 61
++    JZ r1, mgq_j
++    MOV r3, r4
++mgq_j:
++    ADDI r4, 1
++    LD r1, r0, TK_LEN
++    SUB r1, r4
++    JNZ r1, mgq_i
++    CALL mg_toma
++    CALL mc_compila
++    JZ r1, mgq_k
++    CALL mg_error
++    JZ r1, mgq_f
++    CALL mg_otravez             ; no se entiende: queda como estaba
++    JMP mgu_l
++mgq_f:                          ; le falta una: "nombre = cuenta" queda anotado, y se la piden
++    LI r1, MI_T
++    CALL mi_seis_b
++    CALL mg_nomb
++    LI r1, 61
++    ST r1, r3, TKB
++    ADDI r3, 1
++    LI r4, MG_S
++mgq_g:
++    LD r1, r4, 0
++    ST r1, r3, TKB
++    ADDI r4, 1
++    MOV r2, r3
++    SLTI r2, 60
++    ADD r3, r2
++    JNZ r1, mgq_g
++    SUB r3, r2
++    ST r3, r0, TK_LEN
++    CALL mg_lleva
++    JMP tk_pq2
++mi_seis_b:                      ; el nombre r1 -> MI_NOM
++    LI r2, MI_NOM
++    JMP mi_seis
++mg_nomb:                        ; el nombre de la grande, de a una letra -> TKB, r3 = largo
++    LI r3, 0
++mgc_l:
++    MOV r2, r3
++    SHRI r2, 2
++    LD r2, r2, MG_NO
++    MOV r4, r3
++    ANDI r4, 3
++    SHLI r4, 3
++    SHR r2, r4
++    ANDI r2, 255
++    JZ r2, mgc_1
++    ST r2, r3, TKB
++    ADDI r3, 1
++    JMP mgc_l
++mgc_1:
++    RET
++mgq_k:
++    CALL mg_guarda
++    CALL mg_putd
++    CALL mg_da
++    JMP mgu_l
++mg_otravez:                     ; vuelve a leer la que esta en el disco
++    PUSH lr
++    LI r1, MG_NO
++    LI r2, MI_T
++    CALL mi_seis
++    CALL mi_busca
++    LI r1, 1
++    CALL mi_datos
++    LI r1, MI_BUF
++    LI r2, MG_S
++    LI r3, 128
++    CALL copiar
++    CALL mc_compila
++    ST r0, r0, MG_HA
++    CALL putnl
++    POP lr
++    RET
++mg_culpa:                       ; la parte r7 esta mal: tenia que dar r2 ; se corrige como si la estuviera usando a ella (tk66), y despues sigue con la grande
++    ST r2, r0, TKN
++    CALL mg_nomb                ; con que linea sigue: el nombre de la grande
++    ST r3, r0, TK_LEN
++    PUSH r7
++    CALL mg_lleva
++    POP r7
++    LI r1, 1
++    ST r1, r0, MG_VU
++    LD r1, r7, 0
++    PUSH r7
++    CALL mg_pone
++    POP r7
++    LD r2, r7, 0
++    PUSH r7
++    CALL mg_nomt
++    CALL mi_guarda_nom
++    POP r7
++    MOV r1, r7
++    ADDI r1, 2
++    LI r2, TKS
++    CALL pq_tres
++    LI r1, TKS
++    LI r2, PQ_X
++    CALL pq_tres
++    CALL mg_corre
++    ST r1, r0, CH+7
++    CALL mi_saca
++    LI r1, TKS
++    LI r2, MI_E
++    CALL pq_tres
++    LI r1, 1
++    ST r1, r0, MI_US
++    ST r1, r0, PQ_ON
++    ST r1, r0, MI_CA
++    JMP tk_cx
++
++; ---- corrigiendo una chica, y con todo lo que sabe no hay regla: quiza lo de antes ya no es asi -----------------
++ov_duda:                        ; (mg_nada, mg_nuevo)
++    LD r1, r0, MI_US
++    JZ r1, ov_arma
++    LD r1, r0, MG_NU
++    JNZ r1, ovp_r
++ov_cambio:                      ; (mg_nada) pregunta por uno de los ejemplos de antes ; si cambio, la aprende de nuevo con lo de ahora ; si no, vuelve, y todo como estaba
++    PUSH lr
++    LI r1, 1
++    ST r1, r0, MG_NU
++    CALL mi_datos               ; (la mision guardada: sus ejemplos estan en MI_BUF + 160)
++    LI r1, MGEN                 ; una copia de los de ahora, por si no cambio
++    LI r2, MI_KM
++    LI r3, 96
++    CALL copiar
++    LD r1, r0, TK_K
++    ST r1, r0, MG_NK
++    LI r7, 0                    ; r7 = ejemplo ; r8 = cuantos son nuevos (quedan adelante) ; r9 = uno de los de antes
++    LI r8, 0
++    LI r9, 99
++    LD r10, r0, TK_NIN
++    ADDI r10, 1                 ; r10 = palabras por ejemplo
++ofa_l:
++    LD r1, r0, MG_NK
++    SUB r1, r7
++    JZ r1, ofa_f
++    MOV r11, r7
++    MUL r11, r10
++    ADDI r11, MI_KM+4           ; r11 = el ejemplo
++    LD r4, r0, MI_N             ; esta entre los guardados?
++    SHLI r4, 4
++    LD r4, r4, MI_DIR+8
++    LI r5, MI_BUF+164
++ofa_g:
++    JZ r4, ofa_n
++    LI r3, 0
++ofa_p:
++    MOV r1, r11
++    ADD r1, r3
++    LD r1, r1, 0
++    MOV r2, r5
++    ADD r2, r3
++    LD r2, r2, 0
++    SUB r1, r2
++    JNZ r1, ofa_h
++    ADDI r3, 1
++    MOV r1, r3
++    SUB r1, r10
++    JNZ r1, ofa_p
++    MOV r9, r11                 ; si
++    JMP ofa_s
++ofa_h:
++    ADD r5, r10
++    ADDI r4, -1
++    JMP ofa_g
++ofa_n:                          ; no: es nuevo
++    MOV r1, r11
++    MOV r2, r8
++    MUL r2, r10
++    ADDI r2, MGEN+4
++    MOV r3, r10
++    CALL copiar
++    ADDI r8, 1
++ofa_s:
++    ADDI r7, 1
++    JMP ofa_l
++ofa_f:
++    MOV r1, r9
++    SEQI r1, 99
++    JNZ r1, ofa_2
++    ST r8, r0, TK_K
++    PUSH r9
++    LI r1, str_ofa
++    CALL puts
++    POP r7
++    ST r7, r0, MG_J
++    LI r9, 0
++ofa_e:
++    MOV r1, r7
++    ADD r1, r9
++    LD r1, r1, 0
++    CALL putn
++    ADDI r9, 1
++    LD r1, r0, TK_NIN
++    SUB r1, r9
++    JZ r1, ofa_d
++    CALL putsp
++    JMP ofa_e
++ofa_d:
++    LI r1, str_mgk
++    CALL puts
++    ADD r7, r9
++    LD r1, r7, 0
++    CALL putn
++    LI r1, str_mgl
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL mg_numeros
++    SEQI r1, 1
++    JZ r1, ofa_2
++    LD r7, r0, MG_J             ; con lo de ahora: es otro ejemplo nuevo
++    LD r3, r0, TK_NIN
++    MOV r1, r7
++    ADD r1, r3
++    LD r1, r1, 0
++    LD r5, r0, MG_L
++    SUB r1, r5
++    JZ r1, ofa_2
++    ADDI r3, 1
++    LD r2, r0, TK_K
++    MOV r4, r2
++    ADDI r4, 1
++    ST r4, r0, TK_K
++    MUL r2, r3
++    ADDI r2, MGEN+4
++    MOV r6, r2
++    ADD r6, r3
++    MOV r1, r7
++    CALL copiar
++    ST r5, r6, -1
++    LI r1, str_ofb
++    CALL puts
++    LI sp, 0x7FFF               ; (no vuelve: sigue modo_teclado)
++    LD r1, r0, TK_K
++    SLTI r1, 3
++    JZ r1, tk_res
++    CALL pq_ini                 ; (con 2 no alcanza para buscar: pide otro)
++    JMP tk_nq
++ofa_2:                          ; todo como estaba
++    LI r1, MI_KM
++    LI r2, MGEN
++    LI r3, 96
++    CALL copiar
++    LD r1, r0, MG_NK
++    ST r1, r0, TK_K
++    POP lr
++    RET
++
++str_ofa:    .str "Y lo que me ensenaste antes, sigue igual? con "
++str_ofb:    .str "(entonces cambio: la aprendo de nuevo con lo de ahora)\n"
++str_ov1:    .str "Otra cosa? (un nombre, una cuenta, o cuantas entradas ; Enter = apagar): "
++str_ov2:    .str "(lo que se hacer se puede juntar: total = "
++str_ov3:    .str " + "
++str_ov4:    .str ")\n"
++str_mg1:    .str " = "
++str_mg2:    .str "   "
++str_mg3:    .str " ; "
++str_mg4:    .str ", "
++str_mg5:    .str ") = "
++str_mg6:    .str "Ya se hacer eso de otra manera (para cambiarlo, olvidala antes: - y el nombre).\n"
++str_mg7:    .str "No entiendo esa cuenta. Por ejemplo: total = alquiler + luz*2\n"
++str_mg8:    .str "Se usa a si misma: asi no se puede.\n"
++str_mg9:    .str "Son demasiadas entradas (hasta 8).\n"
++str_mga:    .str "Me falta "
++str_mgb:    .str ". Ensename: Cuantas entradas tiene (1, 2 o 3)? "
++str_mgc:    .str " lleva "
++str_mgd:    .str " numeros.\n"
++str_mge:    .str " (entradas:"
++str_mgf:    .str " ; Enter = terminar ; no = esta mal): "
++str_mgg:    .str "Van "
++str_mgo:    .str "Todavia no se con numeros menores que 0.\n"
++str_mgh:    .str "(es lo que da)\n"
++str_mgi:    .str " con "
++str_mgj:    .str " "
++str_mgk:    .str " me da "
++str_mgl:    .str ". Esta bien? (Enter = si; si no, la salida correcta; n = no se): "
++str_mgp:    .str "Entonces lo que esta mal es como se arma: ensenamela de nuevo.\n"
++str_mgn:    .str "Es demasiado larga: partila en dos.\n"
++str_mgm:    .str "Las partes estan bien: la cuenta es otra. Escribila de nuevo (Enter = la dejo como estaba): "
++
++; =====================================================================
++;  tk68 (sigue): CON 4 A 6 ENTRADAS, Y EJEMPLOS SOLOS, SE DA CUENTA DE COMO SE ARMA CON LO QUE YA SABE.  Parte las entradas en grupos seguidos de 1 a 3 ;
++;  cada grupo es una entrada, un producto, una mision, o una mision por la entrada de al lado ; y la salida, la suma de los grupos (con una constante, o con
++;  multiplicadores), o una mision de esa suma, o una mision de dos grupos.  Lo que encuentra lo escribe como una cuenta con nombres, y desde ahi es una mas.
++; =====================================================================
++.equ ME_N,     0xA560           ; entradas, ejemplos
++.equ ME_K,     0xA561
++.equ ME_C,     0xA562           ; columnas que hay
++.equ ME_S,     0xA563           ; (al hacer las columnas) largo del grupo, donde empieza, mision, clase
++.equ ME_I,     0xA564
++.equ ME_M,     0xA565
++.equ ME_KD,    0xA566
++.equ ME_E,     0xA567
++.equ ME_PA,    0xA568           ; que se prueba: 0 sumas ; 1 sumas con multiplicadores ; 2 una mision de la suma (y quiza de otro grupo)
++.equ ME_NG,    0xA569           ; grupos de la que se encontro
++.equ ME_OU,    0xA56A           ; mision de afuera + 1 (0 = no hay) ; 256 mas: de dos grupos
++.equ ME_KT,    0xA56B           ; constante
++.equ ME_CB,    0xA56C           ; costo de la mejor
++.equ ME_TO,    0xA56D           ; hasta cuando
++.equ ME_W,     0xA56E           ; (escribir) donde va la letra que sigue
++.equ ME_H,     0xA56F           ; aciertos, "no se", numero de pregunta
++.equ ME_NO,    0xA570
++.equ ME_Q,     0xA571
++.equ ME_LV,    0xA572
++.equ ME_YB,    0xA573           ; bits de lo que cambian las salidas
++.equ ME_NF,    0xA574           ; hasta que entrada llegan los grupos de la suma
++.equ ME_2,     0xA575           ; (una mision de una suma y otro grupo) la columna de ese grupo + 1 (0 = no hay), y cuantas entradas tiene
++.equ ME_2S,    0xA576
++.equ ME_P,     0xA578           ; por grupo (8 cada uno): donde empieza ...
++.equ ME_GS,    0xA580           ; ... cuantas entradas, que columna, y la suma de los de antes en los dos primeros ejemplos
++.equ ME_GC,    0xA588
++.equ ME_S0,    0xA590
++.equ ME_S1,    0xA598
++.equ ME_CO,    0xA5A0           ; multiplicadores
++.equ ME_BS,    0xA5B0           ; la mejor: grupos, constante, y largo, columna y multiplicador de cada uno (26)
++.equ ME_X,     0xA600           ; los ejemplos: 16 por entrada (6) ; y la salida
++.equ ME_Y,     0xA660
++.equ ME_LO,    0xA670           ; entre que valores tiene que caer la suma en cada ejemplo
++.equ ME_HI,    0xA680
++.equ ME_R,     0xA690           ; primera y ultima columna de cada (largo - 1) * 8 + donde empieza
++.equ ME_RL,    0xA6B0
++.equ ME_LI,    0xA6D0           ; por mision: 1 = sube siempre igual (una recta)
++.equ ME_F,     0xA6E0           ; 1 = la instalada es otra grande ; 2 = no se puede usar ; y cual + 1 esta leida
++.equ ME_FI,    0xA6E1
++.equ ME_DS,    0xA800           ; que es cada columna: donde empieza << 16 | cuantas entradas << 12 | clase << 8 | mision (512)
++.equ ME_SV,    0xAC00           ; (ov_arma) lo que estaba buscando lo de siempre: CA_REG (778), y sus entradas, ejemplos, reservados, P_MIS, MI_N
++.equ ME_V,     0xC000           ; las columnas (16 cada una)
++.equ ME_PAS,   400000000
++
++me_empieza:                     ; (ov_num) TKN entradas
++    LD r1, r0, TKN
++    ST r1, r0, ME_N
++    ST r0, r0, ME_K
++    ST r0, r0, ME_Q
++    ST r0, r0, ME_NO
++    LI r1, str_me1
++    CALL puts
++    LD r1, r0, ME_N
++    CALL putn
++    LI r1, str_me2
++    CALL puts
++mee_l:
++    LI r1, str_me3              ; "ejemplo "
++    CALL puts
++    LD r1, r0, ME_K
++    ADDI r1, 1
++    CALL putn
++    LI r1, str_me4
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, mee_f
++    CALL mg_numeros
++    LD r2, r0, ME_N
++    ADDI r2, 1
++    SUB r1, r2
++    JZ r1, mee_1
++    LI r1, str_mgg
++    CALL puts
++    LD r1, r0, ME_N
++    ADDI r1, 1
++    CALL putn
++    LI r1, str_mgd
++    CALL puts
++    JMP mee_l
++mee_1:
++    CALL me_agrega
++    LD r1, r0, ME_K
++    SEQI r1, 14
++    JZ r1, mee_l
++    JMP mee_b
++mee_f:
++    LD r1, r0, ME_K
++    SLTI r1, 5
++    JZ r1, mee_b
++    LI r1, str_me5
++    CALL puts
++    JMP mee_l
++mee_b:                          ; hay ejemplos: como se arma?
++    LI r1, str_me6
++    CALL puts
++    CALL me_busca
++    JZ r1, mee_s
++    LD r1, r0, ME_K             ; con pocos, pide uno mas
++    LD r2, r0, ME_N
++    ADDI r2, 3
++    SLT r1, r2
++    LD r2, r0, ME_NO
++    SLTI r2, 3
++    AND r1, r2
++    JZ r1, mee_no
++    CALL me_elige
++    LI r1, str_me7
++    CALL puts
++    CALL me_dice
++    LI r1, str_me8
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL mg_numeros
++    SEQI r1, 1
++    JZ r1, mee_q
++    LD r1, r0, MG_L             ; (la salida, al final de las entradas)
++    CALL me_nuevo
++    JMP mee_b
++mee_q:
++    LD r1, r0, ME_NO
++    ADDI r1, 1
++    ST r1, r0, ME_NO
++    JMP mee_b
++mee_no:
++    LI r1, str_me9
++    CALL puts
++    JMP tk_fin
++mee_s:                          ; si: la muestra, y pregunta
++    LI r1, 0x79
++    ST r1, r0, MG_NO
++    ST r0, r0, MG_NO+1
++    LI r1, str_mea
++    CALL puts
++    CALL mg_putd
++    ST r0, r0, ME_H
++    ST r0, r0, ME_NO
++mee_p:
++    CALL me_elige
++    CALL mv_hace
++    LI r1, str_pq1              ; "con "
++    CALL puts
++    CALL me_dice
++    LI r1, str_mgk
++    CALL puts
++    LD r1, r0, MG_V
++    CALL mg_putn
++    LI r1, str_mgl
++    CALL puts
++    CALL tk_linea
++    MOV r2, r1
++    ADDI r2, 1
++    JZ r2, tk_eof
++    JZ r1, mee_h
++    LD r1, r0, TKB
++    ORI r1, 32
++    SEQI r1, 115
++    JNZ r1, mee_h
++    CALL mg_numeros
++    SEQI r1, 1
++    JZ r1, mee_n
++    LD r1, r0, MG_L
++    LD r2, r0, MG_V
++    SUB r2, r1
++    JZ r2, mee_h
++    LD r2, r0, ME_N
++    SLTI r2, 4
++    JNZ r2, oar_no
++    CALL me_nuevo               ; no era: un ejemplo mas, y busca de nuevo
++    JMP mee_b
++mee_n:
++    LD r1, r0, ME_NO
++    ADDI r1, 1
++    ST r1, r0, ME_NO
++    JMP mee_t
++mee_h:
++    LD r1, r0, ME_H
++    ADDI r1, 1
++    ST r1, r0, ME_H
++mee_t:
++    LD r1, r0, ME_H
++    SEQI r1, 3
++    LI r2, str_mec
++    JNZ r1, mee_u
++    LD r1, r0, ME_H
++    LD r2, r0, ME_NO
++    ADD r1, r2
++    SEQI r1, 5
++    LI r2, str_med
++    JZ r1, mee_p
++mee_u:
++    MOV r1, r2
++    CALL puts
++    LD r1, r0, MI_NOM           ; (ya lo dijo)
++    JZ r1, mee_c
++    LI r1, MI_NOM
++    LI r2, MI_T
++    CALL mi_seis
++    JMP mee_g
++mee_c:                          ; el nombre
++    LI r1, str_mi10
++    CALL puts
++    CALL tk_linea
++    ADDI r1, 1
++    JZ r1, tk_eof
++    CALL mi_lee
++    JZ r1, mg_usa
++    CALL mi_busca
++    JZ r1, mee_g
++    LD r2, r6, 7
++    SHRI r2, 8
++    JNZ r2, mee_g
++    LI r1, str_mg6
++    CALL puts
++    JMP mee_c
++mee_g:
++    LI r1, MI_T
++    LI r2, MG_NO
++    CALL mi_seis
++    CALL mg_guarda
++    JMP mg_usa
++
++ov_arma:                        ; (ov_duda) con 1 a 3 entradas, lo de siempre no la encontro: se arma con lo que ya sabe? si no, vuelve, y todo como estaba
++    PUSH lr
++    LD r1, r0, TK_K
++    SLTI r1, 5
++    JNZ r1, sal_x
++    LI r1, CA_REG
++    LI r2, ME_SV
++    CALL mt_guardar
++    LD r1, r0, TK_NT
++    ST r1, r0, ME_SV+780
++    LD r1, r0, P_MIS
++    ST r1, r0, ME_SV+781
++    LD r1, r0, MI_N
++    ST r1, r0, ME_SV+782
++    LD r1, r0, TK_NIN
++    ST r1, r0, ME_SV+778
++    ST r1, r0, ME_N
++    LD r2, r0, TK_K
++    ST r2, r0, ME_SV+779
++    MOV r3, r2
++    SLTI r3, 15
++    JNZ r3, oar_1
++    LI r2, 15
++oar_1:
++    ST r2, r0, ME_K
++    LI r5, 0                    ; r5 = ejemplo, r6 = donde esta
++    LI r6, MGEN+4
++oar_e:
++    LI r4, 0
++oar_c:
++    LD r1, r6, 0
++    ADDI r6, 1
++    MOV r2, r4
++    SHLI r2, 4
++    ADD r2, r5
++    LD r3, r0, ME_N
++    SUB r3, r4
++    JZ r3, oar_y
++    ST r1, r2, ME_X
++    ADDI r4, 1
++    JMP oar_c
++oar_y:
++    ST r1, r5, ME_Y
++    ADDI r5, 1
++    LD r1, r0, ME_K
++    SUB r1, r5
++    JNZ r1, oar_e
++    ST r0, r0, ME_Q
++    CALL me_busca
++    JZ r1, oar_si
++    CALL oar_v
++    POP lr
++    RET
++oar_si:
++    LI sp, 0x7FFF               ; (no vuelve)
++    JMP mee_s
++oar_v:                          ; todo como estaba
++    PUSH lr
++    LI r1, CA_REG
++    LI r2, ME_SV
++    CALL mt_volver
++    LD r1, r0, ME_SV+778
++    ST r1, r0, TK_NIN
++    LD r1, r0, ME_SV+779
++    ST r1, r0, TK_K
++    LD r1, r0, ME_SV+780
++    ST r1, r0, TK_NT
++    LD r1, r0, ME_SV+781
++    ST r1, r0, P_MIS
++    LD r1, r0, ME_SV+782
++    ST r1, r0, MI_N
++    POP lr
++    RET
++oar_no:                         ; no era esa: la salida de MG_X es r1 ; un ejemplo mas, y a buscar de nuevo como siempre
++    PUSH r1
++    CALL oar_v
++    POP r1
++    ST r1, r0, TKN
++    LI r1, MG_X
++    LI r2, TKS
++    CALL pq_tres
++    CALL tk_agrega
++    JMP tk_res
++
++me_agrega:                      ; los numeros MG_L (las entradas y la salida): un ejemplo mas
++    LD r5, r0, ME_K
++    LD r4, r0, ME_N
++    LD r1, r4, MG_L
++    ST r1, r5, ME_Y
++mea_l:
++    ADDI r4, -1
++    LD r1, r4, MG_L
++    MOV r2, r4
++    SHLI r2, 4
++    ADD r2, r5
++    ST r1, r2, ME_X
++    JNZ r4, mea_l
++    ADDI r5, 1
++    ST r5, r0, ME_K
++    RET
++me_nuevo:                       ; las entradas MG_X dan r1: un ejemplo mas (si hay 14, se pisa el ultimo)
++    PUSH lr
++    PUSH r1
++    LI r1, MG_X
++    LI r2, MG_L
++    LI r3, 8
++    CALL copiar
++    POP r1
++    LD r4, r0, ME_N
++    ST r1, r4, MG_L
++    LD r1, r0, ME_K
++    SEQI r1, 14
++    LD r2, r0, ME_K
++    SUB r2, r1
++    ST r2, r0, ME_K
++    CALL me_agrega
++    POP lr
++    RET
++me_elige:                       ; entradas para preguntar -> MG_X: lo mayor de cada una, lo menor de cada una, y despues mezcladas
++    LD r7, r0, ME_Q
++    MOV r1, r7
++    ADDI r1, 1
++    ST r1, r0, ME_Q
++    LD r5, r0, ME_N
++mel_i:
++    ADDI r5, -1                 ; r5 = entrada
++    MOV r6, r5
++    SHLI r6, 4
++    ADDI r6, ME_X               ; r6 = sus valores
++    LD r4, r0, ME_K
++    MOV r1, r7
++    SLTI r1, 2
++    JZ r1, mel_m
++    LD r3, r6, 0                ; r3 = el mayor (o el menor)
++mel_l:
++    ADDI r4, -1
++    MOV r1, r6
++    ADD r1, r4
++    LD r1, r1, 0
++    MOV r2, r3
++    SLT r2, r1                  ; r2 = 1: r1 es mayor
++    XOR r2, r7
++    JZ r2, mel_n
++    MOV r3, r1
++mel_n:
++    JNZ r4, mel_l
++    JMP mel_p
++mel_m:                          ; de otro ejemplo cada una
++    MOV r1, r5                  ; (i * i * q + 3 * i + q)
++    MUL r1, r5
++    MUL r1, r7
++    ADD r1, r5
++    ADD r1, r5
++    ADD r1, r5
++    ADD r1, r7
++    MOD r1, r4
++    ADD r1, r6
++    LD r3, r1, 0
++mel_p:
++    ST r3, r5, MG_X
++    JNZ r5, mel_i
++    RET
++me_dice:                        ; escribe MG_X
++    PUSH lr
++    LI r9, 0
++med_l:
++    LD r1, r9, MG_X
++    CALL putn
++    ADDI r9, 1
++    LD r1, r0, ME_N
++    SUB r1, r9
++    JZ r1, sal_x
++    CALL putsp
++    JMP med_l
++
++; ---- las columnas ----------------------------------------------------------
++me_cols:                        ; cada grupo seguido de 1 a 3 entradas, de cada manera
++    PUSH lr
++    ST r0, r0, ME_C
++    ST r0, r0, MG_IN
++    LI r1, 1
++    ST r1, r0, ME_S
++mco_s:
++    LD r1, r0, ME_N
++    LD r2, r0, ME_S
++    SLT r1, r2
++    JNZ r1, sal_x
++    ST r0, r0, ME_I
++mco_i:
++    CALL me_lugar
++    LD r1, r0, ME_C
++    ST r1, r5, ME_R
++    LI r1, 0                    ; clase 0: la entrada, o el producto
++    LI r2, 0
++    CALL me_una
++    ST r0, r0, ME_M
++mco_m:                          ; clase 1: una mision ; 2: una mision por la ultima ; 3: la primera por una mision
++    LD r3, r0, ME_M
++    MOV r4, r3
++    SHLI r4, 4
++    LD r1, r4, MI_DIR
++    JZ r1, mco_n
++    LD r1, r4, MI_DIR+7
++    ANDI r1, 255
++    LD r2, r0, ME_S
++    SUB r2, r1
++    JZ r2, mco_1
++    SEQI r2, 1
++    JZ r2, mco_n
++    LI r1, 2
++    MOV r2, r3
++    CALL me_una
++    LI r1, 3
++    LD r2, r0, ME_M
++    CALL me_una
++    JMP mco_n
++mco_1:
++    LI r1, 1
++    MOV r2, r3
++    CALL me_una
++mco_n:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_M
++    SEQI r1, 16
++    JZ r1, mco_m
++    CALL me_lugar
++    LD r1, r0, ME_C
++    ST r1, r5, ME_RL
++    LD r1, r0, ME_I
++    ADDI r1, 1
++    ST r1, r0, ME_I
++    LD r2, r0, ME_S
++    ADD r2, r1
++    LD r1, r0, ME_N
++    SLT r1, r2
++    JZ r1, mco_i
++    LD r1, r0, ME_S
++    ADDI r1, 1
++    ST r1, r0, ME_S
++    SEQI r1, 4
++    JZ r1, mco_s
++    POP lr
++    RET
++me_lugar:                       ; -> r5 = (largo - 1) * 8 + donde empieza
++    LD r5, r0, ME_S
++    ADDI r5, -1
++    SHLI r5, 3
++    LD r1, r0, ME_I
++    ADD r5, r1
++    RET
++me_una:                         ; la columna ME_C: clase r1, mision r2, del grupo ME_I, ME_S
++    PUSH lr
++    LD r5, r0, ME_C
++    MOV r3, r5
++    SEQI r3, 512
++    JNZ r3, sal_x
++    ST r1, r0, ME_KD
++    MOV r3, r1
++    SHLI r3, 8
++    OR r3, r2
++    LD r4, r0, ME_S
++    SHLI r4, 12
++    OR r3, r4
++    LD r4, r0, ME_I
++    SHLI r4, 16
++    OR r3, r4
++    ST r3, r5, ME_DS
++    JZ r1, mun_0
++    MOV r1, r2
++    CALL me_pone
++mun_0:
++    ST r0, r0, ME_E
++mun_e:                          ; cada ejemplo
++    LD r9, r0, ME_I             ; r9 = la primera entrada, r10 = cuantas van en la cuenta, r11 = la que multiplica (o 16)
++    LD r10, r0, ME_S
++    LD r1, r0, ME_KD
++    JZ r1, mun_p
++    LI r11, 16
++    ADDI r1, -1
++    JZ r1, mun_a
++    ADDI r10, -1
++    MOV r11, r9
++    ADD r11, r10
++    ADDI r1, -1
++    JZ r1, mun_a
++    MOV r11, r9
++    ADDI r9, 1
++mun_a:                          ; sus entradas
++    LI r4, 0
++mun_b:
++    MOV r1, r9
++    ADD r1, r4
++    SHLI r1, 4
++    LD r2, r0, ME_E
++    ADD r1, r2
++    LD r1, r1, ME_X
++    ST r1, r4, PQ_X
++    ADDI r4, 1
++    MOV r1, r4
++    SUB r1, r10
++    JNZ r1, mun_b
++    PUSH r11
++    CALL me_corre
++    POP r11
++    MOV r2, r11
++    SEQI r2, 16
++    JNZ r2, mun_w
++    LI r10, 1
++    MOV r9, r11
++    JMP mun_q
++mun_p:
++    LI r1, 1
++mun_q:                          ; r1 por las r10 entradas que siguen a r9
++    MOV r2, r9
++    SHLI r2, 4
++    LD r3, r0, ME_E
++    ADD r2, r3
++    LD r2, r2, ME_X
++    MUL r1, r2
++    ADDI r9, 1
++    ADDI r10, -1
++    JNZ r10, mun_q
++mun_w:
++    LD r2, r0, ME_C
++    SHLI r2, 4
++    LD r3, r0, ME_E
++    ADD r2, r3
++    ST r1, r2, ME_V
++    ADDI r3, 1
++    ST r3, r0, ME_E
++    LD r1, r0, ME_K
++    SUB r1, r3
++    JNZ r1, mun_e
++    LD r1, r0, ME_C
++    ADDI r1, 1
++    ST r1, r0, ME_C
++    POP lr
++    RET
++
++; ---- la busqueda -------------------------------------------------------------
++me_busca:                       ; -> r1 = 0: la encontro (la cuenta en MG_S, ya leida)
++    PUSH lr
++    LI r4, 0                    ; las que se arruinaron en el disco, afuera
++    ST r0, r0, ME_FI
++mbu_s:
++    PUSH r4
++    MOV r6, r4
++    SHLI r6, 4
++    ADDI r6, MI_DIR
++    ST r4, r0, MI_N
++    LD r1, r6, 0
++    JZ r1, mbu_t
++    CALL mg_sirve
++mbu_t:
++    POP r4
++    ADDI r4, 1
++    MOV r1, r4
++    SEQI r1, 16
++    JZ r1, mbu_s
++    CALL me_rectas
++    CALL me_cols
++    LD r1, r0, CLOCK
++    LIW r2, ME_PAS
++    ADD r1, r2
++    ST r1, r0, ME_TO
++    LD r4, r0, ME_K             ; cuanto cambian las salidas (en bits)
++    LD r2, r0, ME_Y
++    MOV r3, r2
++mbu_y:
++    ADDI r4, -1
++    LD r1, r4, ME_Y
++    MOV r5, r1
++    SLT r5, r2
++    JZ r5, mbu_1
++    MOV r2, r1
++mbu_1:
++    MOV r5, r3
++    SLT r5, r1
++    JZ r5, mbu_2
++    MOV r3, r1
++mbu_2:
++    JNZ r4, mbu_y
++    SUB r3, r2
++    MOV r1, r3
++    CALL cr_bits
++    ST r1, r0, ME_YB
++    ST r0, r0, ME_NG
++    ST r0, r0, ME_OU
++    ST r0, r0, ME_KT
++    LI r1, 9999
++    ST r1, r0, ME_CB
++    LI r4, 8
++mbu_c:
++    ADDI r4, -1
++    LI r1, 1
++    ST r1, r4, ME_CO
++    JNZ r4, mbu_c
++    LD r1, r0, ME_N
++    ST r1, r0, ME_NF
++    ST r0, r0, ME_2
++    ST r0, r0, ME_PA            ; 0: una suma ; si lleva una constante, la primera que aparezca, si no hay una sin
++    CALL me_todas
++    JZ r1, mbu_ok
++    LD r1, r0, ME_CB
++    SEQI r1, 9999
++    JZ r1, mbu_b
++    LI r1, 2                    ; 2: una mision de una suma
++    ST r1, r0, ME_PA
++    ST r0, r0, ME_M
++mbu_m:
++    LD r1, r0, ME_M
++    MOV r4, r1
++    SHLI r4, 4
++    LD r2, r4, MI_DIR
++    JZ r2, mbu_n
++    LD r2, r4, MI_DIR+7
++    ANDI r2, 255
++    SEQI r2, 1
++    JZ r2, mbu_n
++    CALL me_vuelta
++    JNZ r1, mbu_n
++    CALL me_todas
++    JZ r1, mbu_o
++mbu_n:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_M
++    SEQI r1, 16
++    JZ r1, mbu_m
++    CALL me_dos                 ; una mision de dos grupos
++    JZ r1, mbu_ok
++    CALL me_sumay               ; una mision de una suma y otro grupo
++    JZ r1, mbu_ok
++    LI r1, 1                    ; 1: con multiplicadores: la mas barata
++    ST r1, r0, ME_PA
++    LD r1, r0, ME_N
++    SLTI r1, 4
++    JZ r1, mbu_g
++    CALL me_pares               ; (con pocas entradas: las partes pueden usar las mismas)
++mbu_g:
++    LD r1, r0, ME_N
++    ST r1, r0, ME_NF
++    CALL me_todas
++    LD r1, r0, ME_CB
++    SEQI r1, 9999
++    JNZ r1, sal_1
++    JMP mbu_b
++mbu_o:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_OU
++    JMP mbu_ok
++mbu_b:                          ; la mejor de las que tienen multiplicadores
++    LI r1, ME_BS
++    LI r2, ME_NG
++    LI r3, 1
++    CALL copiar
++    LD r1, r0, ME_BS+1
++    ST r1, r0, ME_KT
++    LI r1, ME_BS+2
++    LI r2, ME_GS
++    LI r3, 16
++    CALL copiar
++    LI r1, ME_BS+18
++    LI r2, ME_CO
++    LI r3, 8
++    CALL copiar
++mbu_ok:
++    CALL me_texto
++    ST r0, r0, MG_NO            ; (sin nombre todavia)
++    CALL mc_compila
++    JNZ r1, sal_x
++    ST r0, r0, ME_E             ; y da todos los ejemplos?
++mbu_v:
++    LD r5, r0, ME_N
++mbu_x:
++    ADDI r5, -1
++    MOV r2, r5
++    SHLI r2, 4
++    LD r1, r0, ME_E
++    ADD r2, r1
++    LD r1, r2, ME_X
++    ST r1, r5, MG_X
++    JNZ r5, mbu_x
++    CALL mv_hace
++    LD r3, r0, ME_E
++    LD r2, r3, ME_Y
++    SUB r1, r2
++    JNZ r1, sal_1
++    ADDI r3, 1
++    ST r3, r0, ME_E
++    LD r1, r0, ME_K
++    SUB r1, r3
++    JNZ r1, mbu_v
++    JMP sal_0
++
++me_pone:                        ; instala la mision r1, chica o grande
++    MOV r4, r1
++    SHLI r4, 4
++    LD r2, r4, MI_DIR+7
++    SHRI r2, 8
++    ST r2, r0, ME_F
++    JZ r2, mg_pone
++    ADDI r1, 1
++    LD r2, r0, ME_FI
++    SUB r2, r1
++    JZ r2, ovp_r
++    ST r1, r0, ME_FI
++    PUSH lr
++    ADDI r1, -1
++    ST r1, r0, MI_N
++    LI r1, 1
++    CALL mi_datos
++    LI r1, MI_BUF
++    LI r2, MG_S
++    LI r3, 128
++    CALL copiar
++    ST r0, r0, MG_NO
++    CALL mc_compila
++    JZ r1, sal_x
++    LI r1, 2
++    ST r1, r0, ME_F
++    ST r0, r0, ME_FI
++    POP lr
++    RET
++me_corre:                       ; lo que da, con PQ_X -> r1
++    LD r1, r0, ME_F
++    JZ r1, mg_corre
++    SEQI r1, 2
++    JNZ r1, mco_0
++    LD r1, r0, PQ_X
++    ST r1, r0, MG_X
++    LD r1, r0, PQ_X+1
++    ST r1, r0, MG_X+1
++    LD r1, r0, PQ_X+2
++    ST r1, r0, MG_X+2
++    JMP mv_hace
++mco_0:
++    LI r1, 0
++    RET
++me_rectas:                      ; cada mision: sube siempre igual? -> ME_LI
++    PUSH lr
++    ST r0, r0, ME_M
++mrt_m:
++    LD r1, r0, ME_M
++    ST r0, r1, ME_LI
++    MOV r4, r1
++    SHLI r4, 4
++    LD r2, r4, MI_DIR
++    JZ r2, mrt_n
++    LD r2, r4, MI_DIR+7
++    ANDI r2, 255
++    ST r2, r0, ME_S
++    SLTI r2, 4
++    JZ r2, mrt_n
++    CALL me_pone
++    LI r1, 3
++    CALL mrt_f
++    ST r1, r0, ME_CB            ; lo que da con 3 3 3
++    ST r0, r0, ME_KT            ; la suma de lo que sube cada entrada
++    ST r0, r0, ME_I
++mrt_i:
++    LI r1, 1
++    CALL mrt_d
++    LD r2, r0, ME_KT
++    ADD r2, r1
++    ST r2, r0, ME_KT
++    ST r1, r0, ME_YB
++    LI r1, 7
++    CALL mrt_e
++    JNZ r1, mrt_n
++    LI r1, 40
++    CALL mrt_e
++    JNZ r1, mrt_n
++    LI r1, 300
++    CALL mrt_e
++    JNZ r1, mrt_n
++    LD r1, r0, ME_I
++    ADDI r1, 1
++    ST r1, r0, ME_I
++    LD r2, r0, ME_S
++    SUB r1, r2
++    JNZ r1, mrt_i
++    LI r1, 4                    ; y todas a la vez
++    CALL mrt_f
++    LD r2, r0, ME_CB
++    SUB r1, r2
++    LD r2, r0, ME_KT
++    SUB r1, r2
++    JNZ r1, mrt_n
++    LI r1, 1
++    LD r2, r0, ME_M
++    ST r1, r2, ME_LI
++mrt_n:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_M
++    SEQI r1, 16
++    JZ r1, mrt_m
++    POP lr
++    RET
++mrt_f:                          ; lo que da con todas las entradas en r1
++    ST r1, r0, PQ_X
++    ST r1, r0, PQ_X+1
++    ST r1, r0, PQ_X+2
++    JMP me_corre
++mrt_d:                          ; cuanto sube si la entrada ME_I sube r1
++    PUSH lr
++    LI r2, 3
++    ST r2, r0, PQ_X
++    ST r2, r0, PQ_X+1
++    ST r2, r0, PQ_X+2
++    ADD r1, r2
++    LD r2, r0, ME_I
++    ST r1, r2, PQ_X
++    CALL me_corre
++    LD r2, r0, ME_CB
++    SUB r1, r2
++    POP lr
++    RET
++mrt_e:                          ; con r1 sube r1 veces lo de una? -> r1 = 0
++    PUSH lr
++    PUSH r1
++    CALL mrt_d
++    POP r2
++    LD r3, r0, ME_YB
++    MUL r2, r3
++    SUB r1, r2
++    POP lr
++    RET
++me_rara:                        ; con 1 a 3 entradas (lo de siempre encuentra las rectas): usa alguna mision que no sea una recta? -> r1 = 0 si, o si son mas entradas ;
++    LD r1, r0, ME_N             ;    usa r1 .. r4
++    SLTI r1, 4
++    JZ r1, mra_0
++    LD r4, r0, ME_NG
++mra_l:
++    JZ r4, mra_o
++    ADDI r4, -1
++    LD r1, r4, ME_GC
++    LD r1, r1, ME_DS
++    MOV r2, r1
++    SHRI r2, 8
++    ANDI r2, 15
++    JZ r2, mra_l
++    ANDI r1, 255
++    LD r1, r1, ME_LI
++    JNZ r1, mra_l
++mra_0:
++    LI r1, 0
++    RET
++mra_o:                          ; (la de afuera)
++    LD r1, r0, ME_PA
++    SEQI r1, 2
++    JZ r1, mra_1
++    LD r1, r0, ME_M
++    LD r1, r1, ME_LI
++    RET
++mra_1:
++    LI r1, 1
++    RET
++
++me_todas:                       ; todas las maneras de partir las entradas y de elegir cada columna -> r1 = 0 si una vale (ME_PA 0 y 2)
++    ST r0, r0, ME_LV
++    ST r0, r0, ME_P
++    ST r0, r0, ME_S0
++    ST r0, r0, ME_S1
++me_rec:                         ; el grupo ME_LV
++    PUSH lr
++    LD r1, r0, CLOCK
++    LD r2, r0, ME_TO
++    SLT r1, r2
++    JZ r1, sal_1
++    LI r6, 3                    ; de los grupos mas largos a los mas cortos
++mre_s:
++    LD r7, r0, ME_LV
++    LD r5, r7, ME_P
++    MOV r1, r5
++    ADD r1, r6
++    LD r2, r0, ME_NF
++    SLT r2, r1
++    JNZ r2, mre_n
++    ST r6, r7, ME_GS
++    MOV r4, r6
++    ADDI r4, -1
++    SHLI r4, 3
++    ADD r4, r5
++    LD r8, r4, ME_R
++    LD r9, r4, ME_RL            ; r8 = columna, r9 = hasta
++    LD r2, r0, ME_NF
++    SUB r1, r2
++    JZ r1, mre_h
++mre_c:                          ; faltan entradas: el grupo que sigue
++    MOV r1, r8
++    SUB r1, r9
++    JZ r1, mre_n
++    LD r7, r0, ME_LV
++    ST r8, r7, ME_GC
++    MOV r2, r8
++    SHLI r2, 4
++    LD r1, r7, ME_S0
++    LD r3, r2, ME_V
++    ADD r1, r3
++    ST r1, r7, ME_S0+1
++    LD r1, r7, ME_S1
++    LD r3, r2, ME_V+1
++    ADD r1, r3
++    ST r1, r7, ME_S1+1
++    LD r1, r7, ME_P
++    ADD r1, r6
++    ST r1, r7, ME_P+1
++    ADDI r7, 1
++    ST r7, r0, ME_LV
++    PUSH r6
++    PUSH r8
++    PUSH r9
++    CALL me_rec
++    POP r9
++    POP r8
++    POP r6
++    LD r7, r0, ME_LV
++    ADDI r7, -1
++    ST r7, r0, ME_LV
++    JZ r1, sal_x
++    ADDI r8, 1
++    JMP mre_c
++mre_h:                          ; con este grupo se terminan las entradas: vale?
++    LD r1, r0, ME_PA
++    SEQI r1, 1
++    JNZ r1, mre_m
++    LD r10, r7, ME_S0
++    LD r11, r7, ME_S1
++    LD r1, r0, ME_PA
++    JNZ r1, mre_i
++    LD r12, r0, ME_Y            ; suma: lo que se separan los dos primeros ejemplos
++    LD r13, r0, ME_Y+1
++    SUB r12, r13
++    SUB r12, r10
++    ADD r12, r11                ; tiene que ser V0 - V1
++mre_a:
++    MOV r1, r8
++    SUB r1, r9
++    JZ r1, mre_n
++    MOV r2, r8
++    SHLI r2, 4
++    LD r1, r2, ME_V
++    LD r3, r2, ME_V+1
++    SUB r1, r3
++    SUB r1, r12
++    JZ r1, mre_v
++mre_b:
++    ADDI r8, 1
++    JMP mre_a
++mre_i:                          ; una mision de la suma: entre LO y HI
++    LD r12, r0, ME_LO
++    LD r13, r0, ME_HI
++    SUB r13, r12
++    SUB r12, r10
++mre_j:
++    MOV r1, r8
++    SUB r1, r9
++    JZ r1, mre_n
++    MOV r2, r8
++    SHLI r2, 4
++    LD r1, r2, ME_V
++    SUB r1, r12
++    MOV r3, r13
++    SLT r3, r1
++    JZ r3, mre_v
++    ADDI r8, 1
++    JMP mre_j
++mre_v:                          ; todos los ejemplos
++    ST r8, r7, ME_GC
++    PUSH r6
++    PUSH r7
++    PUSH r8
++    PUSH r9
++    PUSH r12
++    PUSH r13
++    CALL me_vale
++    POP r13
++    POP r12
++    POP r9
++    POP r8
++    POP r7
++    POP r6
++    JNZ r1, mre_w
++    CALL me_rara
++    JNZ r1, mre_w
++    LD r1, r0, ME_PA
++    JNZ r1, sal_0
++    LD r1, r0, ME_KT
++    JZ r1, sal_0
++    LD r1, r0, ME_CB            ; (con una constante: queda anotada la primera, y sigue)
++    SEQI r1, 9999
++    JZ r1, mre_b
++    ST r0, r0, ME_CB
++    PUSH r6
++    PUSH r7
++    LI r1, ME_NG
++    LI r2, ME_BS
++    LI r3, 1
++    CALL copiar
++    LD r1, r0, ME_KT
++    ST r1, r0, ME_BS+1
++    LI r1, ME_GS
++    LI r2, ME_BS+2
++    LI r3, 16
++    CALL copiar
++    LI r1, ME_CO
++    LI r2, ME_BS+18
++    LI r3, 8
++    CALL copiar
++    POP r7
++    POP r6
++    JMP mre_b
++mre_w:
++    LD r1, r0, ME_PA
++    JZ r1, mre_b
++    ADDI r8, 1
++    JMP mre_j
++mre_m:                          ; con multiplicadores: la eliminacion
++    MOV r1, r8
++    SUB r1, r9
++    JZ r1, mre_n
++    ST r8, r7, ME_GC
++    PUSH r6
++    PUSH r7
++    PUSH r8
++    PUSH r9
++    CALL me_elim
++    POP r9
++    POP r8
++    POP r7
++    POP r6
++    ADDI r8, 1
++    JMP mre_m
++mre_n:
++    ADDI r6, -1
++    JNZ r6, mre_s
++    JMP sal_1
++
++me_vale:                        ; los grupos 0 .. ME_LV con las columnas ME_GC: la suma da todos los ejemplos? (ME_PA 0: mas una constante ; 2: entre LO y HI) -> r1 = 0
++    LD r9, r0, ME_LV
++    ADDI r9, 1
++    ST r9, r0, ME_NG
++    LI r8, 0                    ; r8 = ejemplo
++mva_e:
++    LI r5, 0
++    MOV r4, r9
++mva_g:
++    ADDI r4, -1
++    LD r2, r4, ME_GC
++    SHLI r2, 4
++    ADD r2, r8
++    LD r2, r2, ME_V
++    ADD r5, r2
++    JNZ r4, mva_g
++    LD r1, r0, ME_PA
++    JNZ r1, mva_i
++    LD r1, r8, ME_Y
++    SUB r1, r5
++    JNZ r8, mva_1
++    ST r1, r0, ME_KT
++mva_1:
++    LD r2, r0, ME_KT
++    SUB r1, r2
++    JNZ r1, mva_n
++    JMP mva_s
++mva_i:
++    LD r2, r8, ME_LO
++    SUB r5, r2
++    LD r3, r8, ME_HI
++    SUB r3, r2
++    SLT r3, r5
++    JNZ r3, mva_n
++mva_s:
++    ADDI r8, 1
++    LD r1, r0, ME_K
++    SUB r1, r8
++    JNZ r1, mva_e
++    LI r1, 0
++    RET
++mva_n:
++    LI r1, 1
++    RET
++
++me_elim:                        ; los grupos 0 .. ME_LV: la salida es una suma con multiplicadores? la mas barata queda en ME_BS
++    PUSH lr
++    LD r6, r0, ME_LV
++    ADDI r6, 1
++    LD r1, r0, ME_K             ; (sobran 2 ejemplos o mas)
++    ADDI r1, -2
++    SLT r1, r6
++    JNZ r1, sal_x
++    LD r1, r0, ME_K
++    ADDI r1, -3
++    SLT r1, r6
++    JNZ r1, sal_x
++    ST r6, r0, CR_M
++    LI r1, ME_Y
++    ST r1, r6, CR_PT
++mem_p:
++    ADDI r6, -1
++    LD r1, r6, ME_GC
++    SHLI r1, 4
++    LI r2, ME_V
++    ADD r1, r2
++    ST r1, r6, CR_PT
++    JNZ r6, mem_p
++    LD r1, r0, ME_K
++    ST r1, r0, CR_K
++    LI r1, 255
++    ST r1, r0, CR_H1
++    ST r1, r0, CR_H2
++    CALL cr_elim
++    JNZ r1, sal_x
++    LD r1, r0, CR_NB
++    LD r2, r0, CR_M
++    SUB r1, r2
++    JNZ r1, sal_x
++    CALL cr_res
++    JNZ r1, sal_x
++    LD r1, r0, CR_KT            ; lo que cuesta decirla
++    CALL me_mide
++    MOV r8, r1
++    ADDI r8, 13
++    LD r7, r0, CR_M
++mem_c:
++    ADDI r7, -1
++    LD r1, r7, CR_MU
++    JZ r1, sal_x
++    CALL me_mide
++    SHLI r1, 1
++    ADD r8, r1
++    LD r1, r7, CR_MU
++    MOV r2, r1
++    MUL r1, r2
++    SEQI r1, 1
++    JNZ r1, mem_d               ; (1 o -1)
++    LD r1, r7, ME_GC
++    LD r1, r1, ME_DS
++    MOV r2, r1
++    SHRI r2, 8
++    ANDI r2, 15
++    JZ r2, mem_d
++    ANDI r1, 255
++    LD r1, r1, ME_LI
++    JNZ r1, sal_x
++mem_d:
++    JNZ r7, mem_c
++    LD r1, r0, CR_M
++    ST r1, r0, ME_NG
++    CALL me_rara
++    JNZ r1, sal_x
++    LD r1, r0, ME_K             ; contra lo que dicen los ejemplos
++    LD r2, r0, ME_YB
++    MUL r1, r2
++    MOV r2, r8
++    ADDI r2, 10
++    SLT r1, r2
++    JNZ r1, sal_x
++    LD r2, r0, ME_CB
++    MOV r1, r8
++    SLT r1, r2
++    JZ r1, sal_x
++    ST r8, r0, ME_CB
++    LD r1, r0, CR_M
++    ST r1, r0, ME_BS
++    LD r1, r0, CR_KT
++    ST r1, r0, ME_BS+1
++    LI r1, ME_GS
++    LI r2, ME_BS+2
++    LI r3, 16
++    CALL copiar
++    LI r1, CR_MU
++    LI r2, ME_BS+18
++    LI r3, 8
++    CALL copiar
++    POP lr
++    RET
++me_mide:                        ; r1 = un numero con signo -> r1 = bits (1: 0 ; 0: 0)
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, mmi_1
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++    PUSH lr
++    CALL cr_bits
++    ADDI r1, 1
++    POP lr
++    RET
++mmi_1:
++    SHRI r1, 1
++    JMP cr_bits
++
++me_dos:                         ; una mision de dos grupos: y = m(uno, otro) -> r1 = 0 si hay
++    PUSH lr
++    ST r0, r0, ME_M
++mdo_m:
++    LD r1, r0, ME_M
++    MOV r4, r1
++    SHLI r4, 4
++    LD r2, r4, MI_DIR
++    JZ r2, mdo_n
++    LD r2, r4, MI_DIR+7
++    ANDI r2, 255
++    SEQI r2, 2
++    JZ r2, mdo_n
++    CALL me_pone
++    LI r6, 3                    ; r6 = entradas del primero
++mdo_s:
++    LD r5, r0, ME_N
++    SUB r5, r6                  ; r5 = las del otro: de 1 a 3
++    MOV r1, r5
++    ADDI r1, -1
++    SLTI r1, 3
++    JZ r1, mdo_t
++    ST r6, r0, ME_GS
++    ST r5, r0, ME_GS+1
++    MOV r4, r6
++    ADDI r4, -1
++    SHLI r4, 3
++    LD r8, r4, ME_R
++    LD r9, r4, ME_RL            ; r8, r9: columnas del primero
++mdo_a:
++    MOV r1, r8
++    SUB r1, r9
++    JZ r1, mdo_t
++    MOV r4, r5
++    ADDI r4, -1
++    SHLI r4, 3
++    ADD r4, r6
++    LD r10, r4, ME_R
++    LD r11, r4, ME_RL           ; r10, r11: las del otro
++mdo_b:
++    MOV r1, r10
++    SUB r1, r11
++    JZ r1, mdo_c
++    ST r8, r0, ME_GC
++    ST r10, r0, ME_GC+1
++    PUSH r5
++    PUSH r6
++    PUSH r8
++    PUSH r9
++    PUSH r10
++    PUSH r11
++    CALL me_dosv
++    POP r11
++    POP r10
++    POP r9
++    POP r8
++    POP r6
++    POP r5
++    JNZ r1, mdo_x
++    LI r1, 2
++    ST r1, r0, ME_NG
++    CALL me_rara
++    JZ r1, mdo_si
++mdo_x:
++    ADDI r10, 1
++    JMP mdo_b
++mdo_c:
++    ADDI r8, 1
++    JMP mdo_a
++mdo_t:
++    ADDI r6, -1
++    JNZ r6, mdo_s
++mdo_n:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_M
++    SEQI r1, 16
++    JZ r1, mdo_m
++    JMP sal_1
++mdo_si:
++    LD r1, r0, ME_M
++    ADDI r1, 257
++    ST r1, r0, ME_OU
++    LI r1, 2
++    ST r1, r0, ME_NG
++    JMP sal_0
++me_dosv:                        ; la instalada, con las columnas ME_GC y ME_GC+1, da todos los ejemplos? -> r1 = 0
++    PUSH lr
++    ST r0, r0, ME_E
++mdv_e:
++    LD r3, r0, ME_E
++    LD r1, r0, ME_GC
++    SHLI r1, 4
++    ADD r1, r3
++    LD r1, r1, ME_V
++    ST r1, r0, PQ_X
++    LD r1, r0, ME_GC+1
++    SHLI r1, 4
++    ADD r1, r3
++    LD r1, r1, ME_V
++    ST r1, r0, PQ_X+1
++    CALL me_corre
++    LD r3, r0, ME_E
++    LD r2, r3, ME_Y
++    SUB r1, r2
++    JNZ r1, sal_x
++    ADDI r3, 1
++    ST r3, r0, ME_E
++    LD r1, r0, ME_K
++    SUB r1, r3
++    JNZ r1, mdv_e
++    POP lr
++    RET
++
++me_pares:                       ; la salida es una suma, con multiplicadores, de dos columnas cualesquiera que usan todas las entradas? la mas barata queda en ME_BS
++    PUSH lr
++    LI r1, 1
++    ST r1, r0, ME_LV
++    ST r0, r0, ME_GC
++mpa_a:
++    LD r8, r0, ME_GC
++    CALL mpa_m
++    MOV r9, r5
++    ADDI r8, 1
++mpa_b:
++    MOV r1, r8
++    LD r2, r0, ME_C
++    SLT r1, r2
++    JZ r1, mpa_n
++    CALL mpa_m
++    OR r5, r9
++    LI r1, 1
++    LD r2, r0, ME_N
++    SHL r1, r2
++    ADDI r1, -1
++    SUB r1, r5
++    JNZ r1, mpa_s
++    ST r8, r0, ME_GC+1
++    PUSH r9
++    CALL me_elim
++    POP r9
++    LD r8, r0, ME_GC+1
++mpa_s:
++    ADDI r8, 1
++    JMP mpa_b
++mpa_n:
++    LD r1, r0, CLOCK
++    LD r2, r0, ME_TO
++    SLT r1, r2
++    JZ r1, sal_x
++    LD r1, r0, ME_GC
++    ADDI r1, 1
++    ST r1, r0, ME_GC
++    LD r2, r0, ME_C
++    SLT r1, r2
++    JNZ r1, mpa_a
++    POP lr
++    RET
++mpa_m:                          ; -> r5 = las entradas que usa la columna r8 (bits)
++    LD r1, r8, ME_DS
++    MOV r2, r1
++    SHRI r2, 12
++    ANDI r2, 15
++    LI r5, 1
++    SHL r5, r2
++    ADDI r5, -1
++    SHRI r1, 16
++    SHL r5, r1
++    RET
++
++me_sumay:                       ; y = m(una suma, otro grupo) -> r1 = 0 si hay
++    PUSH lr
++    ST r0, r0, ME_M
++msy_m:
++    LD r1, r0, ME_M
++    SHLI r1, 4
++    LD r2, r1, MI_DIR
++    JZ r2, msy_n
++    LD r2, r1, MI_DIR+7
++    ANDI r2, 255
++    SEQI r2, 2
++    JZ r2, msy_n
++    LI r1, 3
++    ST r1, r0, ME_2S
++msy_s:
++    LD r1, r0, ME_N             ; quedan 2 entradas o mas para la suma
++    LD r2, r0, ME_2S
++    SUB r1, r2
++    MOV r2, r1
++    ADDI r2, -2
++    SHRI r2, 31
++    JNZ r2, msy_t
++    ST r1, r0, ME_NF
++    CALL msy_r
++    LD r1, r4, ME_R
++    ADDI r1, 1
++    ST r1, r0, ME_2
++msy_c:
++    CALL msy_r
++    LD r1, r4, ME_RL
++    LD r2, r0, ME_2
++    SLT r1, r2
++    JNZ r1, msy_t
++    LD r1, r0, CLOCK
++    LD r2, r0, ME_TO
++    SLT r1, r2
++    JZ r1, sal_1
++    LD r1, r0, ME_M
++    CALL me_vuelta
++    JNZ r1, msy_u
++    CALL me_todas
++    JZ r1, msy_si
++msy_u:
++    LD r1, r0, ME_2
++    ADDI r1, 1
++    ST r1, r0, ME_2
++    JMP msy_c
++msy_t:
++    LD r1, r0, ME_2S
++    ADDI r1, -1
++    ST r1, r0, ME_2S
++    JNZ r1, msy_s
++msy_n:
++    LD r1, r0, ME_M
++    ADDI r1, 1
++    ST r1, r0, ME_M
++    SEQI r1, 16
++    JZ r1, msy_m
++    ST r0, r0, ME_2
++    JMP sal_1
++msy_r:                          ; -> r4 = el lugar en ME_R del ultimo grupo
++    LD r4, r0, ME_2S
++    ADDI r4, -1
++    SHLI r4, 3
++    LD r1, r0, ME_NF
++    ADD r4, r1
++    RET
++msy_si:                         ; el otro grupo, al final
++    LD r3, r0, ME_NG
++    LD r1, r0, ME_2
++    ADDI r1, -1
++    ST r1, r3, ME_GC
++    LD r1, r0, ME_2S
++    ST r1, r3, ME_GS
++    ADDI r3, 1
++    ST r3, r0, ME_NG
++    LD r1, r0, ME_M
++    ADDI r1, 257
++    ST r1, r0, ME_OU
++    ST r0, r0, ME_2
++    JMP sal_0
++
++me_vuelta:                      ; la mision r1 (si una entrada crece, nunca baja): entre que valores tiene que estar para dar cada salida -> ME_LO, ME_HI ; r1 = 0 si puede
++    PUSH lr
++    CALL me_pone
++    ST r0, r0, ME_E
++    ST r0, r0, ME_KD            ; (bits que dicen los ejemplos)
++mvu_e:
++    LD r4, r0, ME_E
++    LD r1, r0, ME_2             ; (de dos entradas: la otra es esa columna)
++    JZ r1, mvu_1
++    ADDI r1, -1
++    SHLI r1, 4
++    ADD r1, r4
++    LD r1, r1, ME_V
++    ST r1, r0, PQ_X+1
++mvu_1:
++    LD r1, r4, ME_Y
++    CALL me_primero
++    LD r4, r0, ME_E
++    ST r1, r4, ME_LO
++    ST r1, r0, PQ_X
++    CALL me_corre               ; (justo esa?)
++    LD r4, r0, ME_E
++    LD r2, r4, ME_Y
++    SUB r1, r2
++    JNZ r1, sal_x
++    LD r1, r4, ME_Y
++    ADDI r1, 1
++    CALL me_primero
++    LD r4, r0, ME_E
++    ADDI r1, -1
++    ST r1, r4, ME_HI
++    LD r2, r4, ME_LO
++    SUB r1, r2
++    CALL cr_bits
++    LD r2, r0, ME_YB
++    SUB r2, r1
++    LD r1, r0, ME_KD
++    ADD r1, r2
++    ST r1, r0, ME_KD
++    LD r4, r0, ME_E
++    ADDI r4, 1
++    ST r4, r0, ME_E
++    LD r1, r0, ME_K
++    SUB r1, r4
++    JNZ r1, mvu_e
++    LD r1, r0, ME_KD            ; (alcanza para no ser casualidad)
++    SLTI r1, 35
++    POP lr
++    RET
++me_primero:                     ; r1 = una salida -> r1 = la primera entrada (hasta 65535) en que la instalada llega a eso
++    PUSH lr
++    PUSH r1
++    LI r5, 0                    ; r5 = la respuesta, de a un bit
++    LI r6, 32768
++mfv_l:
++    LD r7, sp, 0
++    PUSH r5
++    PUSH r6
++    MOV r1, r5
++    ADD r1, r6
++    ADDI r1, -1
++    ST r1, r0, PQ_X
++    PUSH r7
++    CALL me_corre
++    POP r7
++    POP r6
++    POP r5
++    SLT r1, r7                  ; todavia no llega: la respuesta es mayor
++    JZ r1, mfv_n
++    ADD r5, r6
++mfv_n:
++    SHRI r6, 1
++    JNZ r6, mfv_l
++    POP r1
++    MOV r1, r5
++    POP lr
++    RET
++
++; ---- escribir la cuenta ----------------------------------------------------------
++me_texto:                       ; la que se encontro -> MG_S
++    PUSH lr
++    LI r1, MG_S
++    ST r1, r0, ME_W
++    LD r2, r0, ME_OU
++    JZ r2, mte_0
++    ANDI r2, 255
++    ADDI r2, -1
++    CALL me_nom
++    LI r1, 40
++    CALL me_let
++mte_0:
++    ST r0, r0, ME_LV            ; grupo
++mte_g:
++    LD r7, r0, ME_LV
++    LD r1, r0, ME_OU
++    SHRI r1, 8
++    JZ r1, mte_1
++    LD r1, r0, ME_NG            ; (la mision de afuera tiene dos entradas: la segunda es el ultimo grupo)
++    ADDI r1, -1
++    SUB r1, r7
++    JNZ r1, mte_1
++    LI r1, 44
++    CALL me_let
++    LI r1, 32
++    CALL me_let
++    JMP mte_2
++mte_1:
++    LD r1, r7, ME_CO
++    CALL me_sig
++    MOV r2, r1
++    SEQI r2, 1
++    JNZ r2, mte_2
++    CALL me_num
++    LI r1, 42
++    CALL me_let
++mte_2:                          ; que es
++    LD r7, r0, ME_LV
++    LD r1, r7, ME_GC
++    LD r8, r1, ME_DS
++    MOV r9, r8
++    SHRI r9, 16
++    MOV r10, r8
++    SHRI r10, 12
++    ANDI r10, 15
++    ANDI r8, 4095
++    MOV r2, r8
++    SHRI r2, 8
++    JZ r2, mte_p
++    SEQI r2, 3
++    JZ r2, mte_3
++    CALL mte_l                  ; (la primera por una mision)
++    LI r1, 42
++    CALL me_let
++mte_3:
++    MOV r2, r8
++    ANDI r2, 255
++    CALL me_nom
++    LI r1, 40
++    CALL me_let
++    MOV r2, r8
++    SHRI r2, 8
++    SEQI r2, 2
++    SUB r10, r2                 ; r10 = las que van adentro
++mte_4:
++    CALL mte_l
++    JZ r10, mte_5
++    LI r1, 44
++    CALL me_let
++    LI r1, 32
++    CALL me_let
++    JMP mte_4
++mte_5:
++    LI r1, 41
++    CALL me_let
++    SHRI r8, 8
++    SEQI r8, 2
++    JZ r8, mte_n
++    LI r1, 42
++    CALL me_let
++    LI r10, 1
++    CALL mte_l
++    JMP mte_n
++mte_p:                          ; entradas multiplicadas
++    CALL mte_l
++    JZ r10, mte_n
++    LI r1, 42
++    CALL me_let
++    JMP mte_p
++mte_l:                          ; la entrada r9, que pasa a la que sigue ; una menos en r10
++    MOV r1, r9
++    ADDI r1, 97
++    ADDI r9, 1
++    ADDI r10, -1
++    JMP me_let
++mte_n:
++    LD r7, r0, ME_LV
++    ADDI r7, 1
++    ST r7, r0, ME_LV
++    LD r1, r0, ME_NG
++    SUB r1, r7
++    JNZ r1, mte_g
++    LD r1, r0, ME_OU            ; la constante, o el ) que cierra
++    JZ r1, mte_k
++    LI r1, 41
++    CALL me_let
++    POP lr
++    RET
++mte_k:
++    LD r1, r0, ME_KT
++    JZ r1, sal_x
++    CALL me_sig
++    CALL me_num
++    POP lr
++    RET
++me_sig:                         ; r1 = un numero con signo: escribe " + ", " - " (o nada, o "-", si es lo primero) -> r1 = el numero sin signo
++    PUSH lr
++    MOV r5, r1
++    SHRI r5, 31                 ; r5 = 1: menos
++    JZ r5, msi_1
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++msi_1:
++    PUSH r1
++    LD r2, r0, ME_LV
++    JNZ r2, msi_2
++    JZ r5, msi_3
++    LI r1, 45
++    CALL me_let
++    JMP msi_3
++msi_2:
++    LI r1, 32
++    CALL me_let
++    MOV r1, r5
++    SHLI r1, 1
++    ADDI r1, 43
++    CALL me_let
++    LI r1, 32
++    CALL me_let
++msi_3:
++    POP r1
++    POP lr
++    RET
++me_let:                         ; r1 = una letra mas ; usa r2
++    LD r2, r0, ME_W
++    ST r1, r2, 0
++    ST r0, r2, 1
++    ADDI r2, 1
++    ST r2, r0, ME_W
++    RET
++me_num:                         ; r1 = un numero, en decimal ; usa r1 .. r4
++    PUSH lr
++    LI r4, 0
++mnu_l:
++    MOV r2, r1
++    MODI r2, 10
++    ADDI r2, 48
++    PUSH r2
++    ADDI r4, 1
++    DIVI r1, 10
++    JNZ r1, mnu_l
++mnu_e:
++    POP r1
++    CALL me_let
++    ADDI r4, -1
++    JNZ r4, mnu_e
++    POP lr
++    RET
++me_nom:                         ; el nombre de la mision r2 ; usa r1 .. r6
++    PUSH lr
++    SHLI r2, 4
++    ADDI r2, MI_DIR+1
++    MOV r5, r2
++    LI r6, 0
++mno_l:
++    MOV r1, r6
++    SHRI r1, 2
++    ADD r1, r5
++    LD r1, r1, 0
++    MOV r2, r6
++    ANDI r2, 3
++    SHLI r2, 3
++    SHR r1, r2
++    ANDI r1, 255
++    JZ r1, sal_x
++    CALL me_let
++    ADDI r6, 1
++    JMP mno_l
++
++str_me1:    .str "Lo armo con lo que ya se hacer. Escribi ejemplos: las "
++str_me2:    .str " entradas y la salida (Enter vacio = listo).\n"
++str_me3:    .str "ejemplo "
++str_me4:    .str ": "
++str_me5:    .str "Hacen falta 5 o mas.\n"
++str_me6:    .str "Buscando con que se arma...\n"
++str_me7:    .str "Con estos no me alcanza. Cuanto da con "
++str_me8:    .str "? (n o Enter = no se): "
++str_me9:    .str "No me doy cuenta de como se arma con lo que se hacer. Si lo sabes, escribilo: total = alquiler + luz\n"
++str_mea:    .str "Encontre como se arma:\n   "
++str_mec:    .str "(acerto entradas nuevas: creo que es esta)\n"
++str_med:    .str "(todavia no estoy seguro)\n"
++.tope 0x9E00                    ; (lo que se trae: MG_NS sectores)
++
 +
 +.org 0x6100
 +; =====================================================================
@@ -16672,7 +20295,7 @@
 +.equ PQ_2A,    0x5F16           ; 1 = la regla de ahora ya paso la segunda opinion
 +.equ PQ_MU,    0x5F17           ; 1 = puts no escribe, y ct_duda no pregunta
 +.equ PQ_B,     0x5F18           ; ... cual (3)
-+.equ PQ_S,     0x5F20           ; (segunda opinion) lo que da la regla en las entradas de sondeo (20)
++.equ PQ_S,     0x5AB0           ; (segunda opinion) lo que da la regla en las entradas de sondeo (28) ; tk68: y despues, lo que da la otra (28)
 +
 +pq_ini:                         ; (ya estan los ejemplos escritos)
 +    LI r2, 8
@@ -17193,7 +20816,7 @@
 +    PUSH r1
 +    JNZ r1, pqg_1
 +    CALL cr_ini
-+    LI r1, PQ_S+20
++    LI r1, PQ_S+28
 +    CALL pq_todas
 +    ST r0, r0, SG_NH
 +    CALL pq_opina               ; (y el buscador de columnas, aunque la regla sea de otro metodo)
@@ -17213,7 +20836,7 @@
 +    JZ r3, pqg_r
 +    ADDI r3, -1
 +    LD r1, r3, PQ_S
-+    LD r2, r3, PQ_S+20
++    LD r2, r3, PQ_S+28
 +    SUB r1, r2
 +    JZ r1, pqg_l
 +    MOV r4, r3

@@ -1063,3 +1063,36 @@ Si le enseñaron una cuenta, otra parecida con otros números sale con menos eje
 **Tamaño:** primer bloque 16379 de 16384 palabras (quedan 5); lo nuevo va en lugares libres (sectores 70 a 72, 89 y 95). Toca el arranque: lee 6 sectores más. No cambia lo que se guarda ni la máquina.
 
 El ensamblador acepta `.org dirección, lugar`: código que en el disco va en un lugar y corre en otro. `./probar.sh forma` lo muestra.
+
+## tk68: misiones grandes hechas de misiones chicas (2026-12-30)
+Lo que sabe se junta escribiendo la cuenta con los nombres. Si le falta una parte, la pide y sigue:
+
+    Cuantas entradas tiene tu problema (1, 2 o 3 ; o el nombre de algo que ya se hacer)? total = alquiler + luz
+    Me falta luz. Ensename: Cuantas entradas tiene (1, 2 o 3)? 1
+    ...
+    total = alquiler(a, b) + luz(c)
+    total (entradas: a b c ; Enter = terminar ; no = esta mal): 3 40 100
+       alquiler(3, 40) = 1100 ; luz(100) = 745
+    = 1845
+
+- Cuentas con `+ - * /`, paréntesis, números y letras (`a`, `b`... son los datos): `fiesta = pizzas(a) + torta(a) + 500`, `factura = iva(alquiler + luz)`. Una grande puede ir adentro de otra.
+- **"no"**: pregunta parte por parte, corrige la que falla y vuelve a la grande.
+- **Se da cuenta de que algo cambió** (subió la luz): pregunta si lo de antes sigue igual, y si no, la aprende de nuevo.
+- **Con ejemplos solos**: con 4 a 6 datos (contestar `5`) busca con qué se arma: `y = iva(alquiler(a, b) + luz(c) + d)`. Con 1 a 3 también, cuando lo de siempre no alcanza.
+- Al terminar pregunta **"Otra cosa?"**: no hace falta apagar (Enter = apagar).
+- Pregunta menos: la "segunda opinión" (tk65) comparaba de más, y hacía una pregunta que no hacía falta.
+- En la PC real con teclado español: el `=` (que la BIOS lee como `)`), el `+` y el `-` también valen.
+
+**Medición** (banco AV, escrito antes de implementar; la primera corrida es la ciega):
+| | primera corrida (ciega) | tk68b |
+|---|---|---|
+| 1. 16 cuentas escritas con nombres, sabiendo las partes: al otro día, 5 consultas, todo bien | 16 de 16 | 16 de 16 |
+| 2. 8 a las que les falta una parte o dos: pide justo esas; al otro día, todo bien | 8 de 8 | 8 de 8 |
+| 3. 8 con algo mal (una chica que no mostraba todo, o la cuenta): la corrige usándola; al otro día, 6 consultas, todo bien | 7 de 8 (47 de 48 consultas) | 7 de 8 (47 de 48 consultas) |
+| 4. 14 de 4 a 6 datos, con 7 ejemplos y nada más | 13 bien, 0 mal, 1 nada | 14 bien, 0 mal, 0 nada |
+| 5. 10 que no se arman con lo que sabe (6 al azar): que no diga nada | 10 de 10 | 10 de 10 |
+| 6. 14 mal escritas: lo dice, y lo de antes sigue andando | 14 de 14 | 14 de 14 |
+
+**Memoria:** lo nuevo (3553 palabras) se trae del disco cuando hace falta (sectores 73 a 86, corre en 0x9000). Primer bloque: 16378 de 16384 palabras. No cambia la máquina ni el ensamblador.
+
+`./probar.sh grande`, `./probar.sh cambio` y `./probar.sh armar` lo muestran.

@@ -288,3 +288,11 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - En el banco nuevo (ciego): 27 → 29 de 30 tareas, 7,9 → 6,4 preguntas y la mitad de los pasos; y una parecida a otra que ya sabe, con solo 3 ejemplos, 9 → 11 de 12.
 
 `./probar.sh forma` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk68 (2026-12-30): misiones grandes hechas de misiones chicas
+- `total = alquiler + luz`: junta lo que sabe; si le falta una parte, la pide y sigue; si algo está mal, encuentra cuál y la corrige.
+- Con ejemplos solos (hasta 6 datos) se da cuenta de cómo se arma con lo que ya sabe, y se da cuenta de que algo cambió.
+- Ya no hay que apagar entre una cosa y otra. Y hace menos preguntas.
+- En el banco nuevo (ciego): 16 de 16 cuentas escritas, 8 de 8 con una parte que faltaba, 7 de 8 con algo mal y corregido, y 13 de 14 armadas con ejemplos solos, sin ninguna mal.
+
+`./probar.sh grande`, `cambio` y `armar` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
