@@ -84,11 +84,10 @@ static void cargar(const char *ruta) {
     fclose(f);
 }
 
-static void guardar(const char *ruta) {
-    FILE *f = fopen(ruta, "wb");
-    if (!f) { fprintf(stderr, "no se pudo escribir %s\n", ruta); exit(1); }
-    fwrite(disco, 4, disco_n, f);
-    fclose(f);
+static const char *ruta_disco;
+static void escribir(size_t base) {  /* cada sector va al archivo en el momento, como en el pendrive: lo que se guardo queda, aunque despues se corte con Ctrl-C */
+    FILE *f = fopen(ruta_disco, "r+b");
+    if (!f || fseek(f, (long)base * 4, SEEK_SET) || fwrite(disco + base, 4, SECTOR, f) != SECTOR || fclose(f)) { fprintf(stderr, "no se pudo escribir %s\n", ruta_disco); exit(1); }
 }
 
 static void disco_cmd(uint32_t cmd) {
@@ -105,6 +104,7 @@ static void disco_cmd(uint32_t cmd) {
             disco_n = base + SECTOR;
         }
         for (int i = 0; i < SECTOR; i++) disco[base + i] = mem[(ddir + i) & 0xFFFF];
+        escribir(base);
     }
 }
 
@@ -133,7 +133,7 @@ int main(int argc, char **argv) {
     for (int i = 2; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--max-pasos")) max_pasos = strtoull(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--teclas")) teclas = argv[i + 1];
-    cargar(argv[1]);
+    ruta_disco = argv[1]; cargar(argv[1]);
 
     for (int i = 0; i < SECTOR; i++) mem[i] = (size_t)i < disco_n ? disco[i] : 0;
     uint64_t quedan = max_pasos, antes = 0;       /* pasos que quedan hasta el límite, y los de antes de la última vez que se escribió CLOCK */
@@ -209,7 +209,6 @@ L_ILEGAL:
 fin:
     pasos = antes + N;
     fflush(stdout);
-    guardar(argv[1]);
     if (encendida) printf("\n[MÁQUINA] límite de %llu pasos alcanzado; disco guardado.\n", (unsigned long long)max_pasos);
     return 0;
 }

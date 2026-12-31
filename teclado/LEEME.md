@@ -1,9 +1,9 @@
-# Modo teclado (rama experimental)
+# Modo teclado
 
-Una persona da ejemplos por el teclado y el sistema busca la regla, la prueba y la recuerda entre sesiones.
-Basado en v6.2. No está en main: falta probarlo en una PC real.
+Una persona da ejemplos por el teclado, y el sistema busca la regla, la prueba y la recuerda. Es la versión vigente.
 
-- sistema_teclado/ : kernel (-D TECLADO=1), simulador con teclado, probar.sh. Ver su README.md.
-- teclado_hw_x86/ : capa de teclado para el arranque en PC x86 (boot2.asm, hw.c). Ver su README.md.
-- Las imágenes de arranque (arranque_*.img) no se suben: se generan con build.sh.
-- Con TECLADO=0 el kernel es idéntico a v6.2.
+- `sistema_teclado/`: el kernel, el ensamblador, el simulador y las demostraciones. Empezar por su `README.md`; qué cambió en cada versión, en su `CHANGELOG.md`.
+- `teclado_hw_x86/`: el arranque para una PC (BIOS), desde un pendrive.
+- `prueba_qemu_memoria/`: pruebas de la memoria en QEMU.
+
+Las imágenes (`*.img`) no se suben: se arman con `ensamblador.py` y `build.sh`.
