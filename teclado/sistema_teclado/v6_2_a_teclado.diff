@@ -1,5 +1,5 @@
 --- k_v6_2.asm	2026-12-23 04:12:25.704236097 -0300
-+++ kernel.asm	2026-12-30 18:53:56.885756871 -0300
++++ kernel.asm	2026-12-31 13:03:53.552993225 -0300
 @@ -37,6 +37,15 @@
  ; ---- parámetros ajustables
  .equ NSLOT,         8            ; módulos simultáneos en la cadena
@@ -975,7 +975,7 @@
  lib_elegir:                     ; ruleta según el puntaje -> r1 = índice, o LIB_N si la biblioteca está vacía
      PUSH lr
      LI r2, 0
-@@ -8581,1244 +9186,14246 @@
+@@ -8581,1244 +9186,14247 @@
      SLTI r1, PERS_SECT
      JNZ r1, gd_l
      RET
@@ -9496,6 +9496,7 @@
 +    ST r0, r0, CL_SUB
 +    LD r1, r0, CL_R
 +    JNZ r1, ttd_no              ; no hay E
++ttd_pone:                       ; (aj_tp) CL_LO, CL_HI, CL_V ; lr en la pila
 +    LI r2, NSLOT                ; primer slot libre despues del ultimo activo
 +ttd_s:
 +    ADDI r2, -1
@@ -16275,7 +16276,7 @@
  mi_5: .str "y = x! + x   (bucle + cadena)"
  mi_6: .str "y = 2 * x!   (bucle + cadena)"
  mi_7: .str "y = x! + (1+2+...+x)   (dos bucles combinados)"
-@@ -9836,6 +23443,7 @@
+@@ -9836,6 +23444,7 @@
  mi_19: .str "¿están ordenados de menor a mayor? (4 números)"
  mi_20: .str "suma de los pares hasta x   (condicional dentro de un bucle)"
  .endif
@@ -16283,7 +16284,7 @@
  str_banner: .str "=== SISTEMA AUTÓNOMO (todo corre dentro de la máquina) ===\n"
  str_at:     .str "-- autotest del verificador --\n"
  str_ok:     .str "  [ok]    "
-@@ -9843,6 +23451,7 @@
+@@ -9843,6 +23452,7 @@
  str_flecha: .str " -> "
  str_acept:  .str "aceptado"
  str_rech:   .str "rechazado: "
@@ -16291,7 +16292,7 @@
  str_cnd:    .str "módulo condicional ("
  str_cnd2:   .str " instrucciones, c7 = cond ? A : ..., verificado)"
  str_cel:    .str "  diagnóstico por celda (aciertos en los últimos intentos):"
-@@ -9878,6 +23487,7 @@
+@@ -9878,6 +23488,7 @@
  str_flecha2:.str " -> "
  str_op:     .str " | retoque "
  str_slot2:  .str " | slot "
@@ -16299,7 +16300,7 @@
  str_slot:   .str "   slot "
  str_dp:     .str ": "
  str_a:      .str " -> c"
-@@ -9890,6 +23500,7 @@
+@@ -9890,6 +23501,7 @@
  str_min:    .str "selector: mín("
  str_coma:   .str ", "
  str_a2:     .str ") -> c"
@@ -16307,7 +16308,7 @@
  str_pok:    .str "   [prueba superada]"
  str_r3b:    .str "  soluciones descartadas por fallar la prueba (memorizaban): "
  str_pieza:  .str "   pieza "
-@@ -9912,6 +23523,7 @@
+@@ -9912,6 +23524,7 @@
  str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
  str_niv:    .str "nivel "
  str_acum:   .str "acumulador: c7 "
@@ -16315,7 +16316,7 @@
  .ifnot MODO
  str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
  str_lev2:   .str " palabras"
-@@ -9919,6 +23531,7 @@
+@@ -9919,6 +23532,7 @@
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
  .endif
@@ -16323,7 +16324,7 @@
  str_no:     .str "NO "
  .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
  str_bf1:    .str "bucle filtrado: acc="
-@@ -9940,3 +23553,15266 @@
+@@ -9940,3 +23554,16468 @@
  str_r3:     .str "  propuestas rechazadas por el verificador: "
  str_r4:     .str "  misiones cumplidas: "
  str_r5:     .str "  pesos aprendidos: "
@@ -17520,7 +17521,7 @@
 +    ST r0, r0, PQ_ON
 +    LI r1, str_mi14
 +    CALL puts
-+    JMP tk_pr
++    JMP rt_falla                ; tk71
 +str_mi14:   .str "(con esos todavia no me sale: sigo con la de antes, y me los guardo)\n"
 +
 +pq_reves:                       ; (pq_elige) hay una entrada que en ningun ejemplo es la mas grande, y podria serlo? una asi: ella en lo mayor que se vio, y las
@@ -17870,6 +17871,8 @@
 +    LI r1, 1
 +    ST r1, r0, MI_US
 +    CALL mi_guarda_nom
++    LD r1, r0, RT_ON            ; tk71: (el robot con dos motores cambia de una a otra todo el tiempo: callado)
++    JNZ r1, tk_pr
 +    LI r1, MI_NOM
 +    CALL puts
 +    LI r1, str_mi6
@@ -18059,6 +18062,11 @@
 +str_mi11:   .str "No me queda lugar: olvida alguna (- y el nombre).\n"
 +str_mi12:   .str "[guardada: "
 +str_mi13:   .str "]\n"
++rt_falla:                       ; tk71: (mi_falla) el robot con dos motores: mejor la olvida y la aprende de nuevo (rt_olvida)
++    LD r1, r0, RT_ON
++    JZ r1, tk_pr
++    ST r1, r0, RT_FA
++    JMP tk_pr
 +.tope 0x4400
 +
 +; ===== tk67 (otra parte) =====
@@ -22652,13 +22660,16 @@
 +.equ RB_TAL,   0x5AE8           ; el talon: lo que queda siempre en memoria (tk_linea salta ahi)
 +.equ RB_GUA,   0x9E00           ; lo que tiene que quedar cuando empieza de nuevo sin apagar (ov_rein no lo borra)
 +.equ RB_MAG,   0x524F424F
-+.equ RB_B,     0xBB00           ; (elegir) lo mejor hasta ahora: a cuanto queda, con que, y lo que espera
-+.equ RB_BX,    0xBB01
-+.equ RB_BY,    0xBB03
++.equ RB_OB,    0xBFF1           ; tk71: (elegir) lo que se busca
++.equ RB_B,     0xBFF0           ; (elegir) lo mejor hasta ahora: a cuanto queda, con que, y lo que espera
 +.equ RB_MET,   12               ; (inventado) metas, y en cual cambia el piso
 +.equ RB_CAM,   7
 +.org 0xB400, 0x5700
 +rb_contesta:                    ; (rb_talon) la vuelta de tk_linea, en la pila, dice que se pregunto
++    LD r1, r0, RT_ON            ; tk71
++    JZ r1, rbc_0
++    CALL rt_trae
++rbc_0:
 +    LD r1, sp, 0
 +    LI r2, rb_tab
 +rbc_l:
@@ -22749,6 +22760,8 @@
 +
 +; ---- hacer algo, y mirar que paso -----------------------------------------
 +rb_hace:                        ; la accion RB_X -> RB_D = r1 = cuanto avanzo ; RB_ON = 0 si se cerro la entrada
++    LD r1, r0, RT_ON            ; tk71
++    JNZ r1, rt_hace
 +    PUSH lr
 +rbh_0:
 +    LI r1, str_rb1
@@ -22936,10 +22949,10 @@
 +    JZ r2, rb_eof
 +    LD r2, r0, RB_Y
 +    LI r4, 0                    ; tk70: (si cambio algo, con menos de lo que se tolera al usarla ya se nota)
-+    CALL aj_dif0
++    CALL rt_sig                 ; tk71
 +    JMP rbb_2
 +rb_nombre:                      ; "Como se llama?"
-+    LI r1, str_rb4
++    CALL rt_cual                ; tk71
 +    JMP rb_texto
 +rb_otra:                        ; "Otra cosa?": ya sabe (o no le salio) ; empieza de nuevo sin apagar, y sigue
 +    LIW r1, RB_MAG
@@ -22950,12 +22963,14 @@
 +    CALL copiar
 +    LI r1, RB_PO
 +    LI r2, RB_GUA+21
-+    LI r3, 3
++    LI r3, 16                   ; tk71
 +    CALL copiar
 +    LI r1, str_rb5
 +    JMP rb_texto
 +
 +rb_usar:                        ; usando lo que aprendio: hace lo que eligio, y elige lo que sigue
++    LD r1, r0, RT_ON            ; tk71
++    JNZ r1, rt_usar
 +    LD r1, r0, MI_US
 +    JZ r1, rb_nada              ; ("Probame": nada, ya esta seguro)
 +    LD r1, r0, RB_P
@@ -22996,6 +23011,7 @@
 +    LD r1, r0, RB_AC
 +    SLTI r1, 6
 +    JZ r1, rbu_c
++    ST r2, r0, RB_OB            ; tk71
 +    CALL rb_elige
 +    JZ r1, rbu_a
 +rbu_c:                          ; llego, o mas cerca no puede
@@ -23028,7 +23044,7 @@
 +
 +rb_elige:                       ; da vuelta la regla: la accion que queda mas cerca de lo que falta -> RB_X, RB_Y ; r1 = 0 si alguna mejora
 +    PUSH lr
-+    LD r1, r0, RB_R             ; (no hacer nada queda a RB_R)
++    LD r1, r0, RB_OB            ; (no hacer nada queda a RB_R)
 +    ST r1, r0, RB_B
 +    LI r1, 1
 +    ST r1, r0, PQ_X
@@ -23036,7 +23052,7 @@
 +rbe_l:
 +    CALL pq_corre
 +    MOV r4, r1
-+    LD r2, r0, RB_R
++    LD r2, r0, RB_OB
 +    SUB r1, r2
 +    MOV r3, r1
 +    SHRI r3, 31
@@ -23074,7 +23090,7 @@
 +    SLT r2, r1
 +    JZ r2, rbe_l
 +    LD r1, r0, RB_B
-+    LD r2, r0, RB_R
++    LD r2, r0, RB_OB
 +    SEQ r1, r2
 +    POP lr
 +    RET
@@ -23117,7 +23133,7 @@
 +    CALL copiar
 +    LI r1, RB_GUA+21
 +    LI r2, RB_PO
-+    LI r3, 3
++    LI r3, 16                   ; tk71
 +    CALL copiar
 +    JMP rbi_u
 +rbi_n:
@@ -23134,8 +23150,13 @@
 +    JZ r2, tk_eof
 +    MOV r2, r1
 +    ADDI r2, -1
-+    SLTI r2, 2
++    SLTI r2, 3
 +    JZ r2, rbi_n
++    MOV r2, r1                  ; tk71: dos motores: cada mision tiene una sola perilla
++    SEQI r2, 3
++    ST r2, r0, RT_ON
++    ADD r2, r2
++    SUB r1, r2
 +    ST r1, r0, RB_N
 +    LI r1, str_rbd
 +    CALL puts
@@ -23153,6 +23174,8 @@
 +rbi_u:                          ; ya sabe moverse?
 +    LI r1, 1
 +    ST r1, r0, RB_ON
++    LD r1, r0, RT_ON            ; tk71
++    JNZ r1, rt_empieza
 +    LI r1, str_rb4
 +    CALL rb_pone
 +    CALL mi_lee
@@ -23175,6 +23198,10 @@
 +    LI r1, 1
 +    ST r1, r0, RB_NM
 +    LI r1, str_rbe
++    LD r2, r0, RT_ON            ; tk71
++    JZ r2, rbi_2
++    LI r1, str_rt3
++rbi_2:
 +    CALL puts
 +    LD r1, r0, RB_N
 +    ST r1, r0, TKN
@@ -23184,15 +23211,6 @@
 +    LI r1, str_rbf
 +    CALL puts
 +    JMP tk_pq
-+rb_abs:                         ; r1 -> |r1| ; usa r2
-+    MOV r2, r1
-+    SHRI r2, 31
-+    JZ r2, rba_1
-+    LI r2, 0
-+    SUB r2, r1
-+    MOV r1, r2
-+rba_1:
-+    RET
 +.tope 0xB600
 +.org RB_TAL, 0x5A00             ; (en el disco va primero en esta parte ; rb_empieza lo copia a su lugar)
 +rb_talon:                       ; (tk_linea, con RB_ON) trae el robot, y que conteste
@@ -23636,7 +23654,7 @@
 +str_rb8:    .str ")\n"
 +str_rb9:    .str "(llegue)\n"
 +str_rba:    .str "Meta (Enter = basta): "
-+str_rbc:    .str "Cuantas perillas tengo (1 = fuerza ; 2 = fuerza y tiempo)? "
++str_rbc:    .str "Cuantas perillas tengo (1 = fuerza ; 2 = fuerza y tiempo ; 3 = dos motores)? "
 +str_rbd:    .str "Hasta cuanto llega cada una? "
 +str_rbe:    .str "No se cuanto avanzo con cada fuerza: a probar.\n"
 +str_rbf:    .str "(no me doy cuenta de como me muevo)\n"
@@ -23669,7 +23687,103 @@
 +    SHRI r2, 31
 +    JZ r2, sal_x
 +    JMP sal_0
-+rb_error:                       ; (rb_inventa) r1 = el numero: desde 100, mide con error -> r1 = 1
++rb_abs:                         ; r1 -> |r1| ; usa r2
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, rba_1
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++rba_1:
++    RET
++rt_dice:                        ; "> 20 23 : "
++    ST r1, r0, RT_L
++    ST r2, r0, RT_D
++    PUSH lr
++    LI r1, str_rb1
++    CALL puts
++    LD r1, r0, RT_L
++    CALL putn
++    CALL putsp
++    LD r1, r0, RT_D
++    CALL putn
++    LI r1, str_rb2
++    CALL puts
++    POP lr
++    RET
++rt_dif:                         ; lo que midio (r1) es lo que esperaba (r2)? -> r1 = 0 si ; un dieciseisavo mas o menos no es que algo cambio: lo que falta, lo corrige mirando
++    MOV r3, r1
++    SUB r3, r2
++    MOV r4, r2
++    SHRI r4, 4
++    ADD r3, r4
++    ADD r4, r4
++    SLT r4, r3
++    JNZ r4, aj_dif
++    LI r1, 0
++    RET
++rt_olvida:                      ; no pudo corregirla: la olvida, y la aprende de nuevo de cero (lo que vio antes ya no sirve)
++    ST r0, r0, RT_FA
++    ST r0, r0, MI_CA
++    LI r1, MI_NOM
++    LI r2, MI_T
++    CALL mi_seis
++    CALL mi_busca
++    ST r0, r6, 0
++    LI r1, 2
++    CALL mi_dirs
++    JMP rb_nada
++rt_cual:                        ; tk71: -> r1 = el nombre de lo que esta aprendiendo
++    LI r1, str_rb4
++    LD r2, r0, RT_ON
++    JZ r2, rba_1
++    LD r1, r0, RT_QU
++    LD r1, r1, rt_noms
++    RET
++rt_empieza:                     ; (rbi_u) dos motores
++    CALL rt_trae
++    LD r1, r0, RB_T1            ; (la tabla de parejas llega a 250)
++    SLTI r1, 251
++    JNZ r1, rt_sigue
++    LI r1, 250
++    ST r1, r0, RB_T1
++    JMP rt_sigue
++rt_sig:                         ; (rb_sigue) algo cambio? con dos motores, un dieciseisavo mas o menos no es nada
++    LD r3, r0, RT_ON
++    JZ r3, aj_dif0
++    JMP rt_dif
++rt_trae:                        ; lo de los dos motores (sectores 100 a 103), y la tabla de parejas ; RT_IM: le piden un ejemplo, o cuanto da con otro?
++    PUSH lr
++    LD r1, sp, 1
++    MOV r2, r1
++    LI r3, rb_s1
++    SEQ r1, r3
++    LI r3, rb_s3
++    SEQ r2, r3
++    OR r1, r2
++    ST r1, r0, RT_IM
++    LI r1, 1
++    LI r2, 100
++    LI r3, 0xB900
++    LI r4, 3
++    CALL mi_disco
++    LI r2, 103
++    LI r3, 0xBE00
++    LI r4, 1
++    CALL mi_disco
++    LI r2, RT_TS
++    LI r3, RT_T
++    LI r4, 1
++    CALL mi_disco
++    POP lr
++    RET
++rb_error:                       ; (rb_inventa) r1 = el numero: desde 100, mide con error -> r1 = 1 ; tk71: desde 200, dos motores
++    MOV r2, r1
++    SLTI r2, 200
++    JNZ r2, rbye_1
++    CALL rt_trae
++    JMP rt_inventa
++rbye_1:
 +    SLTI r1, 100
 +    XORI r1, 1
 +    ADD r1, r1
@@ -23753,8 +23867,1056 @@
 +    LD r2, r0, RB_ON
 +    JZ r2, rb_eof
 +    JMP rb_da
-+str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado ; desde 100, mide con error): "
++str_rbb:    .str "Soy un robot: pruebo, miro cuanto avanzo, y aprendo solo.\nMundo (Enter = de verdad, me decis vos cuanto avance ; un numero = uno inventado ; desde 100, mide con error ; desde 200, dos motores en un cuarto): "
 +.tope 0xB900
++
++; =====================================================================
++;  tk71: UN ROBOT CON DOS MOTORES, EN UN CUARTO.  Son tres misiones de una entrada, y cada una se aprende (como siempre: rb_*) cuando hace falta:
++;     derecha   = el motor izquierdo solo: fuerza -> grados que dobla
++;     izquierda = el derecho solo
++;     adelante  = los dos: fuerza del izquierdo -> pasos.  La del derecho sale de las otras dos, sin probar: la que doblaria lo mismo para el otro lado
++;     La marca se la dan una vez (a que distancia y hacia donde) ; despues lleva la cuenta el: donde esta y hacia donde mira, con lo que avanzo y lo que doblo.
++;  Si al ir adelante se tuerce, prueba cada rueda sola: la que cambio, la aprende de nuevo.
++;     Se trae del disco (sectores 100 a 102, y la tabla de parejas, 137) a 0xB900, y solo con dos motores.
++; =====================================================================
++.equ RT_K,     0xEFF1           ; (RB_MA) pasos que avanza por cada grado que dobla con un motor solo, * 256
++.equ RT_TM,    0xEFF2           ; (RB_LA) hasta donde llega cada motor
++.equ RT_UL,    0x5E0E           ; (RB_R) la ultima que quiso aprender + 1
++.equ RT_FA,    0xEFF0           ; (RB_PO) 1 = quiso corregir la que esta usando, y no le salio
++.equ RT_ON,    0xEFF4           ; 1 = dos motores
++.equ RT_QU,    0xEFF5           ; lo que esta aprendiendo o usando: 0 = adelante ; 1 = derecha ; 2 = izquierda
++.equ RT_X,     0xEFF6           ; donde esta (pasos * 16), y hacia donde mira (grados)
++.equ RT_Y,     0xEFF7
++.equ RT_H,     0xEFF8
++.equ RT_MX,    0xEFF9           ; donde esta la marca
++.equ RT_MY,    0xEFFA
++.equ RT_RD,    0xEFFB           ; a esto o menos (pasos * 16), llego
++.equ RT_RE,    0xEFFC           ; se torcio: 1 = falta probar la derecha y la izquierda ; 2 = la izquierda
++.equ RT_FX,    0xEFFD           ; con que fuerza se torcio
++.equ RT_NG,    0xEFFE           ; metas que lleva
++.equ RT_YA,    0xEFFF           ; en esta meta: 1 = ya reviso ; 2 = girando no mejora: adelante
++.equ RT_T,     0xBC00           ; (sector 137) por cada fuerza del izquierdo: con cual va derecho el otro, y (arriba) cuantos grados doblaria solo ; [0] = hasta donde hay pareja ; [254] = 1: adelante salio de esta tabla ; [255] = RT_K
++.equ RT_TS,    137
++.equ RT_I,     0xBD00           ; (rt_par) grados por cada fuerza del derecho
++.equ RT_L,     0xBFE0           ; la accion, y lo que midio
++.equ RT_D,     0xBFE1
++.equ RT_AV,    0xBFE2
++.equ RT_GI,    0xBFE3
++.equ RT_IZ,    0xBFE4           ; 1 = para la izquierda
++.equ RT_S,     0xBFE5           ; (rt_giro) donde estaba (3), y lo mejor: a cuanto queda, con que, y lo que espera
++.equ RT_BL,    0xBFE8
++.equ RT_BX,    0xBFE9
++.equ RT_BM,    0xBFEA
++.equ RT_P,     0xBFEB
++.equ RT_IM,    0xBFEC           ; 1 = le piden un ejemplo, o cuanto da con otro (no si esta bien)
++.org 0xB900, 0x6400
++; ---- donde esta -------------------------------------------------------------
++rt_sen:                         ; r1 = medios grados -> r1 = seno * 4096 (con signo ; la cuenta de Bhaskara: erra menos de 2 por mil) ; usa r2, r3, r4
++    MODI r1, 720
++    MOV r4, r1
++    SLTI r4, 360
++    JNZ r4, rts_1
++    ADDI r1, -360
++rts_1:
++    LI r2, 360
++    SUB r2, r1
++    MUL r2, r1
++    MOV r1, r2
++    SHLI r1, 14
++    LIW r3, 162000
++    SUB r3, r2
++    DIV r1, r3
++    JNZ r4, rts_2
++rt_neg:
++    LI r2, 0
++    SUB r2, r1
++    MOV r1, r2
++rts_2:
++    RET
++rt_des:                         ; r1 (con signo) / 4096
++    LIW r2, 0x80000000
++    ADD r1, r2
++    SHRI r1, 12
++    LIW r2, 0x80000
++    SUB r1, r2
++    RET
++rt_anda:                        ; avanzo RT_AV y doblo RT_GI (RT_IZ = 1: a la izquierda), en arco: donde queda
++    PUSH lr
++    LD r10, r0, RT_AV           ; r10 = en linea recta, * 16
++    LD r11, r0, RT_GI
++    SHLI r10, 4
++    JZ r11, rtn_1
++    MOV r1, r11
++    CALL rt_sen
++    LD r10, r0, RT_AV
++    MULI r10, 47                ; (16 * 360 / (pi * 4096) = 47 / 105)
++    MULI r11, 105
++    MUL r10, r1
++    MOV r2, r10
++    SHRI r2, 31
++    JZ r2, rtn_0
++    LI r2, 0
++    SUB r2, r10
++    DIV r2, r11
++    LI r10, 0
++    SUB r10, r2
++    JMP rtn_1
++rtn_0:
++    DIV r10, r11
++rtn_1:
++    LD r9, r0, RT_GI
++    LD r1, r0, RT_IZ
++    JZ r1, rtn_2
++    LI r1, 7200
++    SUB r1, r9
++    MOV r9, r1
++rtn_2:
++    LD r8, r0, RT_H
++    MOV r7, r8                  ; r7 = para donde fue, en medios grados
++    ADD r7, r7
++    ADD r7, r9
++    ADD r8, r9
++    MODI r8, 360
++    ST r8, r0, RT_H
++    MOV r1, r7
++    CALL rt_sen
++    MUL r1, r10
++    CALL rt_des
++    LD r2, r0, RT_X
++    ADD r1, r2
++    ST r1, r0, RT_X
++    MOV r1, r7
++    ADDI r1, 180
++    CALL rt_sen
++    MUL r1, r10
++    CALL rt_des
++    LD r2, r0, RT_Y
++    ADD r1, r2
++    ST r1, r0, RT_Y
++    POP lr
++    RET
++rt_lado:                        ; donde queda la marca: r8 = para adelante (con signo) ; r7 = para el costado, y r6 = 1 si es la izquierda (pasos * 16)
++    PUSH lr
++    LD r1, r0, RT_H
++    ADD r1, r1
++    MOV r11, r1
++    CALL rt_sen
++    MOV r9, r1
++    MOV r1, r11
++    ADDI r1, 180
++    CALL rt_sen
++    MOV r10, r1
++    LD r7, r0, RT_MX
++    LD r1, r0, RT_X
++    SUB r7, r1
++    LD r8, r0, RT_MY
++    LD r1, r0, RT_Y
++    SUB r8, r1
++    MOV r1, r7                  ; adelante = dx * sen + dy * cos ; al costado = dx * cos - dy * sen
++    MUL r1, r9
++    MOV r2, r8
++    MUL r2, r10
++    ADD r1, r2
++    MUL r7, r10
++    MUL r8, r9
++    SUB r7, r8
++    CALL rt_des
++    MOV r8, r1
++    MOV r1, r7
++    CALL rt_des
++    MOV r6, r1
++    SHRI r6, 31
++    CALL rb_abs
++    MOV r7, r1
++    POP lr
++    RET
++rt_cuad:                        ; (despues de rt_lado) r1 = la distancia al cuadrado, en cuartos de paso
++    MOV r1, r8
++    PUSH lr
++    CALL rb_abs
++    POP lr
++    SHRI r1, 2
++    MUL r1, r1
++    MOV r2, r7
++    SHRI r2, 2
++    MUL r2, r2
++    ADD r1, r2
++    RET
++rt_dist:                        ; r1 = la distancia en pasos
++    PUSH lr
++    CALL rt_lado
++    CALL rt_cuad
++    SHRI r1, 4
++    LI r2, 0
++rtd_l:
++    ADDI r2, 1
++    MOV r3, r2
++    MUL r3, r3
++    SLT r3, r1
++    JNZ r3, rtd_l
++    MOV r1, r2
++    POP lr
++    RET
++rt_pone:                        ; la marca, a r7 pasos * 16 y hacia r8 grados ; y desde donde vale como llegar: un decimo (algo menos), y no menos de 9 pasos
++    PUSH lr
++    LD r1, r0, RT_H
++    ADD r8, r1
++    ADD r8, r8
++    MOV r1, r8
++    CALL rt_sen
++    MUL r1, r7
++    CALL rt_des
++    LD r2, r0, RT_X
++    ADD r1, r2
++    ST r1, r0, RT_MX
++    MOV r1, r8
++    ADDI r1, 180
++    CALL rt_sen
++    MUL r1, r7
++    CALL rt_des
++    LD r2, r0, RT_Y
++    ADD r1, r2
++    ST r1, r0, RT_MY
++    MOV r1, r7
++    POP lr
++rt_radio:                       ; (r1 = pasos * 16)
++    MULI r1, 23
++    SHRI r1, 8
++    MOV r2, r1
++    SLTI r2, 144
++    JZ r2, rtr_1
++    LI r1, 144
++rtr_1:
++    ST r1, r0, RT_RD
++    RET
++
++; ---- hacer algo, y mirar que paso -------------------------------------------
++rt_accion:                      ; r1 = el motor izquierdo, r2 = el derecho -> RT_AV, RT_GI, y donde quedo ; RB_ON = 0 si se cerro la entrada
++    PUSH lr
++rta_0:
++    CALL rt_dice
++    LD r1, r0, RB_W
++    JNZ r1, rta_w
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, sal_x
++    SEQI r7, 2                  ; (dos numeros: cuanto avanzo, y cuanto doblo)
++    JNZ r7, rta_4
++    LD r1, r0, RT_L
++    LD r2, r0, RT_D
++    JMP rta_0
++rta_4:
++    LD r1, r0, TKN
++    LD r2, r0, TKN+1
++    JMP rta_1
++rta_w:
++    CALL rt_mundo
++    PUSH r1
++    PUSH r2
++    CALL putn
++    CALL putsp
++    LD r1, sp, 0
++    CALL putn
++    CALL putnl
++    POP r2
++    POP r1
++rta_1:
++    ST r1, r0, RT_AV
++    LD r3, r0, RT_D             ; con uno solo ya se sabe para donde ; con los dos, 350 es 10 a la izquierda
++    JZ r3, rta_d
++    LD r3, r0, RT_L
++    JZ r3, rta_i
++    LI r3, 180
++    SLT r3, r2
++    JZ r3, rta_2
++    LI r3, 360
++    SUB r3, r2
++    MOV r2, r3
++    LI r3, 1
++    JMP rta_2
++rta_d:
++    LI r3, 0
++    JMP rta_3
++rta_i:
++    LI r3, 1
++rta_3:
++    LD r4, r0, RT_K             ; (cuanto avanza por grado: de los giros grandes, que son los que mejor lo dicen)
++    SEQI r4, 0
++    XORI r4, 1
++    SHLI r4, 6
++    ADDI r4, 20
++    MOV r5, r2
++    SLT r5, r4
++    JNZ r5, rta_2
++    SHLI r1, 8
++    DIV r1, r2
++    ST r1, r0, RT_K
++rta_2:
++    ST r3, r0, RT_IZ
++    ST r2, r0, RT_GI
++    CALL rt_anda
++    POP lr
++    RET
++rt_hace:                        ; (rb_hace) la fuerza RB_X en lo que esta haciendo -> RB_D = r1 = cuantos grados doblo, o cuanto avanzo
++    PUSH lr
++    LD r1, r0, RB_X             ; (con 0 no hace falta probar)
++    JZ r1, rth_f
++    LD r1, r0, RT_QU
++    JNZ r1, rth_1
++    LD r1, r0, RB_X             ; adelante: lo que hace cada motor solo se suma: para los ejemplos no hace falta probar, ya lo sabe
++    LD r2, r1, RT_T
++    ANDI r2, 255
++    LD r3, r0, RT_K
++    LD r4, r0, RT_IM
++    MUL r4, r3
++    LD r3, r0, RB_TR            ; (si asi no le salio, la segunda vez prueba de verdad)
++    XORI r3, 1
++    MUL r4, r3
++    JZ r4, rth_5
++    CALL rt_dice
++    LD r1, r0, RB_X
++    LD r1, r1, RT_T
++    SHRI r1, 8
++    LD r2, r0, RT_K
++    MUL r1, r2
++    ADDI r1, 64
++    SHRI r1, 7
++    PUSH r1
++    CALL putn
++    LI r1, str_rt4
++    CALL puts
++    POP r1
++    JMP rth_f
++rth_5:
++    LD r1, r0, MI_US            ; aprendiendo a ir adelante: si la marca quedo atras, primero se da vuelta (si no, se va cada vez mas lejos)
++    JNZ r1, rth_0
++    CALL rt_lado
++    SHRI r8, 31
++    JZ r8, rth_0
++    MOV r1, r6
++    CALL rt_giro
++    LD r1, r0, RT_BX
++    LD r2, r0, RT_P
++    JZ r2, rth_v
++    LD r2, r1, RT_T
++    ANDI r2, 255
++    LI r1, 0
++rth_v:
++    CALL rt_accion
++    LD r1, r0, RB_ON
++    JZ r1, sal_x
++rth_0:
++    LD r1, r0, RB_X
++    LD r2, r1, RT_T
++    ANDI r2, 255
++    CALL rt_accion
++    LD r1, r0, RT_AV
++    JMP rth_f
++rth_1:
++    LD r2, r0, RB_X
++    SEQI r1, 1
++    JZ r1, rth_2
++    MOV r1, r2
++    LI r2, 0
++rth_2:
++    CALL rt_accion
++    LD r1, r0, RT_GI
++rth_f:
++    ST r1, r0, RB_D
++    POP lr
++    RET
++rt_giro:                        ; doblando a la derecha (r1 = 0) o a la izquierda (1), con que fuerza queda la marca mas de frente, contando el arco -> RT_BX, RT_BM ; RT_BL = r1 = a cuanto
++    PUSH lr
++    ST r1, r0, RT_P
++    LI r1, RT_X
++    LI r2, RT_S
++    LI r3, 3
++    CALL copiar
++    LIW r1, 0x7FFFFFFF
++    ST r1, r0, RT_BL
++    LI r1, 1
++rtg_l:
++    ST r1, r0, PQ_X
++    LD r2, r0, RT_QU            ; (con la regla ; o, si esta aprendiendo a ir adelante, con la tabla)
++    JZ r2, rtg_t
++    CALL pq_corre
++    JMP rtg_1
++rtg_t:
++    LD r1, r1, RT_T
++    SHRI r1, 8
++rtg_1:
++    ST r1, r0, RT_GI
++    LD r2, r0, RT_K
++    MUL r1, r2
++    SHRI r1, 8
++    ST r1, r0, RT_AV
++    LD r1, r0, RT_P
++    ST r1, r0, RT_IZ
++    CALL rt_anda
++    CALL rt_lado
++    MOV r1, r8
++    SHRI r1, 31
++    JZ r1, rtg_2
++    LIW r7, 0x100000            ; (de espaldas, solo si no hay otra: la que la deja menos atras)
++    SUB r7, r8
++rtg_2:
++    LI r1, RT_S
++    LI r2, RT_X
++    LI r3, 3
++    CALL copiar
++    LD r2, r0, RT_BL
++    MOV r1, r7
++    SLT r1, r2
++    JZ r1, rtg_3
++    ST r7, r0, RT_BL
++    LD r1, r0, PQ_X
++    ST r1, r0, RT_BX
++    LD r1, r0, RT_GI
++    ST r1, r0, RT_BM
++rtg_3:
++    LD r1, r0, PQ_X
++    ADDI r1, 1
++    LD r2, r0, RT_TM
++    SLT r2, r1
++    JZ r2, rtg_l
++    LD r1, r0, RT_BL
++    POP lr
++    RET
++
++; ---- que hace falta ahora ---------------------------------------------------
++rt_que:                         ; -> r1 = 0 adelante ; 1 derecha ; 2 izquierda ; 3 = no hay mas metas
++    PUSH lr
++rtq_0:
++    LD r1, r0, RB_GO
++    JNZ r1, rtq_1
++    CALL rt_meta
++    JNZ r1, rtq_0
++    LI r1, 3
++    POP lr
++    RET
++rtq_1:
++    LD r1, r0, RT_RE
++    JNZ r1, sal_x
++    CALL rt_lado
++    CALL rt_cuad
++    LD r3, r0, RT_RD            ; llego?
++    MOV r2, r3
++    SHRI r2, 2
++    MUL r2, r2
++    SLT r2, r1
++    JZ r2, rtq_l
++    LD r1, r0, RB_AC
++    SLTI r1, 14
++    JZ r1, rtq_n
++    MOV r1, r8
++    SHRI r1, 31
++    JNZ r1, rtq_g               ; atras
++    MOV r2, r3                  ; de frente: al costado, a lo sumo 3 cuartos de eso
++    SHRI r2, 2
++    SUB r3, r2
++    SLT r3, r7
++    LD r2, r0, RT_YA
++    SHRI r2, 1
++    XORI r2, 1
++    AND r3, r2
++    JZ r3, rtq_a
++rtq_g:
++    MOV r1, r6
++    ADDI r1, 1
++    POP lr
++    RET
++rtq_a:                          ; adelante: hace falta saber doblar para los dos lados
++    LI r1, 1
++    CALL rt_sabe
++    JZ r1, sal_1
++    LI r1, 2
++    CALL rt_sabe
++    XORI r1, 1
++    ADD r1, r1
++    POP lr
++    RET
++rtq_l:                          ; llego
++    LI r1, str_rt6
++    JMP rtq_f
++rtq_n:                          ; mas cerca no puede
++    LI r1, str_rb7
++rtq_f:
++    ST r0, r0, RB_GO
++    CALL puts
++    CALL rt_dist
++    CALL putn
++    LI r1, str_rb8
++    CALL puts
++    JMP rtq_0
++rt_nom:                         ; r1 = cual -> su nombre
++    LD r1, r1, rt_noms
++    RET
++rt_noms:    .word str_rt0, str_rt1, str_rt2
++rt_sabe:                        ; r1 = cual -> r1 = 1 si ya la sabe ; (MI_N queda como estaba)
++    PUSH lr
++    LD r2, r0, MI_N
++    PUSH r2
++    CALL rt_nom
++    CALL rb_pone
++    CALL mi_lee
++    CALL mi_busca
++    POP r2
++    ST r2, r0, MI_N
++    POP lr
++    RET
++rt_meta:                        ; -> r1 = 1 y la marca puesta ; 0 = no hay mas
++    PUSH lr
++    ST r0, r0, CLOCK
++    ST r0, r0, RB_AC
++    ST r0, r0, RT_YA
++    LD r1, r0, RT_NG
++    ADDI r1, 1
++    ST r1, r0, RT_NG
++    LD r2, r0, RB_W
++    JNZ r2, rt_marca
++rtm_0:
++    LI r1, str_rt5
++    CALL puts
++    CALL rb_lee
++    LD r2, r0, RB_ON
++    JZ r2, sal_0
++    JZ r7, sal_0
++    SEQI r7, 2
++    JZ r7, rtm_0
++    MOV r7, r1
++    SHLI r7, 4
++    LD r8, r0, TKN+1
++    CALL rt_pone
++rtm_1:
++    LI r1, 1
++    ST r1, r0, RB_GO
++    POP lr
++    RET
++
++rt_usar:                        ; (rb_usar) usando una de las tres: hace lo que eligio, y elige lo que sigue
++    LD r1, r0, MI_US
++    JZ r1, rb_nada
++    LD r1, r0, RB_P
++    JZ r1, rtu_m
++    ST r0, r0, RB_P
++    CALL rt_hace
++    LD r2, r0, RB_ON
++    JZ r2, rb_eof
++    LD r2, r0, RB_AC
++    ADDI r2, 1
++    ST r2, r0, RB_AC
++    LD r3, r0, RT_YA
++    ANDI r3, 1
++    ST r3, r0, RT_YA
++    LD r1, r0, RT_QU
++    JNZ r1, rtu_1
++    LD r1, r0, RB_X             ; adelante: se torcio (mas de 5 grados y un doceavo de lo que dobla cada rueda), o no avanzo lo que esperaba?
++    ST r1, r0, RT_FX
++    LD r2, r1, RT_T
++    SHRI r2, 8
++    DIVI r2, 12
++    ADDI r2, 5
++    LD r4, r0, RT_GI
++    SLT r2, r4
++    PUSH r2
++    LD r1, r0, RB_D
++    LD r2, r0, RB_Y
++    CALL rt_dif
++    POP r2
++    LD r3, r0, RT_YA
++    ANDI r3, 1
++    JNZ r3, rtu_7
++    OR r1, r2
++    JZ r1, rtu_m
++    LI r1, 1                    ; primero, cada rueda (una vez por meta)
++    ST r1, r0, RT_RE
++    ST r1, r0, RT_YA
++    LI r1, str_rt9
++    CALL puts
++    JMP rtu_m
++rtu_1:
++    LD r1, r0, RT_RE            ; (esta ya la reviso)
++    SEQI r1, 1
++    ADD r1, r1
++    ST r1, r0, RT_RE
++    LD r1, r0, RB_D
++    LD r2, r0, RB_Y
++    CALL rt_dif
++    JZ r1, rtu_m
++    ST r0, r0, RT_T+254         ; (cambio una rueda: ir adelante hay que sacarlo de nuevo)
++    CALL rt_graba
++rtu_n:
++    LI r1, str_rb6              ; no paso lo que esperaba
++    JMP rb_texto
++rtu_7:
++    JZ r1, rtu_m
++    JMP rtu_n
++rtu_m:
++    LD r1, r0, RT_FA
++    JNZ r1, rt_olvida
++    CALL rt_que
++    MOV r2, r1
++    SEQI r2, 3
++    JZ r2, rtu_3
++    ST r0, r0, RB_ON
++    JMP rb_nada
++rtu_3:
++    LD r2, r0, RT_QU
++    ST r1, r0, RT_QU
++    SUB r2, r1
++    JZ r2, rtu_4
++    CALL rt_sabe                ; otra: si todavia no la sabe, o si esta cambio (hay que guardarla), termina, y empieza de nuevo sin apagar
++    LD r2, r0, MI_CA
++    SEQI r2, 0
++    AND r1, r2
++    JZ r1, rb_nada
++    POP lr                      ; (tk_linea, mi_linea)
++    POP lr
++    JMP rt_va
++rtu_4:
++    CALL rt_fuerza
++    JZ r1, rtu_5
++    LD r1, r0, RT_QU            ; ninguna mejora: doblando, que siga adelante ; adelante, hasta aca llego
++    JZ r1, rtu_6
++    LD r1, r0, RT_YA
++    ORI r1, 2
++    ST r1, r0, RT_YA
++    JMP rtu_m
++rtu_6:
++    LD r1, r0, RB_AC            ; (la marca muy cerca, y al costado: se aleja un poco, y vuelve)
++    SLTI r1, 8
++    JZ r1, rtu_8
++    LD r1, r0, RB_T1
++    SHRI r1, 1
++    CALL rtf_3
++    JMP rtu_5
++rtu_8:
++    LI r1, 99
++    ST r1, r0, RB_AC
++    JMP rtu_m
++rtu_5:
++    LI r1, 1
++    ST r1, r0, RB_P
++    ST r0, r0, TK_LEN
++    LD r1, r0, RB_X
++    CALL rb_num
++    JMP rb_fin
++rt_fuerza:                      ; (despues de rt_que) con que fuerza -> RB_X, RB_Y ; r1 = 0 si alguna mejora
++    PUSH lr
++    LD r1, r0, RT_QU
++    LD r2, r0, RT_RE
++    JZ r2, rtf_1
++    LD r2, r0, RT_FX            ; revisando: la misma con que se torcio
++    SEQI r1, 1
++    JNZ r1, rtf_0
++    LD r2, r2, RT_T
++    ANDI r2, 255
++rtf_0:
++    MOV r1, r2
++    CALL rtf_3
++    JMP sal_0
++rtf_3:                          ; r1 = la fuerza
++    PUSH lr
++    ST r1, r0, RB_X
++    ST r1, r0, PQ_X
++    CALL pq_corre
++    ST r1, r0, RB_Y
++    POP lr
++    RET
++rtf_1:
++    JNZ r1, rtf_2
++    CALL rt_lado
++    SHRI r8, 4
++    ST r8, r0, RB_OB
++    POP lr
++    JMP rb_elige
++rtf_2:
++    CALL rt_lado
++    PUSH r7
++    PUSH r8
++    MOV r1, r6
++    CALL rt_giro
++    LD r2, r0, RT_BX
++    ST r2, r0, RB_X
++    LD r2, r0, RT_BM
++    ST r2, r0, RB_Y
++    POP r8
++    POP r7
++    SHRI r8, 31                 ; (si estaba de espaldas, cualquiera que la deje de frente ; si no, tiene que mejorar al menos un cuarto)
++    JNZ r8, sal_0
++    MOV r2, r7
++    SHRI r2, 2
++    SUB r7, r2
++    SLT r1, r7
++    XORI r1, 1
++    POP lr
++    RET
++
++rt_sigue:                       ; (rb_empieza) a seguir, o a empezar
++    LD r1, r0, RT_TM
++    JNZ r1, rts_s
++    LD r1, r0, RB_T1
++    ST r1, r0, RT_TM
++    LD r1, r0, RT_T+255         ; (lo que avanza por grado: se guarda con la tabla)
++    ST r1, r0, RT_K
++rts_s:
++    CALL rt_que
++    ST r1, r0, RT_QU
++    SEQI r1, 3
++    JZ r1, rt_va
++    ST r0, r0, RB_ON
++    JMP tk_pq
++rt_va:                          ; la mision RT_QU: si la sabe, a usarla ; si no, a aprenderla
++    CALL mg_trae                ; (por si una busqueda piso lo de tk68: si lo guardado esta roto, vuelve a la primera pregunta)
++    LD r1, r0, RT_TM
++    ST r1, r0, RB_T1
++    LI r7, 1
++    LD r1, r0, RT_QU
++    JNZ r1, rtv_1
++    LD r7, r0, RT_T+254         ; adelante: es de cuando las ruedas andaban asi?
++    PUSH r7
++    LI r1, 1
++    ST r1, r0, RT_T+254
++    CALL rt_par
++    POP r7
++rtv_1:
++    PUSH r7
++    LD r1, r0, RT_QU
++    CALL rt_nom
++    CALL rb_pone
++    CALL mi_lee
++    CALL mi_busca
++    POP r7
++    JZ r1, rtv_2
++    JZ r7, rtv_4                ; (no: la olvida)
++    ST r0, r0, RB_NM
++    ST r0, r0, RB_TR
++    JMP mi_usa
++rtv_4:
++    ST r0, r6, 0
++    LI r1, 2
++    CALL mi_dirs
++rtv_2:
++    LD r1, r0, RT_QU            ; (si es otra que la de la ultima vez, es la primera vez que prueba)
++    ADDI r1, 1
++    LD r2, r0, RT_UL
++    ST r1, r0, RT_UL
++    SUB r2, r1
++    JZ r2, rtv_3
++    ST r0, r0, RB_NM
++    ST r0, r0, RB_TR
++rtv_3:
++    CALL rt_cual
++    CALL puts
++    JMP rbi_a
++rt_par:                         ; con cual del otro motor va derecho: la que lo haria doblar lo mismo para el otro lado.  No prueba nada: sale de lo que ya sabe
++    PUSH lr
++    LI r1, 2
++    LI r2, RT_I
++    CALL rt_tabla
++    LI r1, 1
++    LI r2, RT_T
++    CALL rt_tabla
++    LI r9, 0                    ; r9 = la fuerza del izquierdo ; r12 = hasta donde hay pareja
++    LI r12, 0
++rtp_l:
++    ADDI r9, 1
++    LD r8, r9, RT_T
++    LIW r6, 0x7FFFFFFF
++    LI r5, 0
++rtp_r:
++    LD r1, r5, RT_I
++    SUB r1, r8
++    CALL rb_abs
++    MOV r2, r1
++    SLT r2, r6
++    JZ r2, rtp_n
++    MOV r6, r1
++    MOV r7, r5
++rtp_n:
++    ADDI r5, 1
++    LD r1, r0, RT_TM
++    SLT r1, r5
++    JZ r1, rtp_r
++    MOV r1, r8
++    SHRI r1, 5
++    ADDI r1, 2
++    SLT r1, r6
++    JNZ r1, rtp_k
++    MOV r12, r9
++rtp_k:
++    SHLI r8, 8
++    OR r8, r7
++    ST r8, r9, RT_T
++    LD r1, r0, RT_TM
++    SUB r1, r9
++    JNZ r1, rtp_l
++    ST r12, r0, RT_T
++    ST r12, r0, RB_T1
++    LD r1, r0, RT_K
++    ST r1, r0, RT_T+255
++    POP lr
++rt_graba:                       ; la tabla, al disco
++    LI r1, 2
++    LI r2, RT_TS
++    LI r3, RT_T
++    LI r4, 1
++    JMP mi_disco
++str_rt0:    .str "adelante"
++str_rt1:    .str "derecha"
++str_rt2:    .str "izquierda"
++str_rt3:    .str ": no se cuanto con cada fuerza.  A probar.\n"
++str_rt4:    .str " (calculado)\n"
++str_rt5:    .str "Meta: a que distancia, y hacia donde (grados: 0 = adelante ; 90 = derecha ; 270 = izquierda ; Enter = basta): "
++str_rt6:    .str "(llegue: quede a "
++str_rt9:    .str "(no me salio: pruebo cada rueda)\n"
++.tope 0xBC00
++
++; ---- tk71: el cuarto inventado (sector 103), y otras cosas del robot con dos motores ---------------------------------
++.org 0xBE00, 0x6700
++rt_mundo:                       ; (rt_accion) lo que pasa de verdad con RT_L y RT_D -> r1 = cuanto avanza, r2 = cuanto dobla ; es lo unico que lee los numeros del mundo
++    PUSH lr
++    LD r1, r0, RT_L
++    LI r7, RB_WK
++    CALL rt_rueda
++    PUSH r1
++    LD r1, r0, RT_D
++    LI r7, RB_WC
++    CALL rt_rueda
++    POP r2                      ; r2 = lo que anda la rueda izquierda, r1 = la derecha
++    MOV r3, r2
++    ADD r3, r1
++    SHRI r3, 1
++    SUB r2, r1
++    MOV r4, r2
++    SHRI r4, 31
++    JZ r4, rtw_1
++    LI r1, 0
++    SUB r1, r2
++    MOV r2, r1
++rtw_1:
++    MULI r2, 3                  ; un grado y medio por paso de diferencia
++    SHRI r2, 1
++    LD r5, r0, RT_L
++    JZ r5, rtw_2
++    LD r5, r0, RT_D
++    JZ r5, rtw_2
++    JZ r4, rtw_2
++    JZ r2, rtw_2
++    LI r1, 360                  ; (con los dos: a la izquierda, 360 menos)
++    SUB r1, r2
++    MOV r2, r1
++rtw_2:
++    MOV r1, r3
++    POP lr
++    RET
++rt_rueda:                       ; r1 = fuerza, r7 = donde estan k y el roce -> cuantos pasos anda ; y patina un poco (1 o 2 por ciento)
++    LD r2, r7, 0
++    MUL r1, r2
++    LD r2, r7, 1
++    MOV r3, r1
++    SLT r3, r2
++    JNZ r3, rtw_0
++    SUB r1, r2
++    SHRI r1, 3
++    MOV r5, r1
++    PUSH lr
++    CALL rb_azar
++    POP lr
++    MOV r2, r5
++    SHRI r2, 5
++    ADDI r2, 1
++    MOD r1, r2
++    ADD r1, r5
++    SHRI r2, 1
++    SUB r1, r2
++    RET
++rtw_0:
++    LI r1, 0
++    RET
++rt_inventa:                     ; (rb_inventa: numero 200 o mas) dos motores parecidos, y en el medio del cuarto
++    LI r1, 1
++    ST r1, r0, RT_ON
++    ST r1, r0, RB_N
++    ST r1, r0, RB_W
++    LI r1, 60
++    ST r1, r0, RB_T1
++    CALL rb_azar
++    MODI r1, 12
++    ADDI r1, 15
++    ST r1, r0, RB_WK
++    CALL rb_azar
++    MODI r1, 9
++    ADDI r1, -4
++    LD r2, r0, RB_WK
++    ADD r1, r2
++    ST r1, r0, RB_WC
++    CALL rb_azar
++    MODI r1, 90
++    ST r1, r0, RB_WR
++    CALL rb_azar
++    MODI r1, 90
++    ST r1, r0, RB_WJ
++    LI r1, 7680
++    ST r1, r0, RT_X
++    SHRI r1, 1
++    ST r1, r0, RT_Y
++    JMP rbi_u
++rt_marca:                       ; (rt_meta ; r1 = cual) una marca al azar en el cuarto
++    MOV r2, r1
++    SEQI r2, RB_CAM
++    JZ r2, rtk_1
++    CALL rb_azar
++    ANDI r1, 2
++    LD r2, r1, RB_WK
++    ADDI r2, 5
++    ST r2, r1, RB_WK
++    LI r1, str_rt7
++    CALL puts
++    LD r1, r0, RT_NG
++rtk_1:
++    SLTI r1, RB_MET+1
++    JZ r1, sal_x
++rtk_2:
++    CALL rb_azar
++    MODI r1, 860
++    ADDI r1, 50
++    SHLI r1, 4
++    ST r1, r0, RT_MX
++    CALL rb_azar
++    MODI r1, 400
++    ADDI r1, 40
++    SHLI r1, 4
++    ST r1, r0, RT_MY
++    CALL rt_dist
++    MOV r2, r1
++    SLTI r2, 60
++    JNZ r2, rtk_2
++    PUSH r1
++    SHLI r1, 4
++    CALL rt_radio
++    LI r1, str_rbh
++    CALL puts
++    POP r1
++    CALL putn
++    LI r1, str_rt8
++    CALL puts
++    CALL rt_dibuja
++    JMP rtm_1
++rt_dibuja:                      ; el cuarto visto de arriba (960 x 480 pasos): R mira para ^ > v <
++    PUSH lr
++    LI r3, RT_X
++    CALL rt_celda
++    MOV r5, r1
++    LI r3, RT_MX
++    CALL rt_celda
++    MOV r6, r1
++    LI r9, 13
++rtj_f:
++    LI r8, 0
++rtj_c:
++    LI r1, 45
++    MOV r2, r9
++    SEQI r2, 13
++    JNZ r2, rtj_p
++    JZ r9, rtj_p
++    LI r1, 124
++    JZ r8, rtj_p
++    MOV r2, r8
++    SEQI r2, 61
++    JNZ r2, rtj_p
++    LI r1, 32
++    MOV r3, r9
++    SHLI r3, 6
++    ADD r3, r8
++    MOV r2, r3
++    SUB r2, r6
++    JNZ r2, rtj_1
++    LI r1, 77
++rtj_1:
++    SUB r3, r5
++    JNZ r3, rtj_p
++    LD r1, r0, RT_H
++    ADDI r1, 45
++    MODI r1, 360
++    DIVI r1, 90
++    LD r1, r1, rtj_t
++rtj_p:
++    CALL putc
++    ADDI r8, 1
++    MOV r2, r8
++    SEQI r2, 62
++    JZ r2, rtj_c
++    CALL putnl
++    ADDI r9, -1
++    MOV r2, r9
++    ADDI r2, 1
++    JNZ r2, rtj_f
++    POP lr
++    RET
++rtj_t:      .word 94, 62, 118, 60
++rt_celda:                       ; r3 = donde estan x, y -> r1 = renglon (1 a 12) * 64 + columna (1 a 60) ; afuera del cuarto, el borde
++    LD r1, r3, 0
++    MOV r2, r1
++    SHRI r2, 31
++    JZ r2, rtc_1
++    LI r1, 0
++rtc_1:
++    SHRI r1, 8
++    MOV r2, r1
++    SLTI r2, 60
++    JNZ r2, rtc_2
++    LI r1, 59
++rtc_2:
++    LD r2, r3, 1
++    MOV r4, r2
++    SHRI r4, 31
++    JZ r4, rtc_3
++    LI r2, 0
++rtc_3:
++    DIVI r2, 640
++    MOV r4, r2
++    SLTI r4, 12
++    JNZ r4, rtc_4
++    LI r2, 11
++rtc_4:
++    SHLI r2, 6
++    ADD r1, r2
++    ADDI r1, 65
++    RET
++rt_tabla:                       ; r1 = cual de las misiones, r2 = donde: lo que da con cada fuerza
++    PUSH lr
++    ST r2, r0, RT_P
++    CALL rt_nom
++    CALL rb_pone
++    CALL mi_lee
++    CALL mi_busca
++    LI r1, 1
++    CALL mi_datos
++    LI r1, CA_REG
++    LI r2, MI_BUF
++    CALL mt_volver
++    LI r1, 1
++    ST r1, r0, TK_NIN
++    LI r1, NMIS
++    ST r1, r0, P_MIS
++    ST r0, r0, PQ_X
++rtt_l:
++    CALL pq_corre
++    LD r2, r0, PQ_X
++    LD r3, r0, RT_P
++    ADD r3, r2
++    ST r1, r3, 0
++    ADDI r2, 1
++    ST r2, r0, PQ_X
++    LD r1, r0, RT_TM
++    SLT r1, r2
++    JZ r1, rtt_l
++    POP lr
++    RET
++str_rt7:    .str "(le cambiaron una rueda, y no le avisan)\n"
++str_rt8:    .str " pasos\n"
++.tope 0xBF00
 +
 +; =====================================================================
 +;  tk70: MEDIR CON ERROR.  Si ninguna regla da justo con todos los ejemplos, quiza son medidas: busca la cuenta mas sencilla que pasa a T o menos de
@@ -24112,6 +25274,14 @@
 +    JMP aju_f
 +aju_t:
 +    LD r1, r0, AJ_M
++    LD r2, r0, AJ_N             ; tk71: si alguno dio 0, o la recta empieza por debajo, hace falta tambien el piso
++    LD r3, r0, TK_K
++    SLT r2, r3
++    LD r3, r0, AJ_R
++    LIW r4, AJ_CE
++    SLT r3, r4
++    OR r2, r3
++    JNZ r2, aj_tp
 +    ST r1, r7, 6
 +    LI r2, SI_MN
 +    JMP aju_s
@@ -24741,6 +25911,36 @@
 +    ST r1, r0, AJ_SY
 +    JMP sal_1
 +
++aj_tp:                          ; tk71: (aju_t ; r1 = el tope) y = min(max(recta, 0), tope): un motor que tarda en arrancar, y llega hasta ahi
++    ST r1, r0, CL_HI
++    ST r0, r0, CL_LO
++    LI r1, MGEN
++    LI r2, CZ_MG
++    LI r3, 96
++    CALL copiar
++    CALL td_limpiar
++    LI r1, SI_B
++    CALL si_cb
++    CALL fr_code
++    JNZ r1, sal_0
++    LI r1, CH+7
++    LI r2, 0
++    CALL si_cie
++    JNZ r1, sal_0
++    LI r1, 3
++    ST r1, r0, CL_V
++    CALL aj_tq
++    JNZ r1, sal_0
++    LI r1, 7
++    ST r1, r0, DR_SHOW
++    LI r1, FR_B
++    LI r3, 7
++    LI r5, 12
++    JMP aju_f
++aj_tq:                          ; (el corte doble de tk48, despues de la recta)
++    PUSH lr
++    JMP ttd_pone
++
 +aj_dice:                        ; (aj_mas ; lr en la pila) usando una que se midio con error: cuanto puede errar lo que da
 +    LI r1, str_aj4
 +    CALL puts
@@ -24803,7 +26003,8 @@
 +pq_ini:                         ; (ya estan los ejemplos escritos)
 +    LD r2, r0, MI_US            ; tk70: (corrigiendo una que ya sabia, como era)
 +    JNZ r2, pqi_0
-+    ST r0, r0, AJ_T
++    LD r1, r0, RT_ON            ; tk71: (el robot con dos motores ya sabe que son medidas)
++    ST r1, r0, AJ_T
 +    ST r0, r0, AJ_NO
 +pqi_0:
 +    LI r2, 8
@@ -30948,6 +32149,8 @@
 +    ST r1, r0, PE_NUE
 +pr_nuevo:                       ; (sin regla) el problema queda pendiente, y sigue probando -> r1 = 0 si salio
 +    PUSH lr
++    LD r1, r0, RT_ON            ; tk71: (con dos motores no se queda pensando: prueba de nuevo)
++    JNZ r1, sal_x
 +    LD r1, r0, TK_K
 +    SLTI r1, 8
 +    JNZ r1, sal_x

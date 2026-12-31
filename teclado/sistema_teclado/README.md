@@ -1158,3 +1158,33 @@ Hasta ahora una regla tenía que dar justo con todos los ejemplos. Si son medida
 **Memoria:** lo nuevo (1056 palabras) se trae del disco cuando se usa (sectores 64, 68 y 92 a 94). Primer bloque: 16382 de 16384 palabras. No cambia la máquina, el ensamblador, ni el formato de lo que se guarda.
 
 `./probar.sh vela` y `./probar.sh robot3` lo muestran.
+
+## tk71: un robot con dos motores, en un cuarto (2026-12-31)
+Contestando `3` a "¿cuántas perillas?" (o con un mundo inventado desde el 200), el robot tiene dos ruedas, cada una con su motor, y no son iguales. Aprende solo tres misiones chicas, y cada una recién cuando le hace falta:
+
+| misión | acción | qué aprende |
+|---|---|---|
+| `derecha` | el motor izquierdo solo | fuerza → grados |
+| `izquierda` | el motor derecho solo | fuerza → grados |
+| `adelante` | los dos | fuerza → pasos |
+
+- Ir derecho no lo prueba: lo saca de las otras dos (lo que hace cada motor se suma), y después lo comprueba.
+- La marca se la dicen una sola vez, con distancia y grados. Desde ahí lleva la cuenta él de dónde quedó.
+- Si algo no sale como esperaba, prueba cada rueda sola, y aprende de nuevo la que cambió.
+
+**Medición** (banco AY, escrito antes de implementar; todas corridas ciegas):
+
+| 24 cuartos por semilla | llegó | después del cambio | otro día | acciones en la primera meta (aprende todo) | por meta, las otras siete | por meta después del cambio (las últimas cuatro) | en total (tanteando) |
+|---|---|---|---|---|---|---|---|
+| semilla 1 | 191 de 192 | 190 de 192 | 96 de 96 | 27,0 | 3,0 | 6,0 (3,2) | 2311 (3736) |
+| semilla 2 | 192 de 192 | 190 de 192 | 96 de 96 | 25,0 | 2,9 | 6,0 (3,3) | 2237 (3745) |
+| semilla 3 | 188 de 192 | 189 de 192 | 96 de 96 | 26,0 | 3,2 | 6,4 (3,1) | 2388 (3732) |
+| semilla 4 | 189 de 192 | 191 de 192 | 96 de 96 | 27,0 | 3,0 | 6,6 (2,9) | 2427 (3586) |
+| semilla 5 | 190 de 192 | 190 de 192 | 96 de 96 | 28,7 | 3,2 | 6,5 (3,1) | 2465 (3613) |
+| **las cinco** | 950 de 960 | 950 de 960 | 480 de 480 | 26,7 | 3,1 | 6,3 (3,1) | 11828 (18412) |
+
+**El ajuste con error** ahora también encuentra un motor que tarda en arrancar y además tiene un tope: `y = min(max(5*a/2 - 23, 0), 94)`.
+
+**Memoria:** lo nuevo (1005 palabras) se trae del disco cuando se usa (sectores 100 a 103); la tabla de parejas se guarda en el 137. Primer bloque: 16382 de 16384 palabras. No cambia la máquina ni el ensamblador.
+
+`./probar.sh robot4` y `./probar.sh cuarto` lo muestran.

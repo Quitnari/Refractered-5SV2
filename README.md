@@ -310,3 +310,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - El verificador dejaba pasar un bucle que no termina. Arreglado, y agregado a la autoprueba.
 
 `./probar.sh vela` y `robot3` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk71 (2026-12-31): un robot con dos motores, en un cuarto
+- Aprende solo a girar para cada lado y a ir derecho (los motores no son iguales), cada cosa cuando le hace falta, y va a donde le digan llevando la cuenta de dónde está.
+- Banco nuevo (ciego, 120 cuartos): llegó a 2380 de 2400 metas, contando las de después de que le cambiaran una rueda sin avisar; una vez que aprendió, unas 3 acciones por meta (probando a ciegas, unas 10).
+- Si cambia una rueda, se da cuenta de cuál es y la aprende de nuevo.
+
+`./probar.sh robot4` y `cuarto` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
