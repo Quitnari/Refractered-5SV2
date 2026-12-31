@@ -317,3 +317,10 @@ El disco no cambia de tamaño y los discos viejos sirven. `./probar.sh larga` lo
 - Si cambia una rueda, se da cuenta de cuál es y la aprende de nuevo.
 
 `./probar.sh robot4` y `cuarto` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.
+
+### tk72 (2026-12-31): cosas que se hacen con una lista
+- El total, el promedio, cuántos pasan de 6, las horas extra: se le dan unas listas con lo que tiene que dar, y encuentra la cuenta. No las trae hechas: las arma combinando piezas, y las verifica antes de correrlas.
+- Semillas ciegas: 178 de 200, y 5 equivocadas con cosas al azar (con una tabla de 21 cuentas fijas: 93 de 200, y 9 equivocadas).
+- El programa ahora sigue detrás de lo que se guarda: para actualizar un pendrive sin borrar lo aprendido hacen falta dos `dd` (están en el README de `sistema_teclado`).
+
+`./probar.sh lista` lo muestra. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/README.md`.

@@ -653,6 +653,9 @@ verificar:
     SLTI r3, 17                 ; máximo 16 instrucciones (un sector)
     JZ r3, v_e1
     LI r9, 0
+.if TECLADO
+    ST r0, r0, V_LIS            ; tk72: cuantas veces lee la lista
+.endif
 v_lazo:
     MOV r3, r9
     SLT r3, r11
@@ -721,7 +724,18 @@ v_c4:
     MOV r3, r7
     SLTI r3, 8
     JZ r3, v_e5
+.if TECLADO
+    JZ r8, v_c5
+    SEQI r4, LI_A-1             ; tk72: o  LD rd, contador, LI_A-1  adentro del bucle: el contador va de 1 a 15, y la lista esta de LI_A a LI_A+14
+    JZ r4, v_e5
+    LD r3, r0, V_LIS            ;    (la segunda pasada mira que sea el contador, y que este adentro)
+    ADDI r3, 1
+    ST r3, r0, V_LIS
+    JMP v_sig
+v_c5:
+.else
     JNZ r8, v_e5
+.endif
     MOV r3, r4
     SLTI r3, CH
     JNZ r3, v_e5
@@ -828,6 +842,21 @@ v2_b:
     MOV r1, r2
     SEQI r1, 1
     SEQI r2, 5
+.if TECLADO
+    JZ r2, v2_bl
+    MOV r2, r3                  ; tk72: una lectura: si es de la lista, con el contador
+    SHRI r2, 16
+    ANDI r2, 15
+    JZ r2, v2_br
+    SUB r2, r8
+    JNZ r2, v_e5
+    LD r2, r0, V_LIS
+    ADDI r2, -1
+    ST r2, r0, V_LIS
+v2_br:
+    LI r2, 1
+v2_bl:
+.endif
     OR r1, r2
     JZ r1, v2_bn
     SHRI r3, 20
@@ -883,6 +912,10 @@ v2_sig:
     ADDI r9, 1
     JMP v2_l
 v2_fin:
+.if TECLADO
+    LD r4, r0, V_LIS            ; tk72: leyo la lista afuera del bucle
+    JNZ r4, v_e5
+.endif
     MOV r4, r10
     ADD r4, r11
     LD r4, r4, -1
@@ -975,7 +1008,9 @@ at_fin:
     RET
 
 .if TECLADO
-.equ N_TESTS, 23
+.equ N_TESTS, 26
+.equ V_LIS,    VARS+250         ; tk72
+.equ LI_A,     0xC7F0           ; tk72: la lista que miran los modulos: 15 numeros
 .else
 .equ N_TESTS, 22
 .endif
@@ -1008,6 +1043,9 @@ TESTS:                          ; dirección, nº instr., código esperado, nomb
     .word t_bguarda2, t_bguarda2_f-t_bguarda2, 8, n_bguarda2
 .if TECLADO
     .word t_bresta, t_bresta_f-t_bresta, 8, n_bresta   ; tk70
+    .word t_lis, t_lis_f-t_lis, 0, n_lis   ; tk72
+    .word t_lisf, t_lisf_f-t_lisf, 5, n_lisf
+    .word t_lisr, t_lisr_f-t_lisr, 5, n_lisr
 .endif
 
 t_ok:
@@ -1212,18 +1250,6 @@ t_bguarda2_m:
     RET
 t_bguarda2_f:
 .if TECLADO
-t_bresta:                       ; tk70: un salto adentro del bucle cae justo en el JNZ: se saltea la resta
-    ANDI r3, 15
-    JZ r3, t_bresta_x
-t_bresta_h:
-    JMP t_bresta_n
-    ADDI r3, -1
-t_bresta_n:
-    JNZ r3, t_bresta_h
-t_bresta_x:
-    RET
-t_bresta_f:
-n_bresta:   .str "bucle que se saltea la resta"
 at_final:                       ; (tiene que ser 256 o menos)
 .org at_volver
 .endif
@@ -6398,6 +6424,9 @@ SUMA_T: .word OP_ANDI, 1, OP_SEQI, 0, OP_SEQI, 1, OP_SEQI, 2, OP_SEQI, 3, OP_SLT
 .endif
 
 .ifnot MODO
+.if TECLADO
+.seccion VER, 0xD000, 0xCC00     ; tk72: (sectores 204 a 212) lo que muestra una regla: se trae cuando hace falta (tk_ver)
+.endif
 imprimir_lev:                   ; (continúa dentro de imprimir_modulo) módulo armado por el levantamiento
 .if TECLADO
     CALL si_leer                ; tk47: ¿es un si/entonces (td_cond1, td_cond2, enum_cond)? -> se muestra legible
@@ -6414,6 +6443,9 @@ imprimir_lev:                   ; (continúa dentro de imprimir_modulo) módulo 
     CALL putnl
     POP lr
     RET
+.if TECLADO
+.fin_seccion
+.endif
 .endif
 
 .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
@@ -10014,6 +10046,3518 @@ tk_eof:
 CA_REG:     .word P_EST, 160, MGEN, 96, DR_M1, 12, TK_MET, 1, LG_HIT, 1, TK_H2, 1, FR_V, 16, LP_V, 31, PC0, 5, DQ_I, 5, Q3_M0, 7
             .word CZ_ON, CZ_TAM, MP_S, MP_TAM, CR_ON, 1, CR_BE, 32, CR_SX, 1, TK_H3, 1, 0
 
+tk_ver:                         ; tk72: muestra la regla instalada: la seccion VER se trae del disco (0xD000..: tablas de una busqueda ; aca ya termino)
+    PUSH lr
+    LI r1, 1
+    LI r2, VER_SEC
+    LI r3, 0xD000
+    LI r4, 9
+    CALL mi_disco
+    POP lr
+    JMP tk_ver0
+.equ VER_SEC,  204
+.seccion VER
+.tope 0xD900
+.fin_seccion
+
+t_bresta:                       ; tk70: un salto adentro del bucle cae justo en el JNZ: se saltea la resta
+    ANDI r3, 15
+    JZ r3, t_bresta_x
+t_bresta_h:
+    JMP t_bresta_n
+    ADDI r3, -1
+t_bresta_n:
+    JNZ r3, t_bresta_h
+t_bresta_x:
+    RET
+t_bresta_f:
+n_bresta:   .str "bucle que se saltea la resta"
+t_lis:                          ; tk72: la suma de una lista
+    LI r1, 0
+    LD r3, r0, CH
+    ANDI r3, 15
+    JZ r3, t_lis_x
+t_lis_l:
+    LD r2, r3, LI_A-1
+    ADD r1, r2
+    ADDI r3, -1
+    JNZ r3, t_lis_l
+t_lis_x:
+    ST r1, r0, CH+7
+    RET
+t_lis_f:
+t_lisf:                         ; ... leyendola afuera del bucle: el numero de adelante podria ser cualquiera
+    LD r3, r0, CH
+    LD r2, r3, LI_A-1
+    ST r2, r0, CH+7
+    RET
+t_lisf_f:
+t_lisr:                         ; ... o adentro, pero no con el contador
+    LD r3, r0, CH
+    ANDI r3, 15
+    JZ r3, t_lisr_x
+t_lisr_l:
+    LD r2, r1, LI_A-1
+    ADD r1, r2
+    ADDI r3, -1
+    JNZ r3, t_lisr_l
+t_lisr_x:
+    RET
+t_lisr_f:
+n_lis:      .str "lee la lista"
+n_lisf:     .str "lee la lista sin contar"
+n_lisr:     .str "lee la lista con otro numero"
+li_pal:                         ; tk72: (ov_busca) no la sabe
+    LIW r2, 0x6F626F72          ; tk69: no la sabe ; es "robot"?
+    LD r3, r0, MI_T
+    SUB r2, r3
+    JNZ r2, lpl_1
+    LD r2, r0, MI_T+1
+    SEQI r2, 116
+    JZ r2, ovp_r
+    LI r1, 1                    ; (sectores 87, 88 y 90 a 94)
+    LI r2, 87
+    LI r3, 0xB400
+    LI r4, 2
+    CALL mi_disco
+    LI r2, 90
+    LI r3, 0xB600
+    LI r4, 2
+    CALL mi_disco
+    LI r2, 68
+    LI r3, 0xB800
+    LI r4, 1
+    CALL mi_disco
+    JMP rb_empieza
+lpl_1:
+    LIW r2, 0x7473696C          ; "list"
+    LD r3, r0, MI_T
+    SUB r2, r3
+    JNZ r2, ovp_r
+    LD r2, r0, MI_T+1           ; "a" (o "as")
+    ANDI r2, 255
+    SEQI r2, 97
+    JZ r2, ovp_r
+    LD r2, r0, MI_BO
+    JNZ r2, ovp_r
+    CALL li_trae
+    JMP li_empieza
+li_cual:                        ; (ov_busca) sabe hacerla, y no es chica
+    SEQI r2, 2
+    JZ r2, mg_abre
+    CALL li_trae
+    JMP li_abre
+.equ LIS_SEC,  213
+str_mi3:    .str "Cuantas entradas tiene tu problema (1, 2 o 3 ; o lista ; o el nombre de algo que ya se hacer)? "
+str_mi4:    .str "No se hacer eso todavia. Ensename (si es con una lista de numeros, escribi lista): Cuantas entradas tiene (1, 2 o 3)? "
+li_trae:                        ; la parte de las listas: del disco a 0xD000
+    LI r1, 1
+    LI r2, LIS_SEC
+    LI r3, 0xD000
+    LI r4, 16
+    JMP mi_disco
+; =====================================================================
+;  tk72: LISTAS.  Cosas que se hacen con una lista de numeros, del largo que sea: "total" -> "lista" -> 4 7 1 12 (la lista, y al final lo que da).
+;  Una regla es una o dos CUENTAS y un ultimo modulo que las junta.  Cada cuenta es un modulo de hasta 16 instrucciones que recorre la lista, y no hay una
+;  tabla de cuentas hechas: las arma con piezas.  Que se junta (suma, cuantos, mayor, menor, ultimo, primero, producto ...), de cuales (todos, los que pasan
+;  de k, los pares, los que suben, los de lugar impar, los primeros k ...), y que se hace con cada uno (nada, x*x, por su lugar).  Todo lo que arma pasa por
+;  el VERIFICADOR antes de correr.
+;  Busca corriendolas con todos los ejemplos, se queda con las 24 reglas mas cortas que los dan todos, y pregunta la lista en que mas de esas dan otra
+;  cosa ; cuando ya no hay con que confundirla, la prueba con lo mas grande, con numeros que no vio y con numeros chicos, y la guarda.
+;  Se trae del disco (sectores LIS_SEC en adelante) a 0xD000, donde corre ; los ejemplos y la regla estan en MI_BUF, tal como van al disco (4 sectores).
+; =====================================================================
+.equ LR_N,     MI_BUF           ; cuantos ejemplos (hasta 20)
+.equ LR_D,     MI_BUF+1         ; la regla (10): costo ; forma: 0 = (n*c1 + m*c2 + c)/d, 1 = c1*c2, 2 = c1/c2, 3 = min(c2, c), 4 = max(c2, c), 5 = c1/c2 para arriba, 6 = c1/c2 redondeado
+                                ;    ; cuenta 1 (255 = no hay), su numero ; cuenta 2, su numero ; m, c, d, n (m y c, con signo)
+.equ LR_C,     MI_BUF+16        ; y su programa: 3 modulos de 16
+.equ LX,       MI_BUF+64        ; los ejemplos, 16 palabras cada uno: largo y numeros
+.equ LY,       MI_BUF+384       ; lo que da cada uno
+.equ LC_COL,   0xC000           ; lo que da cada una de las 16 cuentas sin numero con cada ejemplo (16 de 32)
+.equ LC_F,     0xC200           ; lo mismo, la de ahora
+.equ LC_Z,     0xC220           ; lo que le falta explicar a la otra
+.equ LC_T,     0xC400           ; las reglas (hasta LK, de 16 palabras, como LR_D), de la mas corta a la mas larga
+.equ LC_M,     0xC320           ; el modulo que se prueba
+.equ LC_Q,     0xC340           ; los numeros de una linea, o una lista para preguntar: cuantos, y los numeros
+.equ LC_QB,    0xC360           ; la que se pregunta
+.equ LC_U,     0xC380           ; la ultima que se uso
+.equ LC_AN,    0xC390           ; la regla que se mostro
+.equ LC_P,     0xC800           ; sus programas (64 palabras cada uno)
+.equ LK,       24
+.equ LV,       0xC3A0
+.equ LV_NT,    LV+0             ; cuantas reglas hay
+.equ LV_D,     LV+80            ; la regla que se prueba (10)
+.equ LV_HM,    LV+2             ; (li_junta) el numero de y/m, con m de 2 a 9 (8 ; 0xFFFFFFFF = no se puede)
+.equ LV_I,     LV+10
+.equ LV_J,     LV+11
+.equ LV_ID,    LV+12            ; la cuenta de ahora, su numero, cuanto cuesta, y su columna
+.equ LV_KK,    LV+13
+.equ LV_CF,    LV+14
+.equ LV_FP,    LV+15
+.equ LV_ZP,    LV+16            ; (li_recta) lo que tiene que dar ; cuantos divisores se prueban
+.equ LV_ND,    LV+17
+.equ LV_W,     LV+18
+.equ LV_DZ,    LV+19
+.equ LV_SG,    LV+20
+.equ LV_DI,    LV+21
+.equ LV_CO,    LV+22            ; lo que cuestan los numeros de la recta (65535 = no hay) ; m, c, d
+.equ LV_M,     LV+23
+.equ LV_C,     LV+24
+.equ LV_DV,    LV+25
+.equ LV_MX,    LV+26            ; lo mas que dan los ejemplos, y cuantos (0 = no puede ser un tope)
+.equ LV_NM,    LV+27
+.equ LV_LO,    LV+28
+.equ LV_HI,    LV+29
+.equ LV_P,     LV+31            ; preguntas hechas
+.equ LV_B,     LV+32            ; veces seguidas que la misma regla acerto
+.equ LV_V,     LV+33            ; cuantos ejemplos son de antes de que dijera "no"
+.equ LV_SE,    LV+34            ; el azar
+.equ LV_L0,    LV+35            ; largo minimo y maximo de los ejemplos, y el numero mas grande
+.equ LV_L1,    LV+36
+.equ LV_TO,    LV+37
+.equ LV_LM,    LV+38            ; el numero de la regla (para preguntar justo ahi)
+.equ LV_PM,    LV+39            ; (li_elige) lo mas que se separan
+.equ LV_Y,     LV+40
+.equ LV_Y1,    LV+41
+.equ LV_US,    LV+42            ; 1 = ya la uso (puede decir "no")
+.equ LV_AD,    LV+43
+.equ LV_AP,    LV+44
+.equ LV_I2,    LV+45            ; (li_par) la otra cuenta: cual, su numero, cuanto cuesta, su columna
+.equ LV_K2,    LV+46
+.equ LV_C2,    LV+47
+.equ LV_F2,    LV+48
+.equ LV_SI,    LV+49            ; 1 = tambien lo que da igual al reves
+.equ LV_F3,    LV+50            ; 2 = segunda vuelta: dos cuentas cualquiera
+.equ LV_TB,    LV+51            ; (li_busca) el renglon de lb_tab ; (li_fila) cual, el que se junta, y cuanto cuesta su numero
+.equ LV_FI,    LV+52
+.equ LV_CI,    LV+53
+.equ LV_KC,    LV+54
+.equ LV_BC,    LV+55
+.equ LV_H,     LV+56            ; cuantos bits dice cada ejemplo (lo que cambia la salida)
+.equ LV_NH,    LV+57            ; (la tabla LH) cuantas hay ; el numero de lo que dan los ejemplos, el de la cuenta de ahora, por cuanto va, y lo que cuestan las dos
+.equ LV_HY,    LV+58
+.equ LV_HA,    LV+59
+.equ LV_MU,    LV+60
+.equ LV_CQ,    LV+61
+.equ LV_NS,    LV+62            ; cuantas veces dijo "no se" ; y si fue recien
+.equ LV_NR,    LV+63
+.equ LV_PX,    LV+64            ; y el tamano de la elegida
+.equ LV_MI,    LV+65            ; lo menos que dan los ejemplos, y cuantos (0 = no puede ser un minimo)
+.equ LV_NI,    LV+66
+.equ LV_FO,    LV+67
+.equ LV_E,     LV+68            ; cuantas de las tres pruebas del final paso: con lo mas grande y justo en su numero ; con numeros que no vio ; con lo mas chico
+.equ LV_KI,    LV+69            ; que clase de lista: 0, 1, 2 = esas ; 3 = la que mas separa ; 4 = cualquiera
+.equ LV_Z1,    LV+71
+.equ LV_CL,    LV+72            ; (li_recta) c puede ser cualquiera de CL a CH
+.equ LV_CH,    LV+73
+.equ LV_UV,    LV+74            ; 1 = una sola vuelta (li_sobra)
+.equ LV_DU,    LV+75            ; (li_duda) cuantos ejemplos tiene que haber para volver a mirar si hay uno mal escrito ; 255 = ya pregunto por uno
+.equ LV_SO,    LV+76            ; el que sobra ; lo que cuesta la regla sin el
+.equ LV_SC,    LV+77
+.equ LV_SM,    LV+78
+.equ LV_M1,    LV+79            ; por cuanto va la otra
+.equ LV_KR,    LV+90            ; el k mas redondo entre dos numeros
+.equ LV_PR,    LV+1             ; 1 = corrige una que sabia: las que son como esa (la misma forma, las mismas cuentas) cuestan menos
+.equ LV_LN,    LV+70            ; el numero de la otra cuenta
+.equ LC_G,     0xC240           ; lo que da la otra cuenta (li_dos)
+.equ LH,       0xA000           ; todas las cuentas, para encontrar la que falta (2048 de 2): numero de su columna (26 bits) | costo (6) ; cual << 16 | su numero
+.equ LI_MARGEN, 6
+.seccion LIS, 0xD000, 0xD500     ; (LIS_SEC * 256)
+
+li_empieza:                     ; escribio "lista": le ensenan
+    CALL li_cero
+    LI r1, MI_BUF
+    LI r2, 1024
+    CALL li_z
+    LI r1, str_li0
+    CALL puts
+lie_l:
+    LI r1, str_tk2
+    CALL puts
+    LD r1, r0, LR_N
+    ADDI r1, 1
+    CALL putn
+    LI r1, str_li1
+    CALL puts
+    CALL tk_linea
+    MOV r2, r1
+    ADDI r2, 1
+    JZ r2, li_fin
+    JZ r1, lie_f
+    CALL li_lee
+    JZ r1, lie_l
+    MOV r2, r1
+    SLTI r2, 2
+    JNZ r2, lie_m
+    LD r2, r1, LC_Q             ; el ultimo es lo que da
+    ADDI r1, -1
+    ST r1, r0, LC_Q
+    LI r1, LC_Q
+    CALL li_agrega
+    LD r1, r0, LR_N
+    SEQI r1, 20
+    JZ r1, lie_l
+    JMP lie_b
+lie_m:
+    LI r1, str_li2
+    CALL puts
+    JMP lie_l
+lie_f:
+    LD r1, r0, LR_N
+    SLTI r1, 3
+    JZ r1, lie_b
+    LI r1, str_tk4
+    CALL puts
+    JMP lie_l
+lie_b:
+    CALL li_aprende
+    JZ r1, lie_n
+    LI r1, str_li3
+    CALL puts
+li_fin:
+    JMP mg_fin
+lie_n:
+    LD r1, r0, MI_NOM
+    JNZ r1, lie_g
+    LI r1, str_mi10
+    CALL puts
+    CALL tk_linea
+    ADDI r1, 1
+    JZ r1, li_fin
+    CALL mi_lee
+    JZ r1, li_usa
+    CALL mi_guarda_nom
+lie_g:
+    CALL li_guarda
+    JMP li_usa
+
+li_abre:                        ; el nombre de una que ya sabe (MI_N, r6)
+    CALL mg_sirve
+    JZ r1, lib_no
+    CALL li_cero
+    LI r9, LR_C                 ; el codigo que viene del disco, otra vez por el verificador
+lib_v:
+    MOV r1, r9
+    CALL li_revisa
+    JNZ r1, lib_no
+    ADDI r9, 16
+    MOV r1, r9
+    SEQI r1, LR_C+48
+    JZ r1, lib_v
+    CALL mi_guarda_nom
+    LI r1, MI_NOM
+    CALL puts
+    LI r1, str_mi6
+    CALL puts
+    LI r1, LR_D
+    CALL li_ver
+li_usa:
+    LI r1, MI_NOM
+    LD r2, r0, MI_NOM
+    JNZ r2, liu_1
+    LI r1, str_li4
+liu_1:
+    CALL puts
+    LI r1, str_li5
+    CALL puts
+    CALL tk_linea
+    MOV r2, r1
+    ADDI r2, 1
+    JZ r2, li_fin
+    JZ r1, li_fin
+    LD r1, r0, TKB
+    ORI r1, 32
+    SEQI r1, 110
+    JNZ r1, li_mal
+    CALL li_lee
+    JZ r1, li_usa
+    SEQI r1, 16
+    JNZ r1, liu_m
+    LI r1, LC_Q
+    LI r2, LC_U
+    LI r3, 16
+    CALL copiar
+    LI r1, LR_C
+    LI r2, LC_U
+    CALL li_corre
+    PUSH r1
+    LI r1, str_tka
+    CALL puts
+    POP r1
+    CALL li_num
+    CALL li_rango               ; con un numero mas grande que todos los que vio: lo avisa
+    LD r2, r0, LC_U
+lius_l:
+    LD r1, r2, LC_U
+    LD r3, r0, LV_TO
+    SLT r3, r1
+    JNZ r3, lius_a
+    ADDI r2, -1
+    JNZ r2, lius_l
+    JMP lius_b
+lius_a:
+    LI r1, str_mi9
+    CALL puts
+lius_b:
+    CALL putnl
+    LI r1, 1
+    ST r1, r0, LV_US
+    JMP li_usa
+liu_m:
+    LI r1, str_li6
+    CALL puts
+    JMP li_usa
+lib_no:
+    LI r1, 0
+    JMP mi_nose
+
+li_mal:                         ; "no": lo ultimo estaba mal
+    LD r1, r0, LV_US
+    JZ r1, li_usa
+    LI r1, str_mi8
+    CALL puts
+    CALL li_resp
+    SEQI r1, 1
+    JZ r1, li_usa
+    LD r1, r0, LR_N
+    ST r1, r0, LV_V
+    LI r1, 1
+    ST r1, r0, LV_PR
+    LI r1, LC_U
+    CALL li_agrega
+    CALL li_aprende
+    JNZ r1, lim_n
+    LD r1, r0, MI_NOM
+    JZ r1, li_usa
+    CALL li_guarda
+    JMP li_usa
+lim_n:                          ; no sale nada: la de antes, como estaba
+    LI r1, str_li7
+    CALL puts
+    LD r1, r0, MI_NOM
+    JZ r1, li_usa
+    LI r1, 1
+    CALL mi_datos
+    JMP li_usa
+li_cero:                        ; todo lo de aca, en 0
+    PUSH lr
+    LI r1, 0xC000
+    LI r2, 0x1000
+    CALL li_z
+    LIW r3, 2463534242
+    ST r3, r0, LV_SE
+    POP lr
+    RET
+li_z:                           ; r2 palabras en 0, desde r1
+    ST r0, r1, 0
+    ADDI r1, 1
+    ADDI r2, -1
+    JNZ r2, li_z
+    RET
+
+li_num:                         ; escribe r1, que puede ser menos que 0
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, putn
+    PUSH lr
+    PUSH r1
+    LI r1, 45
+    CALL putc
+    POP r2
+    LI r1, 0
+    SUB r1, r2
+    CALL putn
+    POP lr
+    RET
+
+li_lee:                         ; los numeros de la linea -> LC_Q ; r1 = cuantos (0 = no sirve, y ya lo dijo)
+    PUSH lr
+    LD r5, r0, TK_LEN
+    LI r6, 0                    ; r6 = letra ; r7 = cuantos ; r8 = 1: hay un numero empezado
+    LI r7, 0
+    LI r8, 0
+lil_l:
+    MOV r1, r6
+    SLT r1, r5
+    JZ r1, lil_f
+    LD r1, r6, TKB
+    ADDI r6, 1
+    MOV r2, r1
+    SEQI r2, 45
+    JNZ r2, lil_n
+    ADDI r1, -48
+    MOV r2, r1
+    SLTI r2, 10
+    JNZ r2, lil_d
+    LI r8, 0
+    JMP lil_l
+lil_d:
+    JNZ r8, lil_s
+    LI r8, 1
+    ADDI r7, 1
+    MOV r2, r7
+    SLTI r2, 17
+    JZ r2, lil_m
+    ST r0, r7, LC_Q
+lil_s:
+    LD r2, r7, LC_Q
+    MULI r2, 10
+    ADD r2, r1
+    ST r2, r7, LC_Q
+    SLTI r2, 60000
+    JNZ r2, lil_l
+    LI r1, str_tkz
+    JMP lil_x
+lil_n:
+    LI r1, str_tkg
+    JMP lil_x
+lil_m:
+    LI r1, str_li6
+lil_x:
+    CALL puts
+    JMP sal_0
+lil_f:
+    ST r7, r0, LC_Q
+    MOV r1, r7
+    JNZ r1, sal_x
+    LI r1, str_lia
+    JMP lil_x
+
+li_resp:                        ; lee la respuesta -> r1 = 0: si (Enter) ; 1: un numero (r2) ; 2: no se
+    PUSH lr
+lrs_l:
+    CALL tk_linea
+    MOV r2, r1
+    ADDI r2, 1
+    JZ r2, li_fin
+    JZ r1, sal_x
+    LD r1, r0, TKB
+    ORI r1, 32
+    MOV r2, r1
+    SEQI r2, 115
+    JNZ r2, sal_0
+    SEQI r1, 110
+    JNZ r1, lrs_n
+    CALL li_lee
+    LD r2, r0, LC_Q+1
+    SEQI r1, 1
+    JNZ r1, sal_x
+    LI r1, str_li8
+    CALL puts
+    JMP lrs_l
+lrs_n:
+    LI r1, 2
+    POP lr
+    RET
+
+li_agrega:                      ; un ejemplo mas: r1 = la lista, r2 = lo que da
+    PUSH lr
+    PUSH r2
+    PUSH r1
+    LD r1, r0, LR_N
+    SEQI r1, 20
+    JZ r1, lig_1
+    LI r1, 0                    ; (el mas viejo, afuera)
+    CALL li_quita
+lig_1:
+    POP r1
+    LD r5, r0, LR_N
+    MOV r2, r5
+    SHLI r2, 4
+    ADDI r2, LX
+    LI r3, 16
+    CALL copiar
+    POP r2
+    ST r2, r5, LY
+    ADDI r5, 1
+    ST r5, r0, LR_N
+    POP lr
+    RET
+li_quita:                       ; saca el ejemplo r1
+    PUSH lr
+    MOV r6, r1
+    MOV r2, r1
+    SHLI r2, 4
+    ADDI r2, LX
+    MOV r1, r2
+    ADDI r1, 16
+    LI r3, 19
+    SUB r3, r6
+    SHLI r3, 4
+    CALL copiar
+    MOV r2, r6
+    ADDI r2, LY
+    MOV r1, r2
+    ADDI r1, 1
+    LI r3, 19
+    SUB r3, r6
+    CALL copiar
+    LD r1, r0, LR_N
+    ADDI r1, -1
+    ST r1, r0, LR_N
+    LD r1, r0, LV_V
+    SLT r6, r1
+    SUB r1, r6
+    ST r1, r0, LV_V
+    POP lr
+    RET
+
+; ---- aprender ---------------------------------------------------------------
+li_aprende:                     ; busca, pregunta, y vuelve a buscar -> r1 = 0: quedo una regla (en LR_D y LR_C)
+    PUSH lr
+    ST r0, r0, LV_P
+    ST r0, r0, LV_B
+    ST r0, r0, LV_NS
+    ST r0, r0, LV_NR
+    ST r0, r0, LV_E
+    LI r1, 5
+    ST r1, r0, LV_DU
+    ST r0, r0, CLOCK            ; (cada vez que aprende, su propia cuenta de pasos: el tope de la maquina es 2.000 millones)
+    LI r1, 9
+    ST r1, r0, LC_AN+1          ; (ninguna mostrada)
+lia_l:
+    CALL li_busca
+    JZ r1, lia_no
+    LD r1, r0, LC_T             ; una regla larga: y si es corta, con un ejemplo mal escrito?
+    ADDI r1, -9
+    MOV r2, r1
+    SHRI r2, 31
+    JNZ r2, lia_k
+    MOV r2, r1
+    SLTI r2, 7
+    JNZ r2, lia_k
+    LD r2, r0, LV_DU
+    LD r3, r0, LR_N
+    SLT r3, r2
+    JNZ r3, lia_k
+    CALL li_duda
+    JNZ r1, lia_q
+    CALL li_busca               ; (li_duda deja otra cosa en la tabla)
+lia_k:
+    LI r4, 10
+lia_c:
+    ADDI r4, -1
+    JZ r4, lia_p
+    LD r1, r4, LC_T
+    LD r2, r4, LC_AN
+    SUB r1, r2
+    JZ r1, lia_c
+    LI r1, LC_T                 ; otra regla: la muestra
+    LI r2, LC_AN
+    LI r3, 10
+    CALL copiar
+    ST r0, r0, LV_B
+    ST r0, r0, LV_E
+    LI r1, str_tk7
+    CALL puts
+    LI r1, LC_AN
+    CALL li_ver
+lia_p:
+    LD r1, r0, LV_P
+    SLTI r1, 16
+    JZ r1, lia_z
+    LD r1, r0, LV_E             ; paso las tres pruebas, acerto 3 seguidas, y lo que dicen los ejemplos es mas que lo que cuesta la regla: es esta
+    SLTI r1, 3
+    LD r2, r0, LV_B
+    SLTI r2, 3
+    OR r1, r2
+    JNZ r1, lia_e
+    LD r2, r0, LV_H
+    LD r3, r0, LR_N
+    MUL r2, r3
+    LD r3, r0, LC_T
+    ADDI r3, LI_MARGEN
+    SLT r2, r3
+    JZ r2, lia_ok
+lia_e:
+    CALL li_elige
+    JNZ r1, lia_q
+    LD r1, r0, LV_KI            ; (no hay que preguntar)
+    SEQI r1, 4
+    JNZ r1, lia_z
+lia_j:                          ; esa prueba no se puede hacer: la que sigue
+    LD r1, r0, LV_E
+    ADDI r1, 1
+    ST r1, r0, LV_E
+    JMP lia_p
+lia_q:
+    LI r1, str_pq1
+    CALL puts
+    LI r1, LC_QB
+    CALL li_esc
+    LI r1, str_pq2
+    CALL puts
+    LD r1, r0, LV_Y
+    CALL putn
+    LI r1, str_pq4
+    CALL puts
+    CALL li_una_mas
+    CALL li_resp
+    MOV r3, r1
+    SEQI r3, 2
+    ST r3, r0, LV_NR
+    LD r4, r0, LV_NS
+    ADD r4, r3
+    ST r4, r0, LV_NS
+    LD r4, r0, LV_KI
+    SLTI r4, 3
+    AND r4, r3
+    JNZ r4, lia_j
+    JZ r3, lia_o
+    LD r4, r0, LV_KI            ; (dudaba de un ejemplo: queda afuera)
+    SEQI r4, 5
+    JNZ r4, lia_l
+    JMP lia_p
+lia_o:
+    LD r3, r0, LV_Y
+    JNZ r1, lia_n
+    MOV r2, r3
+lia_n:
+    SUB r3, r2
+    LD r1, r0, LV_B
+    ADDI r1, 1
+    LD r4, r0, LV_KI            ; (una de las pruebas?)
+    SLTI r4, 3
+    LD r5, r0, LV_E
+    ADD r4, r5
+    JZ r3, lia_b
+    LI r1, 0
+    LI r4, 0
+lia_b:
+    ST r1, r0, LV_B
+    ST r4, r0, LV_E
+    LI r1, LC_QB
+    CALL li_agrega
+    JMP lia_l
+lia_z:                          ; ya pregunto bastante: si acerto las ultimas 3, sirve ; si no, mejor no decir nada
+    LD r1, r0, LV_B
+    SLTI r1, 3
+    JNZ r1, sal_1
+    LI r1, str_pq8
+    CALL puts
+lia_ok:
+    LI r1, LC_T
+    LI r2, LR_D
+    LI r3, 10
+    CALL copiar
+    LI r1, LC_P
+    LI r2, LR_C
+    LI r3, 48
+    CALL copiar
+    JMP sal_0
+
+lia_no:                         ; no hay ninguna
+    LD r1, r0, LV_V
+    JZ r1, lia_n1
+    LI r1, str_li9              ; con los de antes no sale: algo cambio.  Pregunta de nuevo algunos, y se queda con los de ahora
+    CALL puts
+lia_u:                          ; (que entren)
+    LD r1, r0, LR_N
+    SLTI r1, 18
+    JNZ r1, lia_t
+    LI r1, 0
+    CALL li_quita
+    JMP lia_u
+lia_t:
+    ST r0, r0, LV_I
+lia_v:
+    LD r1, r0, LV_I
+    LD r2, r0, LV_V
+    SUB r1, r2
+    JZ r1, lia_w
+    LD r1, r0, LR_N
+    SUB r1, r2
+    SLTI r1, 4
+    JZ r1, lia_w
+    LD r1, r0, LV_I
+    SHLI r1, 4
+    ADDI r1, LX
+    CALL li_cuanto
+    JNZ r1, lia_x
+    LD r1, r0, LV_I
+    SHLI r1, 4
+    ADDI r1, LX
+    CALL li_agrega
+lia_x:
+    LD r1, r0, LV_I
+    ADDI r1, 1
+    ST r1, r0, LV_I
+    JMP lia_v
+lia_w:
+    LI r1, 0
+    CALL li_quita
+    LD r1, r0, LV_V
+    JNZ r1, lia_w
+    ST r0, r0, LV_B
+    JMP lia_l
+lia_n1:
+    LD r1, r0, LV_P
+    SLTI r1, 16
+    JZ r1, sal_1
+    LI r1, 14
+    CALL li_duda
+    JNZ r1, lia_q
+    LI r1, 4
+    ST r1, r0, LV_KI
+    CALL li_lista
+    LI r1, LC_Q
+    LI r2, LC_QB
+    LI r3, 16
+    CALL copiar
+    LI r1, LC_QB
+    CALL li_cuanto
+    JNZ r1, lia_n1
+    LI r1, LC_QB
+    CALL li_agrega
+    ST r0, r0, LV_B
+    JMP lia_l
+
+li_duda:                        ; uno mal escrito? sin el, sale una regla que cuesta menos que r1 -> r1 = 1: lo saca, y queda para preguntar (con 5 ejemplos o mas ; pregunta una sola vez)
+    PUSH lr
+    LD r2, r0, LV_DU            ; (LV_DU = cuantos ejemplos habia la ultima vez, mas 2 ; 255 = ya pregunto)
+    LD r3, r0, LR_N
+    SLT r3, r2
+    LD r4, r0, LV_V
+    OR r3, r4
+    LIW r2, 400000000           ; (busca una vez por ejemplo: si ya gasto mucho, no)
+    LD r4, r0, CLOCK
+    SLT r2, r4
+    OR r3, r2
+    JNZ r3, sal_0
+    MOV r2, r1
+    SLTI r2, 14
+    JNZ r2, ldu_1
+    LI r1, 14
+ldu_1:
+    ST r1, r0, LV_SC
+    ST r1, r0, LV_SM
+    LD r1, r0, LR_N
+    ADDI r1, 2
+    ST r1, r0, LV_DU
+    CALL li_sobra
+    JZ r1, sal_x
+    LI r1, 255
+    ST r1, r0, LV_DU
+    LI r1, LC_P
+    LD r2, r0, LV_SO
+    SHLI r2, 4
+    ADDI r2, LX
+    PUSH r2
+    CALL li_corre
+    ST r1, r0, LV_Y
+    POP r1
+    LI r2, LC_QB
+    LI r3, 16
+    CALL copiar
+    LD r1, r0, LV_SO
+    CALL li_quita
+    LI r1, str_lib
+    CALL puts
+    LI r1, 5
+    ST r1, r0, LV_KI
+    JMP sal_1
+li_sobra:                       ; sin cual de los ejemplos sale una regla corta? (que cueste menos que LV_SC) -> LV_SO, y esa regla en LC_T y LC_P ; r1 = 0: sin ninguno
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, LV_UV
+    LD r1, r0, LR_N
+lso_l:
+    ADDI r1, -1
+    PUSH r1
+    CALL lso_u
+    POP r2
+    JZ r1, lso_n
+    LD r1, r0, LC_T
+    LD r3, r0, LV_SC
+    SLT r1, r3
+    JZ r1, lso_n
+    LD r1, r0, LC_T
+    ST r1, r0, LV_SC
+    ST r2, r0, LV_SO
+lso_n:
+    MOV r1, r2
+    JNZ r1, lso_l
+    LD r2, r0, LV_SC
+    LD r3, r0, LV_SM
+    SUB r2, r3
+    JZ r2, lso_f                ; (r1 = 0)
+    LD r1, r0, LV_SO
+    CALL lso_u
+lso_f:
+    ST r0, r0, LV_UV
+    POP lr
+    RET
+lso_u:                          ; busca sin el ejemplo r1 -> r1 = cuantas reglas (0 si no dicen bastante)
+    PUSH lr
+    PUSH r1
+    CALL lso_c
+    CALL li_busca
+    LD r2, r0, LV_H
+    LD r3, r0, LR_N
+    MUL r2, r3
+    LD r3, r0, LC_T
+    ADDI r3, 10
+    SLT r3, r2
+    MUL r1, r3
+    POP r2
+    PUSH r1
+    LD r3, r0, LR_N
+    ADDI r3, 1
+    ST r3, r0, LR_N
+    MOV r1, r2
+    CALL lso_c
+    LD r3, r0, LR_N
+    ADDI r3, 1
+    ST r3, r0, LR_N
+    POP r1
+    POP lr
+    RET
+lso_c:                          ; el ejemplo r1 por el ultimo, y uno menos
+    LD r2, r0, LR_N
+    ADDI r2, -1
+    ST r2, r0, LR_N
+    LD r3, r1, LY
+    LD r4, r2, LY
+    ST r4, r1, LY
+    ST r3, r2, LY
+    SHLI r1, 4
+    SHLI r2, 4
+    LI r5, 16
+lso_d:
+    LD r3, r1, LX
+    LD r4, r2, LX
+    ST r4, r1, LX
+    ST r3, r2, LX
+    ADDI r1, 1
+    ADDI r2, 1
+    ADDI r5, -1
+    JNZ r5, lso_d
+    RET
+
+li_cuanto:                      ; "Cuanto da con ...?" la lista r1 -> r1 = 0: r2
+    PUSH lr
+    PUSH r1
+    LI r1, str_pqc
+    CALL puts
+    POP r1
+    CALL li_esc
+    LI r1, str_pq6
+    CALL puts
+    CALL li_una_mas
+    CALL li_resp
+    SEQI r1, 1
+    XORI r1, 1
+    POP lr
+    RET
+li_una_mas:
+    LD r1, r0, LV_P
+    ADDI r1, 1
+    ST r1, r0, LV_P
+    RET
+li_esc:                         ; escribe la lista r1
+    PUSH lr
+    LD r8, r1, 0
+    MOV r9, r1
+lsc_l:
+    ADDI r9, 1
+    LD r1, r9, 0
+    CALL putn
+    ADDI r8, -1
+    JZ r8, sal_x
+    LI r1, 32
+    CALL putc
+    JMP lsc_l
+
+; ---- las cuentas, y los modulos ------------------------------------------------
+li_pone:                        ; la lista r2 (largo, numeros) -> c0 y LI_A
+    LD r3, r2, 0
+    ST r3, r0, CH
+    ADD r2, r3
+lpo_l:
+    LD r4, r2, 0
+    ST r4, r3, LI_A-1
+    ADDI r2, -1
+    ADDI r3, -1
+    JNZ r3, lpo_l
+    RET
+li_corre:                       ; el programa r1 (3 modulos ya verificados) con la lista r2 -> r1 ; deja r9..r13
+    PUSH lr
+    PUSH r8
+    MOV r8, r1
+    CALL li_pone
+    CALLR r8
+    ADDI r8, 16
+    CALLR r8
+    ADDI r8, 16
+    CALLR r8
+    LD r1, r0, CH+7
+    POP r8
+    POP lr
+    RET
+li_revisa:                      ; el modulo r1 (hasta su RET): lo acepta el verificador? -> r1 = 0 ; deja r9 en memoria del que llama
+    PUSH lr
+    PUSH r9
+    LI r2, 0
+lrv_l:
+    MOV r3, r1
+    ADD r3, r2
+    LD r3, r3, 0
+    SHRI r3, 24
+    SEQI r3, OP_RET
+    ADDI r2, 1
+    JNZ r3, lrv_f
+    MOV r3, r2
+    SLTI r3, 17
+    JNZ r3, lrv_l
+lrv_f:
+    CALL verificar
+    POP r9
+    POP lr
+    RET
+
+li_mod:                         ; arma en r3 el modulo de la cuenta r1 (que se junta | que se hace << 4 | de cuales << 8) con el numero r2, que deja lo que da en r4
+    PUSH lr                     ;    -> r1 = 0 si el verificador lo acepta
+    PUSH r3
+    MOV r5, r1
+    SEQI r5, 255
+    JNZ r5, lmo_no
+    MOV r5, r1                  ; r5 = lo que se junta, r8 = su primera palabra ; r6, r9 = de cuales ; r7 = que se hace
+    ANDI r5, 15
+    LD r5, r5, lc_t
+    LD r8, r5, 0
+    MOV r6, r1
+    SHRI r6, 8
+    MULI r6, 6
+    ADDI r6, lg_t
+    LD r9, r6, 0
+    MOV r7, r1
+    SHRI r7, 4
+    ANDI r7, 15
+    LD r10, r0, lf_ini          ; con que empieza
+    LD r11, r5, 1
+    ADD r10, r11
+    CALL li_e
+    MOV r12, r8                 ; r12 = palabras que se saltea si este no va
+    ANDI r12, 255
+    JZ r7, lmo_1
+    ADDI r12, 1
+lmo_1:
+    MOV r13, r9                 ; r13 = palabras del cuerpo
+    SHRI r13, 8
+    ANDI r13, 255
+    ADD r13, r12
+    LD r10, r0, lf_ini+1
+    MOV r11, r9                 ; mira tambien el de al lado (r5)?
+    SHRI r11, 16
+    ANDI r11, 255
+    JZ r11, lmo_2
+    ADDI r13, 1
+    SEQI r11, 2
+    MULI r11, 65535
+    ADD r10, r11
+    JMP lmo_3
+lmo_2:
+    MOV r11, r8                 ; o usa r5 para acordarse?
+    SHRI r11, 8
+    ANDI r11, 255
+    JZ r11, lmo_4
+lmo_3:
+    CALL li_e
+lmo_4:
+    LD r10, r0, lf_ini+2
+    CALL li_e
+    LD r10, r0, lf_ini+3
+    CALL li_e
+    LD r10, r0, lf_ini+4
+    ADD r10, r13
+    CALL li_e
+    LD r10, r0, lf_ini+5
+    CALL li_e
+    MOV r11, r9                 ; de cuales: el numero va en la penultima, y la ultima es el salto
+    SHRI r11, 8
+    ANDI r11, 255
+    JZ r11, lmo_8
+lmo_5:
+    LD r10, r6, 1
+    MOV r1, r11
+    SEQI r1, 2
+    JZ r1, lmo_6
+    ADD r10, r2
+    MOV r1, r9
+    SHRI r1, 24
+    ADD r10, r1
+lmo_6:
+    MOV r1, r11
+    SEQI r1, 1
+    JZ r1, lmo_7
+    ADD r10, r12
+lmo_7:
+    CALL li_e
+    ADDI r6, 1
+    ADDI r11, -1
+    JNZ r11, lmo_5
+lmo_8:
+    JZ r7, lmo_9
+    LD r10, r7, lm_t-1
+    CALL li_e
+lmo_9:
+    MOV r11, r8                 ; lo que se junta
+    ANDI r11, 255
+lmo_10:
+    LD r10, r5, 2
+    MOV r1, r8
+    SHRI r1, 24
+    MOV r6, r1
+    SEQI r6, 2
+    JZ r6, lmo_11
+    ADD r10, r2                 ; (con el numero, en la primera)
+    ANDI r8, 65535
+lmo_11:
+    MOV r6, r9                  ; (mirando el de al lado, el que va es r5: el que sigue en la lista)
+    SHRI r6, 16
+    ANDI r6, 255
+    JZ r6, lmo_12
+    SEQI r1, 1
+    JZ r1, lmo_12
+    MOV r1, r11
+    SEQI r1, 1
+    JZ r1, lmo_12
+    LUI r1, 3
+    ADD r10, r1
+lmo_12:
+    CALL li_e
+    ADDI r5, 1
+    ADDI r11, -1
+    JNZ r11, lmo_10
+    JZ r6, lmo_13
+    LD r10, r0, lm_t+2
+    CALL li_e
+lmo_13:
+    LD r10, r0, lf_ini+6
+    CALL li_e
+    LD r10, r0, lf_ini+7
+    SUB r10, r13
+    CALL li_e
+    LD r10, r0, lf_ini+8
+    ADD r10, r4
+    CALL li_e
+lmo_f:
+    LD r10, r0, lf_ini+9
+    CALL li_e
+    POP r1
+    CALL li_revisa
+    POP lr
+    RET
+lmo_no:                         ; (no hay)
+    LD r10, r0, lft
+    CALL li_e
+    JMP lmo_f
+li_e:
+    ST r10, r3, 0
+    ADDI r3, 1
+    RET
+li_costo:                       ; lo que cuesta la cuenta r1, sin su numero -> r1
+    MOV r2, r1
+    ANDI r2, 15
+    LD r2, r2, lc_t
+    LD r2, r2, 0
+    SHRI r2, 16
+    ANDI r2, 255
+    MOV r3, r1
+    SHRI r3, 4
+    ANDI r3, 15
+    JZ r3, lct_1
+    ADD r2, r3
+    ADDI r2, 2
+lct_1:
+    SHRI r1, 8
+    MULI r1, 6
+    LD r1, r1, lg_t
+    ANDI r1, 255
+    ADD r1, r2
+    RET
+
+lf_ini:                         ; el molde: los numeros que faltan se suman
+    LI r1, 0
+    LI r5, 0
+    LD r3, r0, CH
+    ANDI r3, 15
+    JZ r3, lf_ini+8             ; (con 0 pasos)
+    LD r2, r3, LI_A-1
+    ADDI r3, -1
+    JNZ r3, lf_ini+5
+    ST r1, r0, 0
+    RET
+lm_t:                           ; que se hace con cada uno: x*x, x*lugar ; (y el de al lado)
+    MUL r2, r2
+    MUL r2, r3
+    MOV r5, r2
+; que se junta: palabras | usa r5 << 8 | costo << 16 | 1: con r2 (o r5), 2: con el numero en la primera << 24 ; con que empieza r1 ; las palabras
+lc_t:       .word lc_0, lc_1, lc_2, lc_3, lc_4, lc_5, lc_6, lc_7, lc_8, lc_9, lc_10, lc_11
+lc_0:       .word 0x01020001, 0           ; la suma
+    ADD r1, r2
+lc_1:       .word 0x020001, 0             ; cuantos
+    ADDI r1, 1
+lc_2:       .word 0x020004, 0             ; el mayor
+    MOV r4, r1
+    SLT r4, r2
+    JZ r4, lc_2x
+    MOV r1, r2
+lc_2x:
+lc_3:       .word 0x020004, 65535         ; el menor
+    MOV r4, r2
+    SLT r4, r1
+    JZ r4, lc_3x
+    MOV r1, r2
+lc_3x:
+lc_4:       .word 0x030103, 0             ; el ultimo (es el primero que ve)
+    JNZ r5, lc_4x
+    MOV r1, r2
+    LI r5, 1
+lc_4x:
+lc_5:       .word 0x01030001, 0           ; el primero
+    MOV r1, r2
+lc_6:       .word 0x050001, 1             ; el producto
+    MUL r1, r2
+lc_7:       .word 0x020002, 0             ; lo que sube
+    ADD r1, r5
+    SUB r1, r2
+lc_8:       .word 0x020002, 0             ; lo que baja
+    ADD r1, r2
+    SUB r1, r5
+lc_9:       .word 0x02040003, 0           ; lo que pasa de k
+    LI r4, 0
+    SUB r2, r4
+    ADD r1, r2
+lc_10:      .word 0x02040003, 0           ; lo que falta para k
+    LI r4, 0
+    SUB r4, r2
+    ADD r1, r4
+lc_11:      .word 0x01030002, 0           ; el ultimo, mirando el de al lado (r5 esta ocupado: el primero que no es 0)
+    JNZ r1, lc_11x
+    MOV r1, r2
+lc_11x:
+; de cuales (6 palabras cada uno): costo | palabras << 8 | mira el de al lado (1: el ultimo no va ; 2: con 65535) << 16 | cuanto se suma al numero << 24 ; las palabras
+lg_t:       .word 0, 0, 0, 0, 0, 0
+            .word 0x0301                  ; 1: < k
+    MOV r4, r2
+    SLTI r4, 0
+    JZ r4, lg_1x
+lg_1x:      .word 0, 0
+            .word 0x0301                  ; 2: >= k
+    MOV r4, r2
+    SLTI r4, 0
+    JNZ r4, lg_2x
+lg_2x:      .word 0, 0
+            .word 0x0301                  ; 3: = k
+    MOV r4, r2
+    SEQI r4, 0
+    JZ r4, lg_3x
+lg_3x:      .word 0, 0
+            .word 0x0302                  ; 4: no k
+    MOV r4, r2
+    SEQI r4, 0
+    JNZ r4, lg_4x
+lg_4x:      .word 0, 0
+            .word 0x0302                  ; 5: pares
+    MOV r4, r2
+    ANDI r4, 1
+    JNZ r4, lg_5x
+lg_5x:      .word 0, 0
+            .word 0x0302                  ; 6: impares
+    MOV r4, r2
+    ANDI r4, 1
+    JZ r4, lg_6x
+lg_6x:      .word 0, 0
+            .word 0x0301                  ; 7: multiplos de k
+    MOV r4, r2
+    MODI r4, 0
+    JNZ r4, lg_7x
+lg_7x:      .word 0, 0
+            .word 0x010303                ; 8: suben (mas que el anterior)
+    MOV r4, r2
+    SLT r4, r5
+    JZ r4, lg_8x
+lg_8x:      .word 0, 0
+            .word 0x020303                ; 9: bajan
+    MOV r4, r5
+    SLT r4, r2
+    JZ r4, lg_9x
+lg_9x:      .word 0, 0
+            .word 0x020304                ; 10: iguales al anterior
+    MOV r4, r2
+    SEQ r4, r5
+    JZ r4, lg_10x
+lg_10x:     .word 0, 0
+            .word 0x0304                  ; 11: lugar impar
+    MOV r4, r3
+    ANDI r4, 1
+    JZ r4, lg_11x
+lg_11x:     .word 0, 0
+            .word 0x0304                  ; 12: lugar par
+    MOV r4, r3
+    ANDI r4, 1
+    JNZ r4, lg_12x
+lg_12x:     .word 0, 0
+            .word 0x01000303              ; 13: los primeros k
+    MOV r4, r3
+    SLTI r4, 0
+    JZ r4, lg_13x
+lg_13x:     .word 0, 0
+            .word 0x01000303              ; 14: sin los primeros k
+    MOV r4, r3
+    SLTI r4, 0
+    JNZ r4, lg_14x
+lg_14x:     .word 0, 0
+            .word 0x0403                  ; 15: los ultimos k
+    LD r4, r0, CH
+    SUB r4, r3
+    SLTI r4, 0
+    JZ r4, lg_15x
+lg_15x:     .word 0
+            .word 0x0403                  ; 16: sin los ultimos k
+    LD r4, r0, CH
+    SUB r4, r3
+    SLTI r4, 0
+    JNZ r4, lg_16x
+lg_16x:     .word 0
+; las 16 primeras, que se prueban tambien de a dos
+lb_base:    .word 1, 0, 2, 3, 4, 5, 0x010, 0x801, 0x901, 0x807, 0x908, 6, 0x501, 0x601, 0x500, 0x600
+; las demas: de cuales | que se junta << 8 (un bit cada uno ; el 11, la suma de los cuadrados ; el 12, por su lugar ; el 13, lc_11) ; numero, desde | hasta << 8 | costo << 16
+lb_tab:     .word 0x100000, 0
+            .word 0x183C05, 0,  0x183C06, 0,  0x202108, 0,  0x202109, 0,  0x00030A, 0
+            .word 0x183D0B, 0,  0x183D0C, 0
+            .word 0x183F07, 0x030A03
+            .word 0x181D0D, 0x010302,  0x182D0E, 0x010301,  0x18210F, 0x010302,  0x180110, 0x010201,  0xFFFF
+.equ LB_MEN,   0x1C3F01         ; < k: con la suma de los cuadrados, y lo que falta para k
+.equ LB_MAS,   0x1A3F02         ; >= k: y lo que pasa de k
+.equ LB_MEK,   0x040001         ; solo lo que falta para k ; solo lo que pasa de k
+.equ LB_MAK,   0x020002
+.equ LB_IG,    0x000203         ; = k: cuantos
+.equ LB_NO,    0x083F04         ; no k
+
+lft:                            ; las instrucciones del ultimo modulo, que junta las dos cuentas
+    LI r1, 0
+    LD r1, r0, CH+1
+    LD r2, r0, CH+2
+    MULI r2, 0
+    ADD r1, r2
+    SUB r1, r2
+    LI r2, 0
+    DIVI r1, 0
+    ST r1, r0, CH+7
+    RET
+    MUL r1, r2
+    DIV r1, r2
+    LD r1, r0, CH+2             ; (12) min(c2, c), max(c2, c)
+    MOV r2, r1
+    SLTI r2, 0
+    JNZ r2, lft+17
+    JZ r2, lft+18
+    LI r1, 0
+    MOV r3, r2                  ; (18)
+    SHRI r3, 1
+    ADD r1, r3
+    ADDI r1, -1
+    MULI r1, 0
+    SHRI r2, 31
+li_w:                           ; la instruccion r1 de lft, con r2 sumado
+    LD r1, r1, lft
+    ADD r1, r2
+    ST r1, r3, 0
+    ADDI r3, 1
+    RET
+li_signo:                       ; r6 con signo -> r6 = sin signo, r7 = 1 si era menos que 0
+    MOV r7, r6
+    SHRI r7, 31
+    JZ r7, lsi_x
+    MOV r1, r6
+    LI r6, 0
+    SUB r6, r1
+lsi_x:
+    RET
+
+li_arma:                        ; la regla r1 -> su programa en r2 ; r1 = 0 si el verificador acepta los tres modulos
+    PUSH lr
+    ST r1, r0, LV_AD
+    ST r2, r0, LV_AP
+    MOV r3, r2
+    MOV r5, r1
+    LD r1, r5, 2
+    LD r2, r5, 3
+    LI r4, CH+1
+    CALL li_mod
+    JNZ r1, sal_1
+    LD r5, r0, LV_AD
+    LD r3, r0, LV_AP
+    ADDI r3, 16
+    LD r1, r5, 4
+    LD r2, r5, 5
+    LI r4, CH+2
+    CALL li_mod
+    JNZ r1, sal_1
+    LD r5, r0, LV_AD
+    LD r3, r0, LV_AP
+    ADDI r3, 32
+    LD r4, r5, 1
+    LI r2, 0
+    JZ r4, lar_0
+    MOV r1, r4
+    ADDI r1, -3
+    SLTI r1, 2
+    JNZ r1, lar_3
+    LI r1, 1                    ; c1*c2, c1/c2
+    CALL li_w
+    LI r1, 2
+    CALL li_w
+    SLTI r4, 5
+    JNZ r4, lar_4
+    LD r4, r5, 1                ; (para arriba: c1 + c2 - 1 ; redondeado: c1 + c2 divido 2)
+    LI r1, 4
+    SEQI r4, 5
+    JNZ r4, lar_5
+    LI r1, 18
+    CALL li_w
+    LI r1, 19
+    CALL li_w
+    LI r1, 20
+    CALL li_w
+    JMP lar_6
+lar_5:
+    CALL li_w
+    LI r1, 21
+    CALL li_w
+lar_6:
+    LI r1, 11
+    CALL li_w
+    JMP lar_f
+lar_4:
+    LD r1, r5, 1
+    ADDI r1, 9
+    CALL li_w
+    JMP lar_f
+lar_3:                          ; min(c2, c), max(c2, c)
+    LI r1, 12
+    CALL li_w
+    LI r1, 13
+    CALL li_w
+    LD r2, r5, 7
+    LI r1, 14
+    CALL li_w
+    LI r2, 0
+    LI r1, 12
+    ADD r1, r4                  ; (15: JNZ ; 16: JZ)
+    CALL li_w
+    LD r2, r5, 7
+    LI r1, 17
+    CALL li_w
+    JMP lar_f
+lar_0:                          ; (n*c1 + m*c2 + c)/d
+    LD r1, r5, 2
+    SEQI r1, 255
+    XORI r1, 1
+    CALL li_w
+    LD r2, r5, 9
+    MOV r1, r2
+    SEQI r1, 1
+    JNZ r1, lar_7
+    LI r1, 22
+    CALL li_w
+lar_7:
+    LI r2, 0
+    LI r1, 2
+    CALL li_w
+    LD r6, r5, 6
+    CALL li_signo
+    MOV r1, r6
+    SEQI r1, 1
+    JNZ r1, lar_1
+    LI r1, 3
+    MOV r2, r6
+    CALL li_w
+lar_1:
+    LI r1, 4
+    ADD r1, r7
+    LI r2, 0
+    CALL li_w
+    LD r6, r5, 7
+    JZ r6, lar_2
+    CALL li_signo
+    LI r1, 6
+    MOV r2, r6
+    CALL li_w
+    LI r1, 4
+    ADD r1, r7
+    LI r2, 0
+    CALL li_w
+lar_2:
+    LD r1, r5, 8
+    SEQI r1, 1
+    JNZ r1, lar_f
+    LD r6, r5, 6                ; (antes de dividir: si puede dar menos que 0, es 0)
+    LD r1, r5, 7
+    OR r6, r1
+    SHRI r6, 31
+    JZ r6, lar_8
+    LI r1, 13
+    CALL li_w
+    LI r1, 23
+    CALL li_w
+    LI r1, 16
+    CALL li_w
+    LI r1, 0
+    CALL li_w
+lar_8:
+    LD r2, r5, 8
+    LI r1, 7
+    CALL li_w
+lar_f:
+    LI r2, 0
+    LI r1, 8
+    CALL li_w
+    LI r1, 9
+    CALL li_w
+    LD r1, r0, LV_AP
+    ADDI r1, 32
+    CALL li_revisa
+    POP lr
+    RET
+
+li_col:                         ; la cuenta LV_ID con el numero LV_KK, con todos los ejemplos -> LV_FP
+    PUSH lr
+    LD r1, r0, LV_ID
+    LD r2, r0, LV_KK
+    LI r3, LC_M
+    LI r4, CH+7
+    CALL li_mod
+    JNZ r1, sal_x               ; (no pasa nunca)
+    LI r8, 0
+lcl_l:
+    MOV r2, r8
+    SHLI r2, 4
+    ADDI r2, LX
+    CALL li_pone
+    CALL LC_M
+    LD r1, r0, CH+7
+    LD r2, r0, LV_FP
+    ADD r2, r8
+    ST r1, r2, 0
+    ADDI r8, 1
+    LD r1, r0, LR_N
+    SUB r1, r8
+    JNZ r1, lcl_l
+    POP lr
+    RET
+
+; ---- buscar -----------------------------------------------------------------
+li_busca:                       ; -> r1 = cuantas reglas dan todos los ejemplos (hasta LK: LC_T, y sus programas en LC_P)
+    PUSH lr
+    LI r1, 1
+    ST r1, r0, LV_D+9
+    ST r0, r0, LV_NT
+    ST r0, r0, LC_T+368         ; (el ultimo lugar, vacio: 16 * (LK - 1))
+    ST r0, r0, LV_F3
+    CALL li_rango
+    LI r1, LY
+    CALL li_hash
+    ST r1, r0, LV_HY
+    ST r0, r0, LV_NH
+    LI r1, LH
+    LI r2, 4096
+    CALL li_z
+lbu_0:
+    ST r0, r0, LV_I
+lbu_1:                          ; las 16 primeras
+    LD r1, r0, LV_I
+    CALL li_base1
+    LD r1, r0, LV_F3
+    JNZ r1, lbu_9
+    CALL li_col
+lbu_9:
+    CALL li_conotra
+    LD r1, r0, LV_I
+    ADDI r1, 1
+    ST r1, r0, LV_I
+    SEQI r1, 16
+    JZ r1, lbu_1
+                                ; las demas (en la segunda vuelta, cada una junto con cualquier otra)
+    LI r1, LC_F
+    ST r1, r0, LV_FP
+    LI r1, lb_tab
+    ST r1, r0, LV_TB
+lbu_t:
+    LD r2, r0, LV_TB
+    LD r1, r2, 0
+    ST r1, r0, LV_FI
+    SEQI r1, 0xFFFF
+    JNZ r1, lbu_v
+    LD r1, r2, 1
+    MOV r3, r1
+    SHRI r3, 16
+    ST r3, r0, LV_KC
+    ANDI r1, 255
+lbu_k:
+    ST r1, r0, LV_KK
+    CALL li_fila
+    LD r2, r0, LV_TB
+    LD r2, r2, 1
+    SHRI r2, 8
+    ANDI r2, 255
+    LD r1, r0, LV_KK
+    MOV r3, r1
+    ADDI r1, 1
+    SLT r3, r2
+    JNZ r3, lbu_k
+    LD r1, r0, LV_TB
+    ADDI r1, 2
+    ST r1, r0, LV_TB
+    JMP lbu_t
+lbu_v:                          ; y las que se fijan en cuanto vale: k = cada numero que hay, y entre uno y el que sigue
+    LI r2, 0
+    CALL li_sig
+    ST r1, r0, LV_LO
+    ST r1, r0, LV_KK            ; (lo que pasa de k, con k hasta el mas chico de todos)
+    LIW r1, LB_MAK
+    ST r1, r0, LV_FI
+    LI r1, 7
+    ST r1, r0, LV_KC
+lbu_c:
+    LD r1, r0, LV_KK
+    JZ r1, lbu_g
+    LD r2, r0, LV_LO
+    SUB r2, r1
+    SLTI r2, 12
+    JZ r2, lbu_g
+    CALL li_fila
+    LD r1, r0, LV_KK
+    ADDI r1, -1
+    ST r1, r0, LV_KK
+    JMP lbu_c
+lbu_g:
+    CALL li_igual
+lbu_3:
+    LD r2, r0, LV_LO
+    ADDI r2, 1
+    CALL li_sig
+    ST r1, r0, LV_HI
+    SEQI r1, 65535
+    JNZ r1, lbu_4
+    CALL li_red
+    ST r1, r0, LV_KK
+    ST r2, r0, LV_KC
+    LIW r1, LB_MEN
+    ST r1, r0, LV_FI
+    CALL li_fila
+    LIW r1, LB_MAS
+    ST r1, r0, LV_FI
+    CALL li_fila
+    LD r1, r0, LV_HI            ; (lo que pasa de k, y lo que falta, cambian con cada k: si no son muchos, todos)
+    LD r2, r0, LV_LO
+    SUB r1, r2
+    SLTI r1, 13
+    JZ r1, lbu_q
+    LD r1, r0, LV_KK
+    ST r1, r0, LV_KR
+    LI r1, 7
+    ST r1, r0, LV_KC
+    LD r1, r0, LV_LO
+lbu_p:
+    ADDI r1, 1
+    ST r1, r0, LV_KK
+    LD r2, r0, LV_KR
+    SUB r1, r2
+    JZ r1, lbu_r
+    LIW r1, LB_MEK
+    ST r1, r0, LV_FI
+    CALL li_fila
+    LIW r1, LB_MAK
+    ST r1, r0, LV_FI
+    CALL li_fila
+lbu_r:
+    LD r1, r0, LV_KK
+    LD r2, r0, LV_HI
+    SUB r2, r1
+    JNZ r2, lbu_p
+lbu_q:
+    LD r1, r0, LV_HI
+    ST r1, r0, LV_LO
+    CALL li_igual
+    JMP lbu_3
+lbu_4:
+    LD r1, r0, LV_F3
+    JNZ r1, lbu_7
+    ST r0, r0, LV_I             ; dos de las 16
+lbu_6:
+    LD r1, r0, LV_I
+    CALL li_base1
+    CALL li_pares
+    LD r1, r0, LV_I
+    ADDI r1, 1
+    ST r1, r0, LV_I
+    SEQI r1, 16
+    JZ r1, lbu_6
+lbu_7:
+    CALL li_programas
+    LD r2, r0, LV_F3
+    LD r3, r0, LV_UV
+    OR r2, r3
+    JNZ r2, sal_x
+    LD r2, r0, LR_N             ; (con menos de 5 ejemplos, dos cuentas cualquiera dan lo que sea)
+    SLTI r2, 5
+    JNZ r2, sal_x
+    JZ r1, lbu_8
+    LD r2, r0, LC_T             ; si no hay ninguna, o la mejor es larga: dos cuentas cualquiera
+    SLTI r2, 17
+    JNZ r2, sal_x
+lbu_8:
+    LI r1, 2
+    ST r1, r0, LV_F3
+    LI r8, 2                    ; y/m, si el resto es siempre el mismo
+lbu_m:
+    LD r7, r0, LR_N
+    LD r5, r0, LY
+    MOD r5, r8
+    LIW r9, 0xFFFFFFFF
+lbu_n:
+    ADDI r7, -1
+    LD r1, r7, LY
+    MOV r2, r1
+    MOD r2, r8
+    SUB r2, r5
+    JNZ r2, lbu_o
+    DIV r1, r8
+    ST r1, r7, LC_Z
+    JNZ r7, lbu_n
+    LI r1, LC_Z
+    CALL li_hash
+    MOV r9, r1
+lbu_o:
+    ST r9, r8, LV_HM-2
+    ADDI r8, 1
+    MOV r1, r8
+    SEQI r1, 10
+    JZ r1, lbu_m
+    JMP lbu_0
+
+li_igual:                       ; k = LV_LO: los que valen eso, y los que no
+    PUSH lr
+    LD r1, r0, LV_LO
+    ST r1, r0, LV_KK
+    LI r2, 4
+    ST r2, r0, LV_KC
+    LI r1, LB_IG
+    ST r1, r0, LV_FI
+    CALL li_fila
+    LIW r1, LB_NO
+    ST r1, r0, LV_FI
+    CALL li_fila
+    POP lr
+    RET
+li_fila:                        ; las cuentas de un renglon (LV_FI, como en lb_tab) con el numero LV_KK, que cuesta LV_KC
+    PUSH lr
+    ST r0, r0, LV_CI
+lfi_l:
+    LD r1, r0, LV_FI
+    SHRI r1, 8
+    LD r2, r0, LV_CI
+    SHR r1, r2
+    ANDI r1, 1
+    JZ r1, lfi_n
+    MOV r1, r2
+    SLTI r1, 11
+    JNZ r1, lfi_1
+    ADDI r2, -10                ; (11: x*x ; 12: x*lugar ; 13: lc_11)
+    SHLI r2, 4
+    MOV r1, r2
+    SEQI r1, 48
+    JZ r1, lfi_1
+    LI r2, 11
+lfi_1:
+    LD r1, r0, LV_FI
+    ANDI r1, 255
+    SHLI r1, 8
+    OR r1, r2
+    ST r1, r0, LV_ID
+    CALL li_costo
+    LD r2, r0, LV_KC
+    ADD r1, r2
+    ST r1, r0, LV_CF
+    CALL li_col
+    JNZ r1, lfi_n
+    CALL li_conotra
+lfi_n:
+    LD r1, r0, LV_CI
+    ADDI r1, 1
+    ST r1, r0, LV_CI
+    SEQI r1, 14
+    JZ r1, lfi_l
+    POP lr
+    RET
+li_conotra:                     ; la cuenta de ahora: a la tabla, y sola ; en la segunda vuelta, con cualquier otra
+    LD r1, r0, LV_F3
+    JNZ r1, li_junta
+    PUSH lr
+    CALL li_tabla
+    CALL li_una
+    POP lr
+    RET
+li_hash:                        ; la columna r1 -> r1 = un numero de 26 bits: la suma de lo que se aparta cada uno del primero, por numeros al azar
+    LD r7, r0, LR_N             ;    (asi, el de  B + m*A + c  es el de B mas m veces el de A)
+    LD r6, r1, 0
+    LI r2, 0
+    LI r5, 7
+    LIW r4, 1103515245
+lha_l:
+    ADDI r7, -1
+    JZ r7, lha_f
+    ADDI r1, 1
+    LD r3, r1, 0
+    SUB r3, r6
+    MUL r5, r4
+    ADDI r5, 12345
+    MUL r3, r5
+    ADD r2, r3
+    JMP lha_l
+lha_f:
+    MOV r1, r2
+    SHLI r1, 6
+    SHRI r1, 6
+    RET
+li_halla:                       ; el lugar de la tabla de la que tiene el numero r1 -> r3 ; r4 = lo que hay ahi (0 = no esta: es el lugar libre)
+    MOV r3, r1
+    SHRI r3, 14
+    ANDI r3, 4094
+lhl_l:
+    LD r4, r3, LH
+    JZ r4, lhl_x
+    MOV r5, r4
+    SHRI r5, 6
+    SUB r5, r1
+    JZ r5, lhl_x
+    ADDI r3, 2
+    ANDI r3, 4095
+    JMP lhl_l
+lhl_x:
+    RET
+li_tabla:                       ; anota la cuenta de ahora (de las que dan lo mismo, la mas corta)
+    PUSH lr
+    LD r1, r0, LV_FP
+    CALL li_hash
+    JZ r1, sal_x                ; (da siempre lo mismo)
+    CALL li_halla
+    LD r2, r0, LV_CF
+    JZ r4, ltb_n
+    ANDI r4, 63
+    MOV r5, r2
+    SLT r5, r4
+    JZ r5, sal_x
+    JMP ltb_p
+ltb_n:
+    LD r4, r0, LV_NH
+    MOV r5, r4
+    SLTI r5, 1700
+    JZ r5, sal_x                ; (llena)
+    ADDI r4, 1
+    ST r4, r0, LV_NH
+ltb_p:
+    SHLI r1, 6
+    OR r1, r2
+    ST r1, r3, LH
+    CALL li_quien
+    ST r1, r3, LH+1
+    POP lr
+    RET
+li_quien:                       ; r1 = cual << 16 | su numero, de la cuenta de ahora ; usa r2
+    LD r1, r0, LV_ID
+    SHLI r1, 16
+    LD r2, r0, LV_KK
+    OR r1, r2
+    RET
+li_junta:                       ; (segunda vuelta) la cuenta de ahora, A, con cualquier otra, B: y = B + m*A + c, y = B - m*A + c, y = A*B
+    PUSH lr
+    LD r1, r0, LV_FP
+    CALL li_hash
+    JZ r1, sal_x
+    ST r1, r0, LV_HA
+    LI r1, 1
+    ST r1, r0, LV_MU
+lju_l:
+    LI r1, 1
+    ST r1, r0, LV_M1
+    LD r2, r0, LV_MU
+    LD r3, r0, LV_HA
+    MUL r3, r2
+    LD r1, r0, LV_HY
+    SUB r1, r3
+    CALL li_dos
+    LD r3, r0, LV_MU
+    LI r2, 0
+    SUB r2, r3
+    LD r1, r0, LV_HA
+    MUL r3, r1
+    LD r1, r0, LV_HY
+    ADD r1, r3
+    CALL li_dos
+    LD r2, r0, LV_MU            ; m*B + m*A, m*B - m*A
+    SEQI r2, 1
+    JNZ r2, lju_m
+    LD r2, r0, LV_MU
+    ST r2, r0, LV_M1
+    LD r1, r2, LV_HM-2
+    MOV r3, r1
+    ADDI r3, 1
+    JZ r3, lju_m
+    LD r3, r0, LV_HA
+    PUSH r1
+    SUB r1, r3
+    CALL li_dos
+    POP r1
+    LD r3, r0, LV_HA
+    ADD r1, r3
+    LD r3, r0, LV_MU
+    LI r2, 0
+    SUB r2, r3
+    CALL li_dos
+lju_m:
+    LI r1, 1
+    ST r1, r0, LV_M1
+    LD r1, r0, LV_MU
+    ADDI r1, 1
+    ST r1, r0, LV_MU
+    SEQI r1, 10
+    JZ r1, lju_l
+    LD r7, r0, LR_N             ; A*B: B = y/A
+    LD r6, r0, LV_FP
+lju_p:
+    ADDI r7, -1
+    MOV r1, r6
+    ADD r1, r7
+    LD r1, r1, 0
+    LD r2, r7, LY
+    JZ r1, sal_x
+    MOV r3, r2
+    MOD r3, r1
+    JNZ r3, sal_x
+    DIV r2, r1
+    ST r2, r7, LC_Z
+    JNZ r7, lju_p
+    LI r1, LC_Z
+    CALL li_hash
+    LI r2, 0
+    CALL li_dos
+    POP lr
+    RET
+li_dos:                         ; la otra tiene el numero r1? y = B + r2*A + c ; (r2 = 0: y = A*B)
+    PUSH lr
+    ST r2, r0, LV_M
+    SHLI r1, 6
+    SHRI r1, 6
+    JZ r1, sal_x                ; (B seria siempre lo mismo: es una cuenta sola)
+    CALL li_halla
+    JZ r4, sal_x
+    ANDI r4, 63
+    ST r4, r0, LV_C2
+    LD r3, r3, LH+1
+    CALL li_quien
+    LD r2, r0, LV_M
+    LD r4, r0, LV_M1
+    SUB r2, r4
+    JNZ r2, ldo_1               ; (A + B: una sola vez ; A con A, solo A*A)
+    MOV r2, r1
+    SLT r2, r3
+    JNZ r2, sal_x
+ldo_1:
+    LD r2, r0, LV_M
+    JZ r2, ldo_2
+    SUB r1, r3
+    JZ r1, sal_x
+ldo_2:
+    MOV r1, r3
+    SHRI r1, 16
+    ST r1, r0, LV_I2
+    ANDI r3, 65535
+    ST r3, r0, LV_K2
+    LD r6, r0, LV_M             ; lo que cuestan las dos, y el multiplicador
+    CALL li_signo
+    LI r5, 4
+    JZ r6, ldo_4
+    LI r5, 3
+    ADD r5, r7
+    ADD r5, r7
+    MOV r1, r6
+    SEQI r1, 1
+    JNZ r1, ldo_4
+    MOV r1, r6
+    CALL cr_bits
+    ADDI r1, 1
+    ADD r5, r1
+ldo_4:
+    LD r1, r0, LV_CF
+    ADD r5, r1
+    LD r1, r0, LV_C2
+    ADD r5, r1
+    ST r5, r0, LV_CQ
+    LD r1, r0, LC_T+368         ; (si no entra entre las LK, ni la mira)
+    JZ r1, ldo_5
+    SLT r5, r1
+    JZ r5, sal_x
+ldo_5:
+    LI r1, LC_G
+    ST r1, r0, LV_F2
+    CALL li_cruza
+    CALL li_col
+    CALL li_cruza
+    LD r8, r0, LV_FP
+    LD r9, r0, LV_M
+    LD r7, r0, LR_N
+    LD r1, r8, 0                ; r10 = c
+    LD r2, r0, LY
+    LD r3, r0, LC_G
+    CALL ldo_r
+    MOV r10, r1
+ldo_c:
+    ADDI r7, -1
+    MOV r1, r8
+    ADD r1, r7
+    LD r1, r1, 0
+    LD r2, r7, LY
+    LD r3, r7, LC_G
+    CALL ldo_r
+    SUB r1, r10
+    JNZ r1, sal_x
+    JNZ r7, ldo_c
+    LD r5, r0, LV_CQ
+    LI r1, 1
+    JZ r9, ldo_6                ; (A*B: la forma 1)
+    LI r1, 0
+    MOV r6, r10
+    JZ r6, ldo_6
+    CALL li_signo
+    MOV r1, r6
+    SHRI r1, 16
+    JNZ r1, sal_x
+    MOV r1, r6
+    CALL cr_bits
+    ADDI r1, 2
+    ADD r5, r1
+    LI r1, 0
+ldo_6:
+    JZ r9, ldo_7
+ldo_8:
+    ST r5, r0, LV_D
+    ST r1, r0, LV_D+1
+    LD r1, r0, LV_I2
+    ST r1, r0, LV_D+2
+    LD r1, r0, LV_K2
+    ST r1, r0, LV_D+3
+    LD r1, r0, LV_ID
+    ST r1, r0, LV_D+4
+    LD r1, r0, LV_KK
+    ST r1, r0, LV_D+5
+    ST r9, r0, LV_D+6
+    ST r10, r0, LV_D+7
+    LD r1, r0, LV_M1
+    ST r1, r0, LV_D+9
+    LI r1, 1
+    ST r1, r0, LV_D+8
+    CALL li_top
+    LI r1, 1
+    ST r1, r0, LV_D+9
+    POP lr
+    RET
+ldo_7:
+    JNZ r10, sal_x
+    JMP ldo_8
+ldo_r:                          ; r1 = A, r2 = y, r3 = B, r9 = m -> r1 = y - B - m*A ; (m = 0: y - A*B)
+    JZ r9, ldo_s
+    MUL r1, r9
+    LD r4, r0, LV_M1
+    MUL r3, r4
+    ADD r1, r3
+    JMP ldo_t
+ldo_s:
+    MUL r1, r3
+ldo_t:
+    SUB r2, r1
+    MOV r1, r2
+    RET
+li_pares:                       ; la cuenta de ahora (LV_ID, LV_KK, LV_CF, LV_FP) con cada una de las 16
+    PUSH lr
+    ST r0, r0, LV_J
+lpa_l:
+    LD r1, r0, LV_J
+    LD r2, r1, lb_base
+    LD r3, r0, LV_ID
+    SUB r3, r2
+    JZ r3, lpa_n
+    ST r2, r0, LV_I2
+    ST r0, r0, LV_K2
+    MOV r2, r1
+    SHLI r2, 5
+    ADDI r2, LC_COL
+    ST r2, r0, LV_F2
+    LD r2, r0, LV_I             ; (lo que da igual al reves, una sola vez)
+    SLT r2, r1
+    ST r2, r0, LV_SI
+    LD r1, r0, LV_I2
+    CALL li_costo
+    ST r1, r0, LV_C2
+    CALL li_par
+lpa_n:
+    LD r1, r0, LV_J
+    ADDI r1, 1
+    ST r1, r0, LV_J
+    SEQI r1, 16
+    JZ r1, lpa_l
+    POP lr
+    RET
+li_cruza:                       ; una por la otra
+    LI r4, 4
+lcz_l:
+    ADDI r4, -1
+    LD r1, r4, LV_ID
+    LD r2, r4, LV_I2
+    ST r2, r4, LV_ID
+    ST r1, r4, LV_I2
+    JNZ r4, lcz_l
+    RET
+li_base1:                       ; la r1 de las 16 primeras pasa a ser la de ahora
+    PUSH lr
+    MOV r2, r1
+    SHLI r2, 5
+    ADDI r2, LC_COL
+    ST r2, r0, LV_FP
+    ST r0, r0, LV_KK
+    LD r1, r1, lb_base
+    ST r1, r0, LV_ID
+    CALL li_costo
+    ST r1, r0, LV_CF
+    POP lr
+    RET
+
+li_rango:                       ; de los ejemplos: el largo menor y el mayor, el numero mas grande ; lo mas que dan, y cuantos lo dan
+    PUSH lr
+    LI r8, 15                   ; r8 = menor, r9 = mayor, r10 = numero, r11 = lo que mas da, r12 = cuantos
+    LI r9, 0
+    LI r10, 0
+    LI r11, 0
+    LI r12, 0
+    LD r7, r0, LR_N
+lra_l:
+    ADDI r7, -1
+    MOV r6, r7
+    SHLI r6, 4
+    ADDI r6, LX
+    LD r5, r6, 0
+    MOV r1, r5
+    SLT r1, r8
+    JZ r1, lra_1
+    MOV r8, r5
+lra_1:
+    MOV r1, r9
+    SLT r1, r5
+    JZ r1, lra_2
+    MOV r9, r5
+lra_2:
+    ADD r6, r5
+lra_3:
+    LD r2, r6, 0
+    MOV r1, r10
+    SLT r1, r2
+    JZ r1, lra_4
+    MOV r10, r2
+lra_4:
+    ADDI r6, -1
+    ADDI r5, -1
+    JNZ r5, lra_3
+    LD r2, r7, LY
+    MOV r1, r2
+    SUB r1, r11
+    SEQI r1, 0
+    ADD r12, r1
+    MOV r1, r11
+    SLT r1, r2
+    JZ r1, lra_5
+    MOV r11, r2
+    LI r12, 1
+lra_5:
+    JNZ r7, lra_l
+    MOV r1, r8                  ; largos para preguntar: uno menos y uno mas (hasta 8)
+    SLTI r1, 3
+    XORI r1, 1
+    SUB r8, r1
+    ST r8, r0, LV_L0
+    MOV r1, r9
+    SLTI r1, 8
+    ADD r9, r1
+    ST r9, r0, LV_L1
+    ST r10, r0, LV_TO
+    ST r11, r0, LV_MX
+    LD r7, r0, LR_N             ; lo menos que dan, y cuantos lo dan
+    MOV r2, r11
+    LI r4, 0
+lra_7:
+    ADDI r7, -1
+    LD r1, r7, LY
+    MOV r3, r1
+    SUB r3, r2
+    SEQI r3, 0
+    ADD r4, r3
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, lra_8
+    MOV r2, r1
+    LI r4, 1
+lra_8:
+    JNZ r7, lra_7
+    ST r2, r0, LV_MI
+    LD r1, r0, LR_N             ; un tope: lo dan 2 o mas (o uno, si los otros son 4 o mas), y otros 2 o mas dan menos ; y un minimo, igual
+    MOV r3, r12
+    CALL lra_t
+    ST r3, r0, LV_NM
+    MOV r3, r4
+    CALL lra_t
+    ST r3, r0, LV_NI
+    MOV r1, r11
+    SUB r1, r2
+    ADDI r1, 1
+    CALL cr_bits
+    MOV r2, r1
+    SLTI r2, 9
+    JNZ r2, lra_9
+    LI r1, 8
+lra_9:
+    ST r1, r0, LV_H
+    POP lr
+    RET
+lra_t:                          ; r3 ejemplos de r1 estan en el tope -> r3 = 0 si no alcanza ; deja r1
+    MOV r5, r1
+    SUB r5, r3
+    MOV r6, r5
+    SLTI r5, 2
+    SLTI r6, 4
+    MOV r7, r3
+    SLTI r7, 2
+    AND r6, r7
+    OR r5, r6
+    JZ r5, lra_tx
+    LI r3, 0
+lra_tx:
+    RET
+
+li_sig:                         ; el menor numero de las listas que sea r2 o mas -> r1 (65535 = no hay)
+    LI r1, 65535
+    LD r3, r0, LR_N
+lsg_e:
+    ADDI r3, -1
+    MOV r4, r3
+    SHLI r4, 4
+    ADDI r4, LX
+    LD r5, r4, 0
+    ADD r4, r5
+lsg_v:
+    LD r6, r4, 0
+    MOV r7, r6
+    SLT r7, r2
+    JNZ r7, lsg_n
+    MOV r7, r6
+    SLT r7, r1
+    JZ r7, lsg_n
+    MOV r1, r6
+lsg_n:
+    ADDI r4, -1
+    ADDI r5, -1
+    JNZ r5, lsg_v
+    JNZ r3, lsg_e
+    RET
+
+li_red:                         ; entre LV_LO (no) y LV_HI (si), el numero mas redondo ; o uno mas que uno redondo -> r1 ; r2 = lo que cuesta
+    LD r1, r0, LV_LO
+    LD r2, r0, LV_HI
+    LI r3, 0
+lrd_l:
+    LD r4, r3, li_rm
+    JZ r4, lrd_m
+    ADDI r3, 1
+    MOV r5, r1
+    MOD r5, r4
+    JNZ r5, lrd_1
+    ADDI r1, 1
+    JMP lrd_f
+lrd_1:
+    MOV r5, r1
+    DIV r5, r4
+    ADDI r5, 1
+    MUL r5, r4
+    MOV r6, r2
+    SLT r6, r5
+    JNZ r6, lrd_l
+    MOV r1, r5
+lrd_f:
+    LI r2, 4
+    SEQI r4, 5
+    ADD r2, r4
+    RET
+lrd_m:
+    ADD r1, r2
+    ADDI r1, 1
+    SHRI r1, 1
+    LI r2, 7
+    RET
+li_rm:      .word 1000, 100, 10, 5, 0
+
+li_una:                         ; las reglas con la cuenta de ahora sola: con un tope, y (m*f + c)/d
+    PUSH lr
+    LI r1, 255
+    ST r1, r0, LV_D+2
+    ST r0, r0, LV_D+3
+    LD r1, r0, LV_ID
+    ST r1, r0, LV_D+4
+    LD r1, r0, LV_KK
+    ST r1, r0, LV_D+5
+    LI r1, 3
+    LD r5, r0, LV_MX
+    LD r2, r0, LV_NM
+    CALL li_tope
+    LI r1, 4
+    LD r5, r0, LV_MI
+    LD r2, r0, LV_NI
+    CALL li_tope
+    LI r1, LY
+    ST r1, r0, LV_ZP
+    LI r1, 10
+    ST r1, r0, LV_ND
+    CALL li_recta
+    LI r2, 65535
+    ST r2, r0, LV_BC
+lun_d:
+    JNZ r1, sal_x
+    LD r1, r0, LV_CO            ; (con cada divisor, si cuesta menos que los de antes)
+    LD r2, r0, LV_BC
+    MOV r3, r1
+    SLT r3, r2
+    JZ r3, lun_e
+    ST r1, r0, LV_BC
+    JZ r1, lun_i
+    ADDI r1, 3
+lun_i:
+    LD r2, r0, LV_CF
+    CALL li_lin
+    LD r1, r0, LV_DV
+    SEQI r1, 1
+    JNZ r1, sal_x
+    LD r3, r0, LV_DV            ; (si tambien puede ser para arriba, o redondeado: son otras reglas)
+    ADDI r3, -1
+    LI r1, 2
+    CALL lun_c
+    LD r3, r0, LV_DV
+    SHRI r3, 1
+    LI r1, 3
+    CALL lun_c
+lun_e:
+    CALL li_otra
+    JMP lun_d
+lun_c:                          ; la misma recta con c = r3, que cuesta r1 mas, si da
+    LD r2, r0, LV_C
+    SUB r2, r3
+    JZ r2, ovp_r
+    MOV r2, r3
+    LD r4, r0, LV_CL
+    SUB r2, r4
+    LD r4, r0, LV_CH
+    SUB r4, r3
+    OR r2, r4
+    SHRI r2, 31
+    JNZ r2, ovp_r
+    LD r4, r0, LV_C
+    PUSH lr
+    PUSH r4
+    ST r3, r0, LV_C
+    LD r2, r0, LV_CO
+    ADD r1, r2
+    LD r2, r0, LV_CF
+    CALL li_lin
+    POP r4
+    ST r4, r0, LV_C
+    POP lr
+    RET
+li_tope:                        ; r1 = 3: y = min(f, r5) ; 4: y = max(f, r5) ; r2 = 0: no puede ser
+    JZ r2, ovp_r
+    PUSH lr
+    ST r1, r0, LV_FO
+    LD r6, r0, LV_FP
+    LD r4, r0, LR_N
+lto_1:
+    ADDI r4, -1
+    MOV r1, r6
+    ADD r1, r4
+    LD r2, r1, 0                ; f
+    LD r3, r4, LY               ; y
+    MOV r1, r2
+    SLT r1, r5                  ; f < r5: con 3, da f ; con 4, r5
+    LD r7, r0, LV_FO
+    SEQI r7, 3
+    SEQ r1, r7
+    JNZ r1, lto_2
+    MOV r2, r5
+lto_2:
+    SUB r2, r3
+    JNZ r2, sal_x
+    JNZ r4, lto_1
+    MOV r1, r5
+    CALL cr_bits
+    ADDI r1, 4
+    LD r2, r0, LV_CF
+    ADD r1, r2
+    ST r1, r0, LV_D
+    LD r1, r0, LV_FO
+    ST r1, r0, LV_D+1
+    ST r0, r0, LV_D+6
+    ST r5, r0, LV_D+7
+    ST r0, r0, LV_D+8
+    CALL li_top
+    POP lr
+    RET
+li_lin:                         ; anota la recta: r1 + r2 = lo que cuesta
+    PUSH lr
+    ADD r1, r2
+    ST r1, r0, LV_D
+    ST r0, r0, LV_D+1
+    LI r1, LV_M
+    LI r2, LV_D+6
+    LI r3, 3
+    CALL copiar
+    POP lr
+    JMP li_top
+
+li_recta:                       ; LV_ZP = (m * LV_FP + c)/d, justo, con todos los ejemplos -> r1 = 0 si hay: LV_CO, LV_M, LV_C, LV_DV
+    PUSH lr
+    LD r8, r0, LV_FP
+    LD r9, r0, LV_ZP
+    LD r10, r0, LR_N
+    LD r5, r8, 0                ; r5, r6 = el menor y el mayor ; r11, r12 = lo que dan
+    MOV r6, r5
+    LD r11, r9, 0
+    MOV r12, r11
+    MOV r4, r10
+lrr_1:
+    ADDI r4, -1
+    MOV r1, r8
+    ADD r1, r4
+    LD r2, r1, 0
+    MOV r1, r9
+    ADD r1, r4
+    LD r3, r1, 0
+    MOV r1, r2
+    SLT r1, r5
+    JZ r1, lrr_2
+    MOV r5, r2
+    MOV r11, r3
+lrr_2:
+    MOV r1, r6
+    SLT r1, r2
+    JZ r1, lrr_3
+    MOV r6, r2
+    MOV r12, r3
+lrr_3:
+    JNZ r4, lrr_1
+    MOV r1, r6
+    SHRI r1, 20
+    JNZ r1, sal_1               ; (numeros enormes)
+    SUB r6, r5
+    JZ r6, sal_1                ; (da siempre lo mismo: no dice nada)
+    ST r6, r0, LV_W
+    SUB r12, r11
+    MOV r1, r12
+    SHRI r1, 31
+    ST r1, r0, LV_SG            ; 1 = baja
+    JZ r1, lrr_4
+    LI r1, 0
+    SUB r1, r12
+    MOV r12, r1
+lrr_4:
+    ST r12, r0, LV_DZ
+    ST r0, r0, LV_DI
+lrr_o:
+    LI r1, 65535
+    ST r1, r0, LV_CO
+lrr_d:                          ; cada divisor
+    LD r1, r0, LV_DI
+    LD r13, r1, li_ds
+    LD r4, r0, LV_DZ
+    MUL r4, r13
+    LD r6, r0, LV_W
+    MOV r1, r13
+    SEQI r1, 1
+    JZ r1, lrr_5
+    MOV r1, r4
+    MOD r1, r6
+    JNZ r1, lrr_n
+    DIV r4, r6
+    MOV r5, r4
+    JMP lrr_6
+lrr_5:
+    MOV r5, r4
+    ADD r5, r13
+    DIV r5, r6
+    ADDI r5, 1
+    MOV r1, r4
+    SLT r1, r13
+    JZ r1, lrr_7
+    MOV r4, r13
+lrr_7:
+    SUB r4, r13
+    DIV r4, r6
+lrr_6:
+    JNZ r4, lrr_m
+    LI r4, 1
+lrr_m:                          ; r4 = m, hasta r5
+    MOV r1, r5
+    SLT r1, r4
+    JNZ r1, lrr_n
+    MOV r1, r4
+    SHRI r1, 16
+    JNZ r1, lrr_n
+    MOV r6, r4                  ; r6 = lo que multiplica a f en  d*z - m*f
+    LD r1, r0, LV_SG
+    JNZ r1, lrr_8
+    LI r6, 0
+    SUB r6, r4
+lrr_8:
+    LI r11, 0                   ; r11 = el mayor, r12 = el menor
+    LIW r12, 0xFFFFFFFF
+    MOV r7, r10
+lrr_i:
+    ADDI r7, -1
+    MOV r1, r9
+    ADD r1, r7
+    LD r2, r1, 0
+    MUL r2, r13
+    MOV r1, r8
+    ADD r1, r7
+    LD r3, r1, 0
+    MUL r3, r6
+    ADD r2, r3
+    LUI r1, 0x4000
+    ADD r2, r1
+    MOV r1, r11
+    SLT r1, r2
+    JZ r1, lrr_a
+    MOV r11, r2
+lrr_a:
+    MOV r1, r2
+    SLT r1, r12
+    JZ r1, lrr_b
+    MOV r12, r2
+lrr_b:
+    MOV r1, r11
+    SUB r1, r12
+    SLT r1, r13
+    JZ r1, lrr_z
+    JNZ r7, lrr_i
+    LUI r1, 0x4000              ; sirve cualquier c de r11 a r12 + d - 1: 0, d - 1, o el primero
+    SUB r11, r1
+    SUB r12, r1
+    MOV r3, r11                 ; r3 = c ; r7 = lo que cuesta
+    LI r7, 0
+    MOV r1, r11                 ; 0: r11 <= 0 y r12 + d - 1 >= 0
+    ADDI r1, -1
+    SHRI r1, 31
+    MOV r2, r12
+    ADD r2, r13
+    ADDI r2, -1
+    SHRI r2, 31
+    XORI r2, 1
+    AND r1, r2
+    JZ r1, lrr_c
+    LI r3, 0
+    JMP lrr_e
+lrr_c:
+    MOV r1, r11                 ; d - 1: r11 <= d - 1 y r12 >= 0
+    SUB r1, r13
+    SHRI r1, 31
+    MOV r2, r12
+    SHRI r2, 31
+    XORI r2, 1
+    AND r1, r2
+    LI r7, 2
+    JZ r1, lrr_g
+    MOV r3, r13
+    ADDI r3, -1
+    JMP lrr_e
+lrr_g:
+    MOV r1, r13                 ; d/2: redondeado
+    SHRI r1, 1
+    MOV r2, r1
+    SUB r2, r11
+    MOV r6, r12
+    ADD r6, r13
+    ADDI r6, -1
+    SUB r6, r1
+    OR r2, r6
+    SHRI r2, 31
+    LI r7, 3
+    LD r6, r0, LV_SG            ; (r6 = lo que multiplica a f, de nuevo)
+    JNZ r6, lrr_q
+    SUB r6, r4
+    JMP lrr_r
+lrr_q:
+    MOV r6, r4
+lrr_r:
+    JNZ r2, lrr_u
+    MOV r3, r1
+    JMP lrr_e
+lrr_u:
+    LI r7, 2
+    PUSH r3
+    MOV r1, r3
+    SHRI r1, 31
+    JZ r1, lrr_h
+    LI r1, 0
+    SUB r1, r3
+    MOV r3, r1
+lrr_h:
+    MOV r1, r3
+    SHRI r3, 16
+    CALL cr_bits
+    ADD r7, r1
+    MOV r1, r3
+    POP r3
+    JNZ r1, lrr_z               ; (c muy grande)
+lrr_e:
+    MOV r1, r4
+    SEQI r1, 1
+    JNZ r1, lrr_j
+    MOV r1, r4
+    CALL cr_bits
+    ADDI r1, 1
+    ADD r7, r1
+lrr_j:
+    LD r1, r0, LV_SG
+    ADD r7, r1
+    MOV r1, r13
+    SEQI r1, 1
+    JNZ r1, lrr_k
+    MOV r1, r13
+    CALL cr_bits
+    ADDI r1, 2
+    ADD r7, r1
+lrr_k:
+    LD r1, r0, LV_CO
+    MOV r2, r7
+    SLT r2, r1
+    JZ r2, lrr_z
+    ST r7, r0, LV_CO
+    LI r1, 0
+    SUB r1, r6
+    ST r1, r0, LV_M
+    ST r3, r0, LV_C
+    ST r11, r0, LV_CL
+    ADD r12, r13
+    ADDI r12, -1
+    ST r12, r0, LV_CH
+    ST r13, r0, LV_DV
+lrr_z:
+    ADDI r4, 1
+    JMP lrr_m
+lrr_n:
+    LD r1, r0, LV_CO
+    SEQI r1, 65535
+    JZ r1, sal_x                ; (r1 = 0)
+    LD r1, r0, LV_DI
+    ADDI r1, 1
+    ST r1, r0, LV_DI
+    LD r2, r0, LV_ND
+    SUB r1, r2
+    JNZ r1, lrr_d
+    JMP sal_1
+li_otra:                        ; (li_una) otra vez, con los divisores que siguen
+    PUSH lr
+    LD r8, r0, LV_FP
+    LD r9, r0, LV_ZP
+    LD r10, r0, LR_N
+    LD r1, r0, LV_DI
+    ADDI r1, 1
+    ST r1, r0, LV_DI
+    LD r2, r0, LV_ND
+    SUB r1, r2
+    JNZ r1, lrr_o
+    JMP sal_1
+li_ds:      .word 1, 2, 3, 4, 5, 10, 20, 25, 50, 100
+
+li_par:                         ; las reglas con dos cuentas: la de ahora (A) y la otra (B)
+    PUSH lr
+    LD r8, r0, LV_FP
+    LD r9, r0, LV_F2
+    LD r10, r0, LR_N
+    LD r11, r0, LV_SI           ; r11 = puede ser A*B ; r12 = (A + B)/2 ; r13 = A/B
+    MOV r12, r11
+    LI r13, 7
+    MOV r7, r10
+lpr_1:
+    ADDI r7, -1
+    MOV r1, r8
+    ADD r1, r7
+    LD r2, r1, 0
+    MOV r1, r9
+    ADD r1, r7
+    LD r3, r1, 0
+    LD r5, r7, LY
+    MOV r1, r5                  ; lo que hay que explicarle a B: y - A
+    SUB r1, r2
+    ST r1, r7, LC_Z
+    MOV r1, r2
+    MUL r1, r3
+    SEQ r1, r5
+    AND r11, r1
+    MOV r1, r2
+    ADD r1, r3
+    SHRI r1, 1
+    SEQ r1, r5
+    AND r12, r1
+    MOV r1, r2                  ; (r13: un bit cada una: A/B, para arriba, redondeado)
+    DIV r1, r3
+    SEQ r1, r5
+    MOV r6, r1
+    MOV r1, r2
+    ADD r1, r3
+    ADDI r1, -1
+    DIV r1, r3
+    SEQ r1, r5
+    SHLI r1, 1
+    OR r6, r1
+    MOV r1, r3
+    SHRI r1, 1
+    ADD r1, r2
+    DIV r1, r3
+    SEQ r1, r5
+    SHLI r1, 2
+    OR r6, r1
+    AND r13, r6
+    JNZ r3, lpr_0
+    LI r13, 0
+lpr_0:
+    JNZ r7, lpr_1
+    LD r1, r0, LV_ID
+    ST r1, r0, LV_D+2
+    LD r1, r0, LV_KK
+    ST r1, r0, LV_D+3
+    LD r1, r0, LV_I2
+    ST r1, r0, LV_D+4
+    LD r1, r0, LV_K2
+    ST r1, r0, LV_D+5
+    ST r0, r0, LV_D+7
+    PUSH r13
+    PUSH r12
+    JZ r11, lpr_2
+    LI r1, 1
+    LI r2, 4
+    CALL lpr_x
+lpr_2:
+    POP r12
+    JZ r12, lpr_3
+    LI r1, 1
+    ST r1, r0, LV_D+6
+    LI r1, 2
+    ST r1, r0, LV_D+8
+    LI r1, 0
+    LI r2, 5
+    CALL lpr_x
+lpr_3:
+    POP r13
+    PUSH r13
+    ANDI r13, 1
+    JZ r13, lpr_5
+    LI r1, 2
+    LI r2, 4
+    CALL lpr_x
+lpr_5:
+    POP r13
+    PUSH r13
+    ANDI r13, 2
+    JZ r13, lpr_6
+    LI r1, 5
+    LI r2, 6
+    CALL lpr_x
+lpr_6:
+    POP r13
+    ANDI r13, 4
+    JZ r13, lpr_4
+    LI r1, 6
+    LI r2, 6
+    CALL lpr_x
+lpr_4:
+    LD r1, r0, LV_FP            ; y - A = m*B + c
+    PUSH r1
+    LD r1, r0, LV_F2
+    ST r1, r0, LV_FP
+    LI r1, LC_Z
+    ST r1, r0, LV_ZP
+    LI r1, 1
+    ST r1, r0, LV_ND
+    CALL li_recta
+    POP r2
+    ST r2, r0, LV_FP
+    JNZ r1, sal_x
+    LD r1, r0, LV_M             ; (A + B: una sola vez)
+    SEQI r1, 1
+    LD r2, r0, LV_SI
+    XORI r2, 1
+    AND r1, r2
+    JNZ r1, sal_x
+    LD r1, r0, LV_CO
+    LD r2, r0, LV_SG            ; (restar cuesta uno mas)
+    ADD r1, r2
+    ADDI r1, 3
+    LD r2, r0, LV_CF
+    ADD r1, r2
+    LD r2, r0, LV_C2
+    CALL li_lin
+    POP lr
+    RET
+lpr_x:                          ; anota la forma r1, que cuesta r2 mas que las dos cuentas
+    ST r1, r0, LV_D+1
+    LD r1, r0, LV_CF
+    ADD r1, r2
+    LD r2, r0, LV_C2
+    ADD r1, r2
+    ST r1, r0, LV_D
+
+li_top:                         ; LV_D, a su lugar entre las LK mas cortas
+    PUSH lr
+    LD r1, r0, LV_PR
+    JZ r1, ltp_0
+    LD r1, r0, LV_D+1
+    LD r2, r0, LR_D+1
+    SUB r1, r2
+    LD r3, r0, LV_D+2
+    LD r2, r0, LR_D+2
+    SUB r3, r2
+    OR r1, r3
+    LD r3, r0, LV_D+4
+    LD r2, r0, LR_D+4
+    SUB r3, r2
+    OR r1, r3
+    JNZ r1, ltp_0
+    LD r1, r0, LV_D
+    ADDI r1, -5
+    MOV r2, r1
+    SHRI r2, 31
+    JZ r2, ltp_2
+    LI r1, 0
+ltp_2:
+    ST r1, r0, LV_D
+ltp_0:
+    LD r8, r0, LV_NT
+    MOV r1, r8
+    SEQI r1, LK
+    JNZ r1, ltp_1
+    ADDI r8, 1
+    ST r8, r0, LV_NT
+ltp_1:
+    ADDI r8, -1                 ; r8 = el lugar libre (si estaba lleno, el de la ultima, si esta es mas corta)
+    LD r1, r0, LV_NT
+    SEQI r1, LK
+    JZ r1, ltp_l
+    MOV r1, r8
+    SHLI r1, 4
+    LD r1, r1, LC_T
+    JZ r1, ltp_l                ; (recien se lleno: ese lugar esta vacio)
+    LD r2, r0, LV_D
+    SLT r2, r1
+    JZ r2, sal_x
+ltp_l:
+    JZ r8, ltp_p
+    MOV r1, r8
+    SHLI r1, 4
+    ADDI r1, LC_T-16
+    LD r2, r1, 0
+    LD r3, r0, LV_D
+    SLT r3, r2
+    JZ r3, ltp_p
+    MOV r2, r1
+    ADDI r2, 16
+    LI r3, 10
+    CALL copiar
+    ADDI r8, -1
+    JMP ltp_l
+ltp_p:
+    MOV r2, r8
+    SHLI r2, 4
+    ADDI r2, LC_T
+    LI r1, LV_D
+    LI r3, 10
+    CALL copiar
+    POP lr
+    RET
+
+li_programas:                   ; arma los programas de las reglas, y los corre con todos los ejemplos ; las que no dan, afuera -> r1 = cuantas quedan
+    PUSH lr
+    ST r0, r0, LV_I             ; I = la que se mira, J = las que quedan
+    ST r0, r0, LV_J
+lpg_l:
+    LD r1, r0, LV_I
+    LD r2, r0, LV_NT
+    SUB r2, r1
+    JZ r2, lpg_f
+    CALL lpg_c
+    JNZ r1, lpg_n
+    LD r1, r0, LV_J
+    ADDI r1, 1
+    ST r1, r0, LV_J
+lpg_n:
+    LD r1, r0, LV_I
+    ADDI r1, 1
+    ST r1, r0, LV_I
+    JMP lpg_l
+lpg_f:
+    LD r1, r0, LV_J
+    ST r1, r0, LV_NT
+    JZ r1, sal_x
+    SLTI r1, LK-4               ; la mejor, con su numero uno mas y uno menos: si tambien dan todos, hay que separarlas
+    JNZ r1, lpg_v
+    LI r1, LK-4
+    ST r1, r0, LV_J
+lpg_v:
+    LI r9, LC_T+2
+    CALL lpg_k
+    LI r9, LC_T+4
+    CALL lpg_k
+    LD r1, r0, LV_J
+    ST r1, r0, LV_NT
+    POP lr
+    RET
+lpg_k:                          ; r9 = donde esta la cuenta
+    LD r1, r9, 0
+    SHRI r1, 8
+    ADDI r1, -1
+    SLTI r1, 2                  ; (< k, >= k)
+    JZ r1, ovp_r
+    PUSH lr
+    PUSH r9
+    LIW r1, 0xFFFFFFFF
+    CALL lpg_u
+    POP r9
+    LI r1, 1
+    CALL lpg_u
+    POP lr
+    RET
+lpg_u:                          ; r1 = cuanto se le suma
+    PUSH lr
+    LD r2, r9, 1
+    PUSH r2
+    PUSH r9
+    ADD r1, r2
+    ST r1, r9, 1
+    LD r1, r0, LC_T
+    PUSH r1
+    ADDI r1, 3
+    ST r1, r0, LC_T
+    LI r1, 0
+    CALL lpg_c
+    POP r2
+    ST r2, r0, LC_T
+    POP r9
+    POP r2
+    ST r2, r9, 1
+    JNZ r1, sal_x
+    LD r1, r0, LV_J
+    ADDI r1, 1
+    ST r1, r0, LV_J
+    POP lr
+    RET
+lpg_c:                          ; la regla r1 va al lugar LV_J: su programa da todos los ejemplos? -> r1 = 0 si
+    PUSH lr
+    SHLI r1, 4
+    ADDI r1, LC_T
+    LD r2, r0, LV_J
+    SHLI r2, 4
+    ADDI r2, LC_T
+    PUSH r2
+    LI r3, 10
+    CALL copiar
+    POP r1
+    LD r2, r0, LV_J
+    SHLI r2, 6
+    ADDI r2, LC_P
+    CALL li_arma
+    JNZ r1, sal_x
+    LD r9, r0, LR_N
+lpg_e:
+    ADDI r9, -1
+    LD r1, r0, LV_J
+    SHLI r1, 6
+    ADDI r1, LC_P
+    MOV r2, r9
+    SHLI r2, 4
+    ADDI r2, LX
+    CALL li_corre
+    LD r2, r9, LY
+    SUB r1, r2
+    JNZ r1, sal_x
+    JNZ r9, lpg_e
+    JMP sal_0
+
+; ---- preguntar --------------------------------------------------------------
+li_azar:                        ; r1 = uno al azar de 0 a r3 - 1
+    LD r1, r0, LV_SE
+    LIW r2, 1103515245
+    MUL r1, r2
+    ADDI r1, 12345
+    ST r1, r0, LV_SE
+    SHRI r1, 16
+    MOD r1, r3
+    RET
+li_lista:                       ; una lista al azar, parecida a las de los ejemplos, de la clase LV_KI -> LC_Q
+    PUSH lr
+    LD r3, r0, LV_L1
+    LD r2, r0, LV_L0
+    SUB r3, r2
+    ADDI r3, 1
+    CALL li_azar
+    LD r2, r0, LV_L0
+    ADD r1, r2
+    ST r1, r0, LC_Q
+    MOV r5, r1
+lli_1:
+    LD r3, r0, LV_TO
+    LD r1, r0, LV_KI
+    SEQI r1, 2
+    JZ r1, lli_4
+    SHRI r3, 2                  ; (la prueba de lo mas chico: todos chicos)
+    ADDI r3, 1
+lli_4:
+    CALL li_azar
+    ADDI r1, 1
+    LD r2, r0, LV_TO            ; con numeros grandes, redondos
+    SLTI r2, 200
+    JNZ r2, lli_2
+    DIVI r1, 10
+    MULI r1, 10
+    ADDI r1, 10
+lli_2:
+    ST r1, r5, LC_Q
+    ADDI r5, -1
+    JNZ r5, lli_1
+    LD r1, r0, LV_KI
+    SEQI r1, 1
+    JZ r1, lli_3
+    LD r3, r0, LV_TO            ; con uno mas grande que todos los que vio, y un 1
+    CALL li_azar
+    LD r2, r0, LV_TO
+    ADD r1, r2
+    ADDI r1, 1
+    LI r2, 1
+    JMP lli_p
+lli_3:                          ; con el numero de la regla, y el anterior
+    LD r1, r0, LV_KI
+    MOV r2, r1
+    SEQI r2, 2
+    JNZ r2, sal_x
+    SEQI r1, 4
+    JNZ r1, sal_x
+    LD r1, r0, LV_KI
+    LD r2, r0, LV_I
+    AND r1, r2
+    ANDI r1, 1
+    JNZ r1, sal_x               ; (cualquiera: una si y una no)
+    LD r1, r0, LV_LM
+    CALL lli_k
+    LD r1, r0, LV_LN
+    CALL lli_k
+    POP lr
+    RET
+lli_k:
+    JZ r1, ovp_r
+    MOV r2, r1
+    ADDI r2, -1
+    PUSH lr
+lli_p:                          ; r2, y despues r1, en cualquier lugar
+    PUSH r1
+    PUSH r2
+    LD r3, r0, LC_Q
+    CALL li_azar
+    POP r2
+    ST r2, r1, LC_Q+1
+    LD r3, r0, LC_Q
+    CALL li_azar
+    POP r2
+    ST r2, r1, LC_Q+1
+    POP lr
+    RET
+
+li_elige:                       ; que preguntar: la lista en que mas de las otras reglas dan otra cosa que la mejor ; si ya no hay con que confundirla, la prueba que sigue
+    PUSH lr                     ;    -> LC_QB, LV_Y = lo que da la mejor ; r1 = 0: ninguna sirve
+    LD r1, r0, LC_T+5           ; los numeros de la regla, si lleva (y si son de la lista: no "los primeros k")
+    LD r2, r0, LC_T+4
+    CALL lel_k
+    ST r1, r0, LV_LN
+    LD r1, r0, LC_T+3
+    LD r2, r0, LC_T+2
+    CALL lel_k
+    ST r1, r0, LV_LM
+    LD r1, r0, LV_NS            ; (si ya dijo 5 veces que no sabe, lo que las separa no se puede saber)
+    SLTI r1, 5
+    JZ r1, lel_y
+    LI r1, 3
+    LI r2, 60
+    CALL lel_v
+    LD r1, r0, LV_PM
+    SLTI r1, 1311               ; (de 65536)
+    JZ r1, lel_x
+lel_y:
+    LD r1, r0, LV_E
+    MOV r2, r1
+    SLTI r2, 3
+    JNZ r2, lel_w
+    LI r1, 4                    ; (pasadas las tres: cualquiera)
+lel_w:
+    LI r2, 30
+    CALL lel_v
+lel_x:
+    LD r1, r0, LC_QB
+    POP lr
+    RET
+lel_k:
+    SHRI r2, 8
+    SLTI r2, 8
+    MUL r1, r2
+    RET
+lel_v:                          ; prueba r2 listas de la clase r1
+    PUSH lr
+    ST r1, r0, LV_KI
+    ST r2, r0, LV_I
+    ST r0, r0, LC_QB
+lel_q:
+    CALL li_lista
+    LI r1, LC_P
+    LI r2, LC_Q
+    CALL li_corre
+    ST r1, r0, LV_Y1
+    LD r2, r0, CH+1             ; el tamano: lo que dan las cuentas
+    LD r3, r0, CH+2
+    ADD r2, r3
+    ST r2, r0, LV_Z1
+    SLTI r1, 60000
+    JZ r1, lel_n
+    LI r10, 0                   ; r9 = cual ; r10 = lo que pesan las que dan otra cosa (cada bit mas larga, la mitad)
+    LD r1, r0, LV_KI
+    SEQI r1, 3
+    JZ r1, lel_f
+    LI r9, 1
+lel_t:
+    LD r1, r0, LV_NT
+    SUB r1, r9
+    JZ r1, lel_f
+    MOV r1, r9
+    SHLI r1, 6
+    ADDI r1, LC_P
+    LI r2, LC_Q
+    CALL li_corre
+    LD r2, r0, LV_Y1
+    SUB r1, r2
+    JZ r1, lel_s
+    MOV r1, r9
+    SHLI r1, 4
+    LD r1, r1, LC_T
+    LD r2, r0, LC_T
+    SUB r1, r2
+    MOV r2, r1
+    SLTI r2, 17
+    JZ r2, lel_s
+    LUI r2, 1
+    SHR r2, r1
+    ADD r10, r2
+lel_s:
+    ADDI r9, 1
+    JMP lel_t
+lel_f:
+    LD r1, r0, LC_QB            ; la primera, siempre
+    JZ r1, lel_3
+    LD r1, r0, LV_KI
+    LD r2, r0, LV_PX
+    LD r3, r0, LV_Z1
+    JZ r1, lel_0                ; 0: la mas grande
+    SEQI r1, 2
+    JNZ r1, lel_2               ; 2: la mas chica
+    LD r1, r0, LV_PM            ; 3: la que mas separa ; despues de un "no se", la primera que separe ; (1 y 4: la primera)
+    LD r2, r0, LV_NR
+    JZ r2, lel_5
+    SLTI r1, 1311
+    JZ r1, lel_n
+    LD r1, r0, LV_PM
+lel_5:
+    SLT r1, r10
+    JNZ r1, lel_3
+    JMP lel_n
+lel_0:
+    SLT r2, r3
+    JNZ r2, lel_3
+    JMP lel_n
+lel_2:
+    SLT r3, r2
+    JZ r3, lel_n
+lel_3:
+    ST r10, r0, LV_PM
+    LD r1, r0, LV_Z1
+    ST r1, r0, LV_PX
+    LD r1, r0, LV_Y1
+    ST r1, r0, LV_Y
+    LI r1, LC_Q
+    LI r2, LC_QB
+    LI r3, 16
+    CALL copiar
+lel_n:
+    LD r1, r0, LV_I
+    ADDI r1, -1
+    ST r1, r0, LV_I
+    JNZ r1, lel_q
+    POP lr
+    RET
+
+; ---- mostrar -----------------------------------------------------------------
+li_ver:                         ; escribe la regla r1
+    PUSH lr
+    ST r1, r0, LV_AD
+    LI r1, str_lj0
+    CALL puts
+    LD r8, r0, LV_AD
+    LD r1, r8, 1
+    JZ r1, lve_0
+    MOV r2, r1
+    ADDI r2, -3
+    SLTI r2, 2
+    JNZ r2, lve_3
+    PUSH r1
+    LD r1, r8, 2
+    LD r2, r8, 3
+    CALL li_nom
+    POP r1
+    LI r2, 42
+    SEQI r1, 1
+    JNZ r1, lve_1
+    LI r2, 47
+lve_1:
+    MOV r1, r2
+    CALL putc
+    LD r1, r8, 4
+    LD r2, r8, 5
+    CALL li_nom
+    LD r2, r8, 1
+    LI r1, str_lj4
+    MOV r3, r2
+    SEQI r3, 5
+    JNZ r3, lve_5
+    LI r1, str_lj7
+    SEQI r2, 6
+    JZ r2, lve_f
+lve_5:
+    CALL puts
+    JMP lve_f
+lve_3:
+    SEQI r1, 3
+    MOV r2, r1
+    LI r1, str_lj1
+    JNZ r2, lve_4
+    LI r1, str_lj6
+lve_4:
+    CALL puts
+    LD r1, r8, 4
+    LD r2, r8, 5
+    CALL li_nom
+    LI r1, str_lj2
+    CALL puts
+    LD r1, r8, 7
+    CALL putn
+    LI r1, 41
+    CALL putc
+    JMP lve_f
+lve_0:                          ; (c1 + m*c2 + c)/d ; r9 = 1: con parentesis ; r10 = 1: para arriba (c = d - 1), o redondeado (c = d/2)
+    LD r9, r8, 8
+    MOV r10, r9
+    ADDI r10, -1
+    LD r1, r8, 7
+    SEQ r10, r1
+    MOV r2, r9
+    SHRI r2, 1
+    SEQ r2, r1
+    OR r10, r2
+    SEQI r9, 1
+    XORI r9, 1
+    AND r10, r9
+    LD r1, r8, 2
+    SEQI r1, 255
+    AND r10, r1
+    LD r2, r8, 7
+    SEQI r2, 0
+    AND r1, r2
+    OR r1, r10
+    XORI r1, 1
+    AND r9, r1
+    JZ r9, lve_a
+    LI r1, 40
+    CALL putc
+lve_a:
+    LI r11, 0                   ; r11 = 1: ya escribio algo
+    LD r1, r8, 2
+    SEQI r1, 255
+    JNZ r1, lve_b
+    LD r1, r8, 9
+    CALL lve_m
+    LD r1, r8, 2
+    LD r2, r8, 3
+    CALL li_nom
+    LI r11, 1
+lve_b:
+    LD r6, r8, 6
+    CALL li_signo
+    MOV r12, r6
+    MOV r13, r7
+    OR r7, r11
+    XORI r7, 1
+    JNZ r7, lve_c               ; (lo primero, y no resta)
+    JNZ r11, lve_s
+    LD r1, r8, 7                ; c - m*c2: primero el numero
+    CALL putn
+lve_s:
+    LI r1, str_lj3
+    ADD r1, r13                 ; (" + " y " - ": una palabra cada uno)
+    CALL puts
+lve_c:
+    MOV r1, r12
+    CALL lve_m
+    LD r1, r8, 4
+    LD r2, r8, 5
+    CALL li_nom
+    JNZ r10, lve_e
+    LD r6, r8, 7
+    JZ r6, lve_e
+    XORI r11, 1
+    AND r11, r13
+    JNZ r11, lve_e              ; (ya lo escribio)
+    CALL li_signo
+    MOV r12, r6
+    LI r1, str_lj3
+    ADD r1, r7
+    CALL puts
+    MOV r1, r12
+    CALL putn
+lve_e:
+    JZ r9, lve_g
+    LI r1, 41
+    CALL putc
+lve_g:
+    LD r1, r8, 8
+    SEQI r1, 1
+    JNZ r1, lve_f
+    LI r1, 47
+    CALL putc
+    LD r1, r8, 8
+    CALL putn
+    JZ r10, lve_f
+    LI r1, str_lj4
+    LD r2, r8, 8
+    LD r3, r8, 7
+    ADDI r2, -1
+    SUB r2, r3
+    JZ r2, lve_h
+    LI r1, str_lj7
+lve_h:
+    CALL puts
+lve_f:
+    CALL putnl
+    POP lr
+    RET
+lve_m:                          ; "r1*", si no es 1
+    MOV r2, r1
+    SEQI r2, 1
+    JNZ r2, ovp_r
+    PUSH lr
+    CALL putn
+    LI r1, 42
+    CALL putc
+    POP lr
+    RET
+li_nom:                         ; el nombre de la cuenta r1, con su numero r2 ; deja r8..r13
+    PUSH lr
+    MOV r6, r1                  ; (puts no toca r5..r7 ; putn, r7 no)
+    MOV r7, r2
+    ANDI r1, 15
+    LD r1, r1, li_ns            ; que se junta
+    CALL puts
+    MOV r1, r6
+    SLTI r1, 16
+    JNZ r1, sal_x
+    LI r1, 40
+    CALL putc
+    MOV r5, r6                  ; que se hace
+    SHRI r5, 4
+    ANDI r5, 15
+    JZ r5, lno_1
+    LD r1, r5, li_nh-1
+    CALL puts
+    MOV r1, r6
+    SHRI r1, 8
+    JZ r1, lno_x
+    LI r1, str_lj2
+    CALL puts
+lno_1:
+    MOV r1, r6                  ; de cuales ; (lo que pasa de k, y lo que falta: ya lo dice)
+    ANDI r1, 15
+    ADDI r1, -9
+    MOV r2, r1
+    SLTI r2, 2
+    JZ r2, lno_2
+    ADDI r1, 19
+    JMP lno_4
+lno_2:
+    MOV r1, r6
+    ANDI r1, 15
+    ADDI r1, -7                 ; (subidas, bajadas)
+    MOV r2, r1
+    SLTI r2, 2
+    JZ r2, lno_3
+    ADDI r1, 21
+    JMP lno_4
+lno_3:
+    MOV r1, r6
+    SHRI r1, 8
+    MOV r2, r1                  ; < k y >= k: si k es uno mas que uno redondo, <= y >
+    ADDI r2, -1
+    SLTI r2, 2
+    JZ r2, lno_4
+    MOV r2, r7
+    ADDI r2, -1
+    MODI r2, 5
+    JNZ r2, lno_4
+    ADDI r1, 16
+    ADDI r7, -1
+lno_4:
+    LD r1, r1, li_ng-1
+    MOV r5, r1
+    LUI r2, 1
+    SLT r1, r2                  ; (+ 65536: no lleva numero)
+    PUSH r1
+    MOV r1, r5
+    ANDI r1, 65535
+    CALL puts
+    POP r1
+    JZ r1, lno_x
+    MOV r1, r7
+    CALL putn
+lno_x:
+    LI r1, 41
+    CALL putc
+    POP lr
+    RET
+li_ns:      .word str_ln1, str_ln0, str_ln2, str_ln3, str_ln4, str_ln5, str_ln11, str_ln1, str_ln1, str_ln1, str_ln1, str_ln4
+li_nh:      .word str_lh1, str_lh2
+li_ng:      .word str_lk0, str_lk2, str_lk4, str_lg4, str_lg5+65536, str_lg6+65536, str_lg7, str_lg8+65536, str_lg9+65536, str_lg10+65536
+            .word str_lg11+65536, str_lg12+65536, str_lg13, str_lg14, str_lg15, str_lg16, str_lk1, str_lk3, str_lg19, str_lg20, str_lg21+65536, str_lg22+65536
+
+li_guarda:                      ; con el nombre MI_NOM, en el lugar que ya tenia, o en uno libre
+    PUSH lr
+    LI r1, MI_NOM
+    LI r2, MI_T
+    CALL mi_seis
+    CALL mi_busca
+    JNZ r1, lgu_h
+    LI r5, 0
+    LI r6, MI_DIR
+lgu_l:
+    LD r1, r6, 0
+    JZ r1, lgu_n
+    ADDI r6, 16
+    ADDI r5, 1
+    MOV r1, r5
+    SEQI r1, 16
+    JZ r1, lgu_l
+    LI r1, str_mi11
+    CALL puts
+    POP lr
+    RET
+lgu_n:
+    ST r5, r0, MI_N
+lgu_h:
+    LI r1, 2
+    CALL mi_datos
+    LIW r1, MI_MAR
+    ST r1, r6, 0
+    LI r1, MI_NOM
+    MOV r2, r6
+    ADDI r2, 1
+    CALL mi_seis
+    LI r1, 767                  ; (2 = de listas ; 255 entradas: las demas partes no la toman)
+    ST r1, r6, 7
+    LD r1, r0, LR_N
+    ST r1, r6, 8
+    ST r0, r6, 9
+    CALL mi_suma
+    ST r1, r6, 10
+    LI r1, 2
+    CALL mi_dirs
+    LI r1, str_mi12
+    CALL puts
+    LI r1, MI_NOM
+    CALL puts
+    LI r1, str_mi13
+    CALL puts
+    POP lr
+    RET
+
+str_li0:    .str "Escribi cada lista y, al final, lo que da. (Para sumar seria: 4 7 1 12)\n"
+str_li1:    .str " (la lista, y al final la salida ; Enter vacio = listo): "
+str_li2:    .str "Faltan numeros: la lista, y al final lo que da.\n"
+str_li3:    .str "No encuentro ninguna regla para eso.\n"
+str_li4:    .str "lista"
+str_li5:    .str " (la lista ; Enter = terminar ; no = esta mal): "
+str_li6:    .str "(hasta 15 numeros por lista)\n"
+str_li7:    .str "No me sale. Sigo con la de antes.\n"
+str_li8:    .str "Un solo numero: "
+str_li9:    .str "Con los de antes no sale: algo cambio.\n"
+str_lia:    .str "(no veo numeros)\n"
+str_lib:    .str "Hay uno que no me cierra: "
+str_lj0:    .str "   y = "
+str_lj1:    .str "min("
+str_lj6:    .str "max("
+str_lj2:    .str ", "
+str_lj3:    .str " + "
+str_lj5:    .str " - "
+str_lj4:    .str " (para arriba)"
+str_lj7:    .str " (redondeado)"
+str_lk0:    .str "<"
+str_lk1:    .str "<="
+str_lk2:    .str ">="
+str_lk3:    .str ">"
+str_lk4:    .str "="
+str_ln0:    .str "cuantos"
+str_ln1:    .str "suma"
+str_ln2:    .str "mayor"
+str_ln3:    .str "menor"
+str_ln4:    .str "ultimo"
+str_ln5:    .str "primero"
+str_ln11:   .str "producto"
+str_lh1:    .str "cuadrados"
+str_lh2:    .str "por su lugar"
+str_lg4:    .str "no "
+str_lg5:    .str "pares"
+str_lg6:    .str "impares"
+str_lg7:    .str "multiplos de "
+str_lg8:    .str "suben"
+str_lg9:    .str "bajan"
+str_lg10:   .str "iguales al anterior"
+str_lg11:   .str "lugar impar"
+str_lg12:   .str "lugar par"
+str_lg13:   .str "los primeros "
+str_lg14:   .str "sin los primeros "
+str_lg15:   .str "los ultimos "
+str_lg16:   .str "sin los ultimos "
+str_lg19:   .str "lo que pasa de "
+str_lg20:   .str "lo que falta para "
+str_lg21:   .str "subidas"
+str_lg22:   .str "bajadas"
+.tope 0xE000
+.fin_seccion
+
 tk_detecta:                     ; r1 = 1 si algún módulo activo tiene un bucle: ANDI c, BUCLE_M seguido de JZ c
     LI r2, NSLOT                ; (tk44: en cualquier lugar del módulo, no solo en la 3ª palabra)
 tkd_l:
@@ -12646,6 +16190,7 @@ tpi_g:                          ; base > 32767: LI r3, m ; ADD r1, r3
     CALL emit_i
     JMP di_f
 
+.seccion VER
 dr_per:                         ; muestra: y = tabla que se repite cada k: T0, T1, ... (segun a mod k)
     PUSH lr
     LI r1, str_dr0
@@ -12802,6 +16347,7 @@ str_dra:    .str "{"
 str_drb:    .str "|"
 str_drl:    .str "("
 str_drr:    .str ")"
+.fin_seccion
 str_drt:    .str "*"
 str_drm:    .str " mod "
 str_drp:    .str " + "
@@ -13100,6 +16646,7 @@ pp_no:
     POP lr
     RET
 
+.seccion VER
 dpp_s:                          ; imprime " + c" o " - c" (nada si c = 0); r1 = c
     PUSH lr
     JZ r1, dpp_z
@@ -13169,6 +16716,7 @@ dq_f:
     RET
 str_dra2:   .str "*{"
 str_drc3:   .str ")*{"
+.fin_seccion
 
 
 ; =====================================================================
@@ -13489,6 +17037,7 @@ de_f:
     POP lr
     RET
 
+.seccion VER
 dq_pm:                          ; r1 = termino, r2 = multiplicador: imprime "m*termino" (sin "1*")
     PUSH lr
     ST r1, r0, DQ_T
@@ -13587,13 +17136,16 @@ str_qmx:    .str "max({,|)"
 str_qmn:    .str "min({,|)"
 str_qmx3:   .str "max({,|,})"
 str_qmn3:   .str "min({,|,})"
+.fin_seccion
 str_qc:     .str "}"
 str_qxac:   .str "max({,})"
 str_qnac:   .str "min({,})"
 str_qxbc:   .str "max(|,})"
 str_qnbc:   .str "min(|,})"
+.seccion VER
 pm_tab:     .word str_qc, str_qmx, str_qmn, str_qxac, str_qnac, str_qxbc, str_qnbc
 str_qsm:    .str "({+|+})"
+.fin_seccion
 
 
 ; =====================================================================
@@ -14291,6 +17843,7 @@ td_pro_ord:                     ; emite 8 palabras:  r5 = max(a,b), r6 = min(a,b
     POP lr
     RET
 
+.seccion VER
 dr_q3:                          ; muestra  y = m0*A + m1*B + m2*C + c  (con signos)
     PUSH lr
     LI r1, str_dr0
@@ -14345,6 +17898,7 @@ p3_c:
     POP lr
     RET
 str_qm:     .str "-"
+.fin_seccion
 
 td_inst_dir:                    ; instala la regla deducida (DR_MD, DR_M1, DR_M2, DR_C, DR_P) y la comprueba -> r1 = 0 si vale
     PUSH lr
@@ -14666,7 +18220,7 @@ tkm_g:
     RET
 
 str_tk0:    .str "== modo teclado: vos das los ejemplos, el sistema busca la regla ==\n"
-str_tk1:    .str "Cuantas entradas tiene tu problema (1, 2 o 3)? "
+str_tk1:    .str "Cuantas entradas tiene tu problema (1, 2 o 3 ; o lista)? "
 str_tk2:    .str "Ejemplo "
 str_tk3:    .str " (entradas y despues la salida; Enter vacio = listo): "
 str_tk4:    .str "Necesito al menos 3 ejemplos.\n"
@@ -15038,7 +18592,8 @@ tk_czq:                         ; consulta con la cruz instalada: a = TKS, b = T
     ST r1, r0, CH+7
     JMP tk_ok2
 
-tk_ver:                         ; muestra la regla instalada (la cruz, con sus dos partes)
+.seccion VER
+tk_ver0:                        ; (tk_ver) muestra la regla instalada (la cruz, con sus dos partes)
     LD r1, r0, CR_ON            ; tk63
     JNZ r1, cr_ver
     LD r1, r0, CZ_ON
@@ -15111,6 +18666,7 @@ str_czh:    .str "   H(b): y con a = "
 str_czb:    .str " (su entrada es b):\n"
 str_cv1:    .str "(ademas acerto "
 str_cv2:    .str " ejemplos sueltos, que no use para buscarla)\n"
+.fin_seccion
 
 ; =====================================================================
 ;  tk44: TERMINOS GEOMETRICOS en td_q3.  t = 16 + (r - 2) es r^a ; t = 24 + (r - 2) es r^b ; r = 2..6.
@@ -15217,6 +18773,7 @@ de_g2:
     CALL emit_i
     JMP de_f
 
+.seccion VER
 pm_g:                           ; (de dq_pm) "m*r^a" / "m*r^b" (sin "1*")
     MOV r3, r2
     SEQI r3, 1
@@ -15236,6 +18793,7 @@ pm_g1:
     JNZ r2, pm_p
     LI r1, str_qgb
     JMP pm_p
+.fin_seccion
 
 ; =====================================================================
 ;  tk46: TOPES Y PISOS.  Si todo falló (también la cruz): K = la salida más grande (tope) o la más chica (piso)
@@ -15521,6 +19079,7 @@ tpe_f:
     POP lr
     RET
 
+.seccion VER
 im_cl:                          ; (de imprimir_modulo) "   slot n: tope: y = min(y, K)"
     ST r1, r0, V_TMP
     CALL put_prefijo
@@ -15546,6 +19105,7 @@ imc_1:
 str_cl1:    .str "tope: y = min(y, "
 str_cl2:    .str "piso: y = max(y, "
 str_cl3:    .str ")\n"
+.fin_seccion
 
 ; =====================================================================
 ;  tk47: LA REGLA SE MUESTRA COMO FORMULA Y CORTE BLANDO DEL PRESUPUESTO DE PASOS
@@ -15620,6 +19180,7 @@ str_tks2:   .str ": no pude buscar con ese ejemplo (para buscar mas, volve a arr
 ;  B. si/entonces:  LD r1,cI [; LD r2,cJ] ; MOV r3,rX ; (SLTI k | SEQI k | ANDI 1 | SLT | SEQ) r3 ;
 ;     [XORI r3,1] ; E_no ; JZ r3,+n ; E_si ; ST r4,cZ ; RET     (E calcula r4)
 ; ---------------------------------------------------------------------
+.seccion VER
 si_w:                           ; palabra SI_I (SI_I++) -> r2 = op, r3 = rd, r4 = rs, r5 = imm; op 255 si no hay mas
     LD r1, r0, SI_I
     MOV r2, r1
@@ -16254,6 +19815,7 @@ isi_r:
 
 SI_SYM:     .word str_drp, str_drn, s47_por, s47_div, s47_mod, s47_and, s47_or, s47_xor, s47_shl, s47_shr, s47_lt, s47_eq
 SI_CMP:     .word s47_lt, s47_eq, s47_ge, s47_noes
+.fin_seccion
 s47_por:    .str "*"
 s47_div:    .str "/"
 s47_mod:    .str " mod "
@@ -16263,9 +19825,12 @@ s47_xor:    .str " xor "
 s47_shl:    .str " << "
 s47_shr:    .str " >> "
 s47_lt:     .str " < "
+.seccion VER
 s47_eq:     .str " = "
+.fin_seccion
 s47_ge:     .str " >= "
 s47_noes:   .str " no es "
+.seccion VER
 s47_si:     .str "si "
 s47_imp:    .str " es impar"
 s47_par:    .str " es par"
@@ -16335,6 +19900,7 @@ trs_rf:
     ST r3, r2, P_EST
 trs_rg:
     RET
+.fin_seccion
 
 RZ_OPS:     .word rzg_f, rzg_li, rzg_li, rzg_mov, rzg_add, rzg_add, rzg_mul, rzg_and, rzg_orx, rzg_orx, rzg_shl, rzg_oth
             .word rzg_oth, rzg_oth, rzg_oth, rzg_oth, rzg_addi, rzg_muli, rzg_andi, rzg_orxi, rzg_orxi, rzg_w, rzg_imm, rzg_imm
@@ -16753,6 +20319,7 @@ rz_chk:                         ; -> r1 = 0 si el polinomio da lo mismo que la c
     POP lr
     RET
 
+.seccion VER
 RZ_TT:      .word 3, 2, 258, 514, 274, 530, 546, 1, 17, 33, 0   ; variables de cada termino: cantidad + v1<<4 + v2<<8 + v3<<12
 
 rz_imprimir:
@@ -16851,6 +20418,7 @@ rzm_f:
 str_rz1:    .str "   en resumen: y = "
 str_rzmn:   .str "min("
 str_rzmx:   .str "max("
+.fin_seccion
 
 ; =====================================================================
 ;  tk48: MAXIMO / MINIMO DE DOS PASOS, TOPE Y PISO A LA VEZ, AVISO DE MEMORIA LLENA
@@ -17301,6 +20869,7 @@ ttp_2:
     ST r1, r0, CH+7
     RET
 
+.seccion VER
 imc_3:                          ; (de im_cl) "tope y piso: y = min(max(y, lo), hi)"
     LI r1, str_cl4
     CALL puts
@@ -17486,6 +21055,7 @@ rzp_f:
     RET
 
 str_cl4:    .str "tope y piso: y = min(max(y, "
+.fin_seccion
 
 ; =====================================================================
 ;  tk49: LA MEMORIA APRENDE LA FORMA MINIMA EXACTA Y, LLENA, OLVIDA LA MENOS USADA
@@ -18391,8 +21961,10 @@ rct_h:
 rct_x:
     RET
 
+.seccion VER
 str_re2:    .str ": y = "
 str_re3:    .str "; si no: y = "
+.fin_seccion
 
 ; =====================================================================
 ;  tk55: PORCENTAJES Y PROPORCIONES
@@ -19373,6 +22945,7 @@ frz_no:
     POP lr
     RET
 
+.seccion VER
 fr_let:                         ; r1 = 0..2: imprime a, b o c ; (tk58) con una pieza, 0 = x
     MOV r4, r1
     LD r2, r0, LP_ON
@@ -19635,6 +23208,7 @@ str_fr1:    .str "   ("
 str_fr2:    .str "% de "
 str_fr3:    .str ", redondeado para arriba"
 str_fr4:    .str ", redondeado"
+.fin_seccion
 
 ; =====================================================================
 ;  tk56: CONDICIONALES DE DOS EXPRESIONES
@@ -20467,6 +24041,7 @@ tsi_no:
     POP lr
     RET
 
+.seccion VER
 dr_si:                          ; (dr_imprimir, DR_SHOW = 8)
     PUSH lr
     LI r2, str_si4
@@ -20537,6 +24112,7 @@ str_si4:    .str "min("
 str_si5:    .str ", "
 str_si1:    .str "   deducida de los datos: si "
 str_si2:    .str " < "
+.fin_seccion
 
 ; =====================================================================
 ;  tk58: UNA REGLA LARGA APRENDIDA, COMO PIEZA DE OTRA
@@ -21069,6 +24645,7 @@ lpb_no0:
     POP lr
     RET
 
+.seccion VER
 dr_pieza:                       ; (dr_imprimir, DR_SHOW = 9 y 10)
     PUSH lr
     LD r1, r0, DR_SHOW
@@ -21152,6 +24729,7 @@ drz_e:                          ; r1 = una cuenta final: la muestra
 str_lp1:    .str "   uso una regla que ya sabia (x = lo que da esta):\n"
 str_lp2:    .str "   y con eso: y = "
 str_lp3:    .str "   uso una regla que ya sabia y que usa otra (x = lo que da la cuenta de arriba):\n"
+.fin_seccion
 
 
 ; =====================================================================
@@ -22263,6 +25841,9 @@ imprimir_mejora:
     RET
 .endif                          ; tk45: fin de lo que el modo teclado no usa
 
+.if TECLADO
+.seccion VER
+.endif
 imprimir_cadena:                ; muestra los módulos activos
     PUSH lr
     LI r1, 0
@@ -22774,6 +26355,9 @@ no_l:
 no_ok:
     LD r1, r2, ALUNOMBRES
     RET
+.if TECLADO
+.fin_seccion
+.endif
 
 .ifnot TECLADO                  ; tk45: el modo teclado no usa esto (inalcanzable desde su arranque)
 imprimir_resumen:
@@ -22954,7 +26538,13 @@ MEM2_L4:
     .word 4,OP_ADD,101,4
 .endif
 ALUOPS:     .word OP_ADD, OP_SUB, OP_MUL, OP_XOR, OP_AND, OP_OR, OP_SHL, OP_SHR, OP_MOD, OP_DIV, OP_SLT, OP_SEQ
+.if TECLADO
+.seccion VER
+.endif
 ALUNOMBRES: .word s_add, s_sub, s_mul, s_xor, s_and, s_or, s_shl, s_shr, s_mod, s_div, s_slt, s_seq
+.if TECLADO
+.fin_seccion
+.endif
 .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
 FOPS:       .word OP_AND, OP_SLT, OP_SEQ, OP_SUB, OP_MUL, OP_SHR, OP_MOD, OP_XOR
 ACCOPS:     .word OP_MOV, OP_ADD, OP_AND, OP_OR
@@ -23489,6 +27079,9 @@ str_flecha2:.str " -> "
 str_op:     .str " | retoque "
 str_slot2:  .str " | slot "
 .endif                          ; tk45: fin de lo que el modo teclado no usa
+.if TECLADO
+.seccion VER
+.endif
 str_slot:   .str "   slot "
 str_dp:     .str ": "
 str_a:      .str " -> c"
@@ -23525,9 +27118,18 @@ str_gres:   .str "  misiones inventadas (resueltas/intentadas): "
 str_niv:    .str "nivel "
 str_acum:   .str "acumulador: c7 "
 .endif                          ; tk45: fin de lo que el modo teclado no usa
+.if TECLADO
+.fin_seccion
+.endif
 .ifnot MODO
+.if TECLADO
+.seccion VER
+.endif
 str_lev:    .str "pieza levantada de la biblioteca (MAPRED / PARES / BUCLE), "
 str_lev2:   .str " palabras"
+.if TECLADO
+.fin_seccion
+.endif
 .endif
 .if MODO                        ; (solo MODO=1: en MODO=0 lo reemplaza el levantamiento)
 str_suma:   .str "suma sobre las 4 entradas: c7 = suma de (x "
@@ -25277,8 +28879,6 @@ mif_h:
 str_mi0:    .str "Se hacer: "
 str_mi1:    .str ", "
 str_mi2:    .str ". (escribi el nombre y la uso ; con un - adelante la olvido)\n"
-str_mi3:    .str "Cuantas entradas tiene tu problema (1, 2 o 3 ; o el nombre de algo que ya se hacer)? "
-str_mi4:    .str "No se hacer eso todavia. Ensename: Cuantas entradas tiene (1, 2 o 3)? "
 str_mi5:    .str "[olvidada]\n"
 str_mi6:    .str ":\n"
 str_mi7:    .str " (entradas ; Enter = terminar ; no = esta mal): "
@@ -26425,34 +30025,14 @@ ovb_n:
     CALL mi_busca
     POP lr
     JNZ r1, ovb_r
-    LIW r2, 0x6F626F72          ; tk69: no la sabe ; es "robot"?
-    LD r3, r0, MI_T
-    SUB r2, r3
-    JNZ r2, ovp_r
-    LD r2, r0, MI_T+1
-    SEQI r2, 116
-    JZ r2, ovp_r
-    LI r1, 1                    ; (sectores 87, 88 y 90 a 94)
-    LI r2, 87
-    LI r3, 0xB400
-    LI r4, 2
-    CALL mi_disco
-    LI r2, 90
-    LI r3, 0xB600
-    LI r4, 2
-    CALL mi_disco
-    LI r2, 68
-    LI r3, 0xB800
-    LI r4, 1
-    CALL mi_disco
-    JMP rb_empieza
+    JMP li_pal                  ; tk72: es "robot", o "lista"?
 ovb_r:
     LD r2, r0, MI_BO
     JNZ r2, ovp_r
     LD r2, r6, 7
     SHRI r2, 8
     JZ r2, ovp_r
-    JMP mg_abre
+    JMP li_cual                 ; tk72: de listas, o grande
 
 ov_fin:                         ; (tk_eof) termino una cosa: sigue con lo que quedo a medias, o pregunta que mas
     LD r5, r0, MG_CL
@@ -27431,8 +31011,15 @@ mg_ensena:                      ; la que falta (MI_T): queda como nombre de lo q
     JMP tk_pq2
 mg_error:                       ; r1 = que paso (mc_compila), y lo dice -> r1 = 0 si es que falta una (MI_T)
     PUSH lr
-    MOV r5, r1
     PUSH r2
+    PUSH r1
+    CALL mi_busca               ; tk72: (la ultima que miro es de listas?)
+    POP r5
+    LD r2, r6, 7
+    SEQI r2, 767
+    AND r1, r2
+    JNZ r1, mge_l
+    MOV r1, r5
     SEQI r1, 1
     LI r2, str_mg7
     JNZ r1, mge_d
@@ -27468,6 +31055,10 @@ mge_4:
     LI r1, str_mgd
     CALL puts
     JMP sal_1
+mge_l:
+    LI r1, MI_T
+    CALL puts
+    LI r2, str_mgli
 mge_d:
     MOV r1, r2
     CALL puts
@@ -27532,7 +31123,7 @@ mgg_z:
     JMP sal_0
 
 ; ---- usarla -----------------------------------------------------------------
-mg_abre:                        ; (ov_busca) el nombre de una grande: MI_N, r6
+mg_abre:                        ; (li_cual) el nombre de una grande: MI_N, r6
     CALL mg_sirve
     JZ r1, mga_no
     LI r1, MI_T
@@ -28073,6 +31664,7 @@ str_mg9:    .str "Son demasiadas entradas (hasta 8).\n"
 str_mga:    .str "Me falta "
 str_mgb:    .str ". Ensename: Cuantas entradas tiene (1, 2 o 3)? "
 str_mgc:    .str " lleva "
+str_mgli:    .str " es con una lista: no va en una cuenta.\n"
 str_mgd:    .str " numeros.\n"
 str_mge:    .str " (entradas:"
 str_mgf:    .str " ; Enter = terminar ; no = esta mal): "
