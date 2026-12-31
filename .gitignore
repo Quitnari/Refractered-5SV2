@@ -6,3 +6,4 @@ maquina
 *.elf
 maquina_c
 arranque*.img
+maquina_k
