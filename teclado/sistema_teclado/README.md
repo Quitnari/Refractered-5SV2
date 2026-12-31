@@ -1188,3 +1188,37 @@ Contestando `3` a "¿cuántas perillas?" (o con un mundo inventado desde el 200)
 **Memoria:** lo nuevo (1005 palabras) se trae del disco cuando se usa (sectores 100 a 103); la tabla de parejas se guarda en el 137. Primer bloque: 16382 de 16384 palabras. No cambia la máquina ni el ensamblador.
 
 `./probar.sh robot4` y `./probar.sh cuarto` lo muestran.
+
+## tk72: cosas que se hacen con una lista (2026-12-31)
+A "¿cuántas entradas tiene?" ahora se puede contestar `lista`. Se le escribe cada lista y, al final, lo que da:
+
+```
+Ejemplo 1 (la lista, y al final la salida ; Enter vacio = listo): 9 8 10 7 3
+...
+Encontre una regla:
+   y = suma(lo que pasa de 8)
+```
+
+- **Las cuentas las arma él**, combinando qué se junta (suma, cuántos, mayor, menor, último, primero, producto), de cuáles (los que pasan de k, los pares, los que suben, los primeros k…) y qué se hace con cada uno. Cada una es un módulo que pasa por el verificador.
+- Una regla es una o dos cuentas y algo para juntarlas: `suma/cuantos (redondeado)`, `suma + 8*cuantos`, `max(suma, 80)`.
+- Pregunta la lista que mejor separa las reglas que quedan, y se da cuenta si un ejemplo está mal escrito.
+- Queda guardada con su nombre, como las demás. Con "no" se la corrige.
+
+**Medición** (semillas ciegas; bien = acierta 8 listas nuevas de 8, otro día):
+
+| semillas ciegas | bien | equivocada | no la encuentra | preguntas |
+|---|---|---|---|---|
+| **AZ**: 30 cosas elegidas a mano | 140 de 150 | 0 | 10 | 4,7 |
+| **BA**: 40 al azar, con una tabla de 21 cuentas fijas (la primera versión) | 93 de 200 | 9 | 98 | 9,5 |
+| **BA**: 40 al azar, armando las cuentas con piezas (**tk72**) | 178 de 200 | 5 | 17 | 5,4 |
+
+**Lugar:** el programa ahora sigue en los sectores 204 a 225, detrás de lo que se guarda. **Para actualizar un pendrive sin borrar lo aprendido hacen falta dos `dd`** (mirá antes con `lsblk` que sea el pendrive):
+
+```
+sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 count=320
+sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 skip=472 seek=472
+```
+
+Primer bloque: quedan 2003 palabras libres de 16384. El verificador acepta una lectura más: un elemento de la lista, adentro del bucle y con su contador. El ensamblador tiene una directiva nueva, `.seccion`. No cambia la máquina.
+
+`./probar.sh lista` lo muestra.

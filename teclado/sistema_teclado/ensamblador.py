@@ -13,6 +13,8 @@ Directivas: .equ N, expr | .org expr | .word e,e,.. | .str "texto" | .if expr / 
                 sal_x, sal_0 o sal_1, que están escritos antes en el programa: 1 palabra en vez de 3 a 4)
             .empaquetar (desde ahí, cada .str guarda 4 letras por palabra, la primera en los bits bajos; letras <= 255)
             .org expr, lugar (lo que sigue corre en expr, pero en la imagen, y en el disco, va en lugar: lo trae el programa) [tk67]
+            .seccion NOMBRE [, expr, lugar] ... .fin_seccion (lo de adentro va a otro pedazo, que sigue donde quedó: la primera vez dice dónde corre
+             y dónde va en el disco. Así lo que se trae del disco puede quedar escrito en su lugar de siempre) [tk72]
             .tope expr (lo escrito desde el último .org no puede pasar de esa dirección: si pasa, no ensambla) [tk66]
 Pseudo-instrucciones: PUSH rd, POP rd, NOP, LIW rd, expr32
 """
@@ -74,9 +76,10 @@ class Ensamblador:
         self.etq, self.equs, self.defs = {}, {}, defs or {}
         self.items = []
         self.corr = []                  # tk67: (desde que renglon, cuanto se corre en la imagen)
+        self.secs, self.disp, self.fuera = {}, 0, None     # tk72: secciones: donde quedo cada una ; cuanto se corre lo de ahora ; a donde se vuelve
         self.empaquetar = False
         self.cortas = False
-        self.con_etq = set()            # direcciones con etiqueta
+        self.con_etq = set()            # lugares (de la imagen) con etiqueta
 
     # ---------- expresiones
     def valor(self, tok, pila=()):
@@ -143,7 +146,7 @@ class Ensamblador:
                 if m.group(1) in self.etq:
                     raise Error(f"etiqueta repetida: {m.group(1)}")
                 self.etq[m.group(1)] = pc
-                self.con_etq.add(pc)
+                self.con_etq.add(pc + self.disp)
                 l = m.group(2)
                 if not l:
                     continue
@@ -157,7 +160,26 @@ class Ensamblador:
                     elif d == ".org":
                         e, _, lug = resto.partition(",")
                         pc = self.ev(e)
-                        self.corr.append((len(self.items), self.ev(lug) - pc if lug.strip() else 0))
+                        self.disp = self.ev(lug) - pc if lug.strip() else 0
+                        self.corr.append((len(self.items), self.disp))
+                    elif d == ".seccion":
+                        nom, *q = [x.strip() for x in resto.split(",")]
+                        if self.fuera:
+                            raise Error("una sección adentro de otra")
+                        if q:
+                            self.secs[nom] = (self.ev(q[0]), self.ev(q[1]) - self.ev(q[0]))
+                        if nom not in self.secs:
+                            raise Error(f"la sección {nom} no dice dónde va")
+                        self.fuera = (nom, pc, self.disp)
+                        pc, self.disp = self.secs[nom]
+                        self.corr.append((len(self.items), self.disp))
+                    elif d == ".fin_seccion":
+                        if not self.fuera:
+                            raise Error(".fin_seccion sin .seccion")
+                        nom, q, disp = self.fuera
+                        self.secs[nom] = (pc, self.disp)
+                        self.fuera, pc, self.disp = None, q, disp
+                        self.corr.append((len(self.items), self.disp))
                     elif d == ".word":
                         k = len([x for x in resto.split(",") if x.strip()])
                         self.items.append((n, pc, ".word", resto))
@@ -184,12 +206,12 @@ class Ensamblador:
                 else:
                     op, _, resto = l.partition(" ")
                     op = op.upper()
-                    if op == "RET" and self.cortas and pc not in self.con_etq and self.items[-1][1:] == (pc - 2, "POP", "lr"):
+                    if op == "RET" and self.cortas and pc + self.disp not in self.con_etq and self.items[-1][1:] == (pc - 2, "POP", "lr"):
                         self.items.pop()
                         pc -= 2
                         op, resto = "JMP", "sal_x"
                         a = self.items[-1]
-                        if pc not in self.con_etq and a[1:3] == (pc - 1, "LI") and a[3].replace(" ", "") in ("r1,0", "r1,1"):
+                        if pc + self.disp not in self.con_etq and a[1:3] == (pc - 1, "LI") and a[3].replace(" ", "") in ("r1,0", "r1,1"):
                             self.items.pop()
                             pc -= 1
                             resto = "sal_" + a[3][-1]
@@ -199,6 +221,8 @@ class Ensamblador:
                 raise Error(f"línea {n}: {e}")
         if cond:
             raise Error(".if sin .endif")
+        if self.fuera:
+            raise Error(".seccion sin .fin_seccion")
 
     @staticmethod
     def cadena(resto):
@@ -317,7 +341,9 @@ def main():
         limite = b2
     uno = max(x for x in img if x < min(limite, b2)) + 1
     medio = [x for x in img if limite <= x < b2]      # tk66: codigo en lugares libres de la zona de datos
-    dos = (f" + {len(medio)} en la zona de datos" if medio else "") + (f" + {max(img) + 1 - b2} en el segundo bloque" if b2 < b2f else "")
+    seg = [x for x in img if b2 <= x < b2f]
+    resto = [x for x in img if x >= b2f]              # tk72: secciones despues de lo que se guarda
+    dos = (f" + {len(medio)} en la zona de datos" if medio else "") + (f" + {max(seg) + 1 - b2} en el segundo bloque" if seg else "") + (f" + {len(resto)} en secciones aparte" if resto else "")
     print(f"imagen: {pos[1]}  ({uno} palabras usadas{dos}, {n // SECTOR} sectores)")
     try:
         limite = asm.valor("VARS")
@@ -325,8 +351,8 @@ def main():
             print(f"AVISO: el kernel ({uno} palabras) invade la zona de datos (desde {limite})")
     except Error:
         pass
-    if max(img) + 1 > b2f:
-        print(f"AVISO: el segundo bloque ({max(img) + 1 - b2} palabras) no entra en {b2f - b2}")
+    if [x for x in resto if x < 204 * SECTOR]:
+        print(f"AVISO: hay programa donde va lo que se guarda (desde el sector {b2f // SECTOR})")
     if mapa:
         for k, v in sorted(asm.etq.items(), key=lambda x: x[1]):
             print(f"  {v:5d}  {k}")

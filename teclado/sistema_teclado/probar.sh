@@ -44,6 +44,10 @@ case "$caso" in
       ./maquina_k "$IMG" --teclas $'robot\n205\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
   cuarto) # tk71: lo mismo, con un cuerpo de verdad: el robot dice que fuerza le da a cada motor ("> 20 23 : ") y le contestan cuanto avanzo y cuanto giro ; la marca se la dicen una sola vez ; en la tercera meta, la rueda derecha anda menos
       ./maquina_k "$IMG" --teclas $'robot\n\n3\n60\n120 60\n3 8\n17 51\n33 98\n52 155\n72 216\n42 126\n40 121\n0 0\n3 8\n0 0\n15 45\n33 98\n55 165\n79 236\n46 139\n45 136\n0 0\n66 199\n21 64\n0 0\n123 1\n71 214\n83 359\n66 198\n57 359\n90 300\n22 67\n71 358\n150 200\n43 129\n40 121\n57 170\n24 73\n45 136\n44 132\n8 23\n38 113\n61 356\n58 0\n0 0\n13 39\n13 359\n100 45\n16 47\n83 357\n\n\n\n' | sed -n '/^Cuantas entradas/,$p'; exit 0 ;;
+  lista) # tk72: cosas que se hacen con una lista de numeros.  "horas extra" (lo que pasa de 8, sumado: = 6 para 10 9 8 4 11) ; "promedio" (redondeado), con un ejemplo mal escrito (84 por 8): se da cuenta, y pregunta por ese ; en otro arranque, las horas extra son desde 6: "no", 7, y la aprende de nuevo (= 9 para 9 10 8)
+     for t in $'horas extra\nlista\n9 8 10 7 3\n8 8 12 4\n10 11 6 8 9 6\n7 5 8 0\n8 13 9 4 10 8\n\n\n\n\n10 9 8 4 11\n\n\n' $'promedio\nlista\n7 8 9 6 8\n10 9 4 8\n5 6 6 7 6\n9 8 8 84\n3 7 6 5\n2 10 6 5 6\n\n5\n5\n\n\n\n\n7 8 8 10\n\n\n' $'horas extra\n9 10 8\n12 7\nno\n7\n10\n10\n14\n\n\n\n9 10 8\n\n\n'; do
+       echo "----- arranque -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Cuantas entradas\|^Se hacer/,$p'
+     done; exit 0 ;;
   vela) # tk70: una persona que mide: una vela que se gasta 7 por hora, medida con una regla que le erra hasta 3 ; un numero lo anoto mal (129), y el se lo hace medir de nuevo ; en otro arranque la usa
      for t in $'vela\n1\n5 206\n9 175\n14 144\n20 98\n28 45\n\ns\n221\n129\n70\n122\n\n\n\n\n\n' $'vela\n12\n25\n\n\n'; do
        echo "----- arranque -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Cuantas entradas\|^Se hacer/,$p'
@@ -120,6 +124,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 robot3 robot4 cuerpo cuarto vela grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 robot3 robot4 cuerpo cuarto lista vela grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'
