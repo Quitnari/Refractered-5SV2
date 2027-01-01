@@ -34,14 +34,19 @@ static u8 cp437(u32 v){
     case 0xC1: return 'A'; case 0xC9: return 0x90; case 0xCD: return 'I'; case 0xD3: return 'O'; case 0xDA: return 'U';
     }
     if(v<0x80) return (u8)v;
+    if(v==0x2588) return 0xDB; if(v==0x2591) return 0xB0; if(v==0xB7) return 0xFA;      /* tk75: la pantalla de "vida" */
+    if(v==0x25B2) return 0x1E; if(v==0x25BA) return 0x10; if(v==0x25BC) return 0x1F; if(v==0x25C4) return 0x11;
     if(v==0x2192) return 0x1A; if(v==0x2264) return 0xF3; if(v==0x2265) return 0xF2; if(v==0xD7) return 'x';
     return '?';
 }
+static u16 color=0x0700;
 static void vga_put(u32 v){
+    if(v==12){ vx=vy=0; return; }           /* tk75: arriba a la izquierda */
+    if(v>=16&&v<32){ static const u8 c[8]={0,4,2,6,1,5,3,7}; color=(u16)((c[v&7]|(v&8))<<8); return; }   /* color */
     if(v=='\n'){ vx=0; if(++vy>=25) vga_scroll(); return; }
     if(v=='\r') return;
     if(v==8){ if(vx>0) vx--; return; }      /* Backspace: retrocede (el kernel borra con "\b \b") */
-    vga[vy*80+vx]=(u16)(0x0700|cp437(v));
+    vga[vy*80+vx]=(u16)(color|cp437(v));
     if(++vx>=80){ vx=0; if(++vy>=25) vga_scroll(); }
 }
 static int ser_ok=1;
@@ -82,6 +87,11 @@ static u32 tecla_bios(int esperar){ /* 0 = ninguna; Enter = 10; esperar=1 bloque
     *(volatile u8*)0x7110 = esperar?0xFD:0xFE; *(volatile u8*)0x7112 = 0;
     (*(void(**)(void))0x7120)();
     u32 k=*(volatile u8*)0x7112; return k==13?10:k;
+}
+static void esperar_ms(u32 ms){ /* tk75: el reloj de la placa (canal 0 del 8254: baja de a 2, 1193 veces por milesima) */
+    if(ms>10000) ms=10000;
+    outb(0x43,0); u32 a=inb(0x40); a|=(u32)inb(0x40)<<8; u32 van=0, hay=ms*2386u, vueltas=0;
+    while(van<hay && vueltas<400000000u){ outb(0x43,0); u32 b=inb(0x40); b|=(u32)inb(0x40)<<8; van+=(a-b)&0xFFFF; a=b; vueltas++; }
 }
 static u32 dsec, ddir;
 static void disco_cmd(u32 cmd){
@@ -160,7 +170,7 @@ L_LD: { u32 a = (RS + d->imm) & 0xFFFF;
 L_ST: { u32 a = (RS + d->imm) & 0xFFFF, v = RD;
         if (__builtin_expect(a >= 0xFF00, 0)) {
             switch (a) { case 0xFF00: disco_cmd(v); break; case 0xFF01: dsec = v; break; case 0xFF02: ddir = v & 0xFFFF; break;
-                         case 0xFF10: con(v); break; case 0xFF20: encendida = 0; break; default: break; }
+                         case 0xFF10: con(v); break; case 0xFF32: esperar_ms(v); break; case 0xFF20: encendida = 0; break; default: break; }
             if (a == 0xFF00 && v == 1) for (int i = 0; i < SECTOR; i++) { u32 q = (ddir + i) & 0xFFFF; if (lista[q]) { lista[q] = 0; sep[q].h = &&L_SEPARAR; } }
             if (a == 0xFF30) quedan = MAXP;
             if (!encendida) goto fin;
