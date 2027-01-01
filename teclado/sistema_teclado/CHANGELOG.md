@@ -2,6 +2,56 @@
 
 La más nueva, primero. Cómo se usa y qué límites tiene hoy: `README.md`. Lo que dice cada versión valía en ese momento.
 
+## tk74: un robot que se acuerda de lo que hizo, aunque mida con error (2026-12-31)
+Hasta ahora, para el robot una fuerza avanzaba siempre lo mismo. Un cuerpo de verdad no es así: si venía fuerte patina, lleva envión, se cansa, se le va la batería, o las primeras veces rinde menos. Y además nada sale justo. **Nadie se lo dice: lo descubre, y lo aprende.**
+
+```
+Con pocos ejemplos puede ser casualidad: con 2 me da 20. Esta bien? ...: > 2 : 14
+...
+(lo que avanzo depende de lo que hice antes: aprendo con todo lo que hice)
+Encontre una regla:
+   y = si anterior < 20: 7*ultimo ; si no: 7*ultimo - 20
+con 7 18 30 45 60 30 4 4 2 52 37 58 me da 386
+> 58 : 386
+```
+
+- **Lo que hizo es una lista**: las fuerzas, desde la última vez que descansó. Lo aprende con el motor de "las horas extra", con tres cuentas más: `anterior`, `suma(anteriores)` y `avance anterior`.
+- **Con error**: si midiendo la misma fuerza da distinto, busca la regla más corta contando también lo que se aparta cada ejemplo: `y = (57*ultimo + 17*anterior)/10`, `con 30 58 me da 381 (mas o menos 3)`. Así no confunde error con memoria, ni memoria con error.
+- **Cuándo se fija**: si no encuentra ninguna regla con la fuerza sola, si la misma fuerza avanza muy distinto, o si la regla que tiene falla. Lo hace callado, y solo cambia de idea si lo que explica es bastante más que lo que cuesta. Los robots sin memoria de los bancos viejos, con y sin error, hacen exactamente lo mismo que antes.
+- **Pregunta haciendo**: dice cuánto espera avanzar, lo hace, y compara. Después, en cada meta, con cada movimiento ajusta los números.
+- **Descansa**: recuerda 15 fuerzas. Cuando no entra otra, si dos veces seguidas no se movió, o si descansado queda bastante más cerca, pide `> descanso (dejame como al principio, y Enter) : `.
+- Si algo cambia, prueba unas pocas y lo aprende de nuevo. Queda guardado como `avanzar`, igual que antes.
+- **No depende de la escala**: la perilla puede llegar a 10, a 255 o a 1000, y lo que avanza, ser 100 o 20000.
+- **Mundos inventados** para verlo: desde el 300 (envión, se cansa, patina, batería, arrastra), y desde el 400 los mismos con error.
+
+**Con listas:**
+- **Dos cuentas, cada una con su número**: `y = 35*cuantos + 3*suma`, `y = 20*mayor - 6*suma - 12`. Los números salen de tres ejemplos, y se comprueban con todos.
+- **Y 0 si da menos**: `y = max(200 - 3*suma, 0)`. Antes de quedarse con una regla que puede dar menos que 0, pregunta por una de esas listas: `con 32 10 15 31 me da -64. Esta bien?`. Si es 0, aprende el piso.
+
+**Medición** (semillas que nunca se habían corrido; "llegó": terminó tan cerca como permite el error):
+
+| cuerpos que recuerdan | metas a la primera | llegó | a la primera, después de un cambio | otro día | pruebas |
+|---|---|---|---|---|---|
+| sin error (BC), tk73 | 158 de 560 | | 160 | 64 de 280 | 21,5 |
+| **sin error (BC), tk74** | 543 de 560 | | 498 | 266 de 280 | 11,3 |
+| con error (BE), tk73 | 149 de 480 | 191 | 151 | 65 de 240 | 22,9 |
+| **con error (BE), tk74** | 471 de 480 | 480 | 413 | 226 de 240 | 13,0 |
+| con error y números no redondos (BF), tk73 | 155 de 560 | 182 | 148 | 48 de 280 | 24,1 |
+| **con error y números no redondos (BF), tk74** | 534 de 560 | 558 | 457 | 256 de 280 | 13,5 |
+| en otras escalas (BG), tk73 | 64 de 280 | 94 | 57 | 25 de 140 | 21,5 |
+| **en otras escalas (BG), tk74** | 233 de 280 | 267 | 193 | 113 de 140 | 12,9 |
+
+| cosas con listas, dos cuentas con número | bien | equivocada | no la encuentra | preguntas |
+|---|---|---|---|---|
+| tk73 | 1 de 100 | 0 | 99 | 15,9 |
+| **tk74** | 98 de 100 | 0 | 2 | 5,6 |
+
+Las cosas con listas de tk72 y tk73 siguen igual (140 de 150, ninguna equivocada; 178 de 200, 6 equivocadas; con dos casos, 190 de 200, 1 equivocada).
+
+**Lugar:** las listas ocupan 6257 palabras (sectores 213 a 237), y el primer bloque queda con 1352 libres. No cambian la máquina (`maquina.c`, `hw.c`), el verificador ni el ensamblador, ni lo que ya está guardado. Actualizar un pendrive sigue pidiendo dos `dd` (están en el README).
+
+`./probar.sh recuerda` y `./probar.sh viatico` lo muestran.
+
 ## tk73: una lista con dos casos, y cinco arreglos (2026-12-31)
 **"Si el total pasa de 100, 10% menos".** Con cinco ejemplos encuentra los dos casos, qué los separa y dónde está el corte; lo que falta, lo pregunta:
 

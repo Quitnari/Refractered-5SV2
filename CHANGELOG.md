@@ -4,6 +4,15 @@ La más nueva, primero. El detalle y las mediciones de cada una, en `teclado/sis
 
 ## Modo teclado
 
+### tk74 (2026-12-31): un robot que se acuerda de lo que hizo, aunque mida con error
+- Si lo que avanza depende de lo que hizo antes (patina, lleva envión, se cansa, se le va la batería, arranca en frío, arrastra), lo descubre solo y lo aprende, con unas 12 pruebas. Con cuerpos que no había visto, midiendo con error: 534 de 560 metas a la primera (tk73: 155 de 560).
+- También con números que no son redondos, y en otras escalas: una perilla hasta 255, y lo que avanza en milímetros.
+- Cada vez que se mueve ajusta un poco los números. Cuando ya no se acuerda de todo, o si le conviene, pide descansar.
+- Con una lista: dos cuentas, cada una con su número ("35 por día y 3 por kilómetro"): 98 de 100, ninguna equivocada (tk73: 1).
+- Antes de quedarse con una regla que puede dar menos que 0, pregunta qué pasa ahí.
+
+`./probar.sh recuerda` y `./probar.sh viatico` lo muestran. Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/CHANGELOG.md`.
+
 ### tk73 (2026-12-31): una lista con dos casos, y cinco arreglos
 - "Si el total pasa de 100, 10% menos": con cinco ejemplos encuentra los dos casos, qué los separa y dónde está el corte. Con cosas que no había visto: 190 de 200, 1 equivocada (tk72 hacía 5).
 - Si después cambia el descuento o el corte, "no", y lo aprende de nuevo.
