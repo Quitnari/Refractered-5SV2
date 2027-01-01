@@ -4,6 +4,14 @@ La más nueva, primero. El detalle y las mediciones de cada una, en `teclado/sis
 
 ## Modo teclado
 
+### tk76 (2027-01-01): el robot que vive solo, con motores
+- El cuerpo ya no tiene que ser perfecto: cada botón lleva una fuerza, no arranca con poca, no da siempre lo mismo, y el piso puede resbalar. Descubre qué mueve cada uno y cuánto, mientras vive. Para verlo: `./probar.sh vida 107`.
+- En mundos que no había visto, 7,38 casas pasadas en 1500 acciones, y en los 280 pasó por lo menos una. Apretando al azar: 0,03.
+- Si le cambian un motor de botón, lo busca y sigue con lo que sabía.
+- Anduvo en una PC real, y ahí apareció una casa sin salida a los 44.679 botones. Arreglado: todas las casas tienen solución, y en vidas de 45.000 botones ya no se traba (174,8 casas; antes, 100,5).
+
+Detalle en `teclado/sistema_teclado/CHANGELOG.md`.
+
 ### tk75 (2027-01-01): un robot que vive solo
 - Un modo para mirar: `./probar.sh vida`. Nadie le dice qué hace cada botón, ni qué es cada cosa, ni qué hay que hacer. Prueba, saca las leyes, se carga, abre puertas, arma herramientas, y cuando una casa ya no le interesa se va a otra.
 - En mundos que no había visto, 7,21 casas pasadas en 1500 botones, y en los 320 pasó por lo menos una. Apretando al azar: 0,03.

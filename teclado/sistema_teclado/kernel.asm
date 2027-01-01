@@ -10222,7 +10222,7 @@ li_cual:                        ; (ov_busca) sabe hacerla, y no es chica
     CALL li_trae
     JMP li_abre
 .equ VID_SEC,  239              ; tk75: un robot que vive solo (vida.c): su programa, de 0x8600 en adelante ; lo que aprende y la casa, desde el sector VID_G
-.equ VID_NS,   32
+.equ VID_NS,   45
 .equ VID_G,    300
 .equ KEY,      0xFF40           ; (leer = la tecla que haya, o 0)
 .equ ESPERA,   0xFF32           ; tk75: escribir = esperar esas milesimas (una maquina de antes no espera)
@@ -10819,451 +10819,617 @@ veb_l:
     RET
 ; ===== traducido de vida.c por compilador.py: no se toca a mano =====
 ; --- lo que se guarda en el disco
-.equ VV_S, 0xB000
-.equ VV_A0, 0xB008
-.equ VV_NB, 0xB010
-.equ VV_NAC, 0xB011
-.equ VV_MA, 0xB012
-.equ VV_MO, 0xB112
-.equ VV_MT, 0xB212
-.equ VV_MJ, 0xB312
-.equ VV_CX, 0xB412
-.equ VV_CR, 0xB5D2
-.equ VV_CU, 0xB792
-.equ VV_NCX, 0xB952
-.equ VV_RG, 0xB953
-.equ VV_RN, 0xBB03
-.equ VV_PR, 0xBB39
-.equ VV_US, 0xBB81
-.equ VV_NU, 0xBB8A
-.equ VV_SU, 0xBB93
-.equ VV_T0, 0xBB9C
-.equ VV_DES, 0xBBA5
-.equ VV_HAS, 0xBBA6
-.equ VV_FAL, 0xBBA7
-.equ VV_FB, 0xBBA8
-.equ VV_MUERE, 0xBBB1
-.equ VV_NMU, 0xBBB2
-.equ VV_NBI, 0xBBB3
-.equ VV_NTO, 0xBBB4
-.equ VV_NSA, 0xBBB5
-.equ VV_DR, 0xBBB6
-.equ VV_MK, 0xBBBA
-.equ VV_PES, 0xBBCA
-.equ VV_E0, 0xBBDA
-.equ VV_E1, 0xBBDB
-.equ VV_E2, 0xBBDC
-.equ VV_NJ, 0xBBDD
-.equ VV_NJB, 0xBBDE
-.equ VV_HV, 0xBBDF
-.equ VV_NP, 0xBBEF
-.equ VV_DN, 0xBC01
-.equ VV_NF, 0xBC13
-.equ VV_NO, 0xBC14
-.equ VV_PA, 0xBC15
-.equ VV_PL, 0xBC95
-.equ VV_PI, 0xBC96
-.equ VV_PB, 0xBC97
-.equ VV_RB, 0xBC98
-.equ VV_RV, 0xBC99
-.equ VV_RW, 0xBC9A
-.equ VV_QV, 0xBC9B
-.equ VV_QW, 0xBCA7
-.equ VV_QB, 0xBCB3
-.equ VV_QN, 0xBCBF
-.equ VV_SV, 0xBCC0
-.equ VV_SW, 0xBCD0
-.equ VV_FV, 0xBCE0
-.equ VV_FW, 0xBCF0
-.equ VV_CW, 0xBD00
-.equ VV_VE, 0xBD10
-.equ VV_QU, 0xBD58
-.equ VV_NOV, 0xBD68
-.equ VV_NOVB, 0xBD69
-.equ VV_NOVV, 0xBD6A
-.equ VV_NOVW, 0xBD6B
-.equ VV_NOVT, 0xBD6C
-.equ VV_REI, 0xBD6D
-.equ VV_OT, 0xBD6E
-.equ VV_NOT, 0xBD7E
-.equ VV_COM, 0xBD7F
-.equ VV_ETA, 0xBD8B
-.equ VV_NSB, 0xBD8C
-.equ VV_NVI, 0xBD8D
-.equ VV_NV0, 0xBD8E
-.equ VV_MOT, 0xBD8F
-.equ VV_AZ, 0xBD90
-.equ VV_PAR, 0xBD91
-.equ VV_GB, 0xBD92
-.equ VV_GV, 0xBD93
-.equ VV_GW, 0xBD94
-.equ VV_GM, 0xBD95
-.equ VV_GA, 0xBD96
-.equ VV_GT, 0xBD97
-.equ VV_VT, 0xBD98
-.equ VV_VN, 0xBD99
-.equ VV_CN, 0xBD9A
-.equ VV_WM, 0xBDAB
-.equ VV_WO, 0xBEAB
-.equ VV_WC, 0xBFAB
-.equ VV_WI, 0xBFBB
-.equ VV_WB, 0xBFCB
-.equ VV_WX, 0xBFD4
-.equ VV_WH, 0xBFD5
-.equ VV_WZ, 0xBFD6
-.equ VV_WZH, 0xBFD7
-.equ VV_WE, 0xBFD8
-.equ VV_WL, 0xBFD9
-.equ VV_WN, 0xBFDA
-.equ VV_WQ, 0xBFDB
-.equ VV_WG, 0xBFDC
-.equ VV_WP, 0xBFDD
-.equ VV_WT, 0xBFE1
-.equ VV_CC, 0xBFE7
-.equ VV_RNG, 0xBFED
-.equ VV_NPH, 0xBFEE
-.equ VV_PH, 0xBFEF
-.equ VV_DES0, 0xBFF5
-.equ VV_VEL, 0xBFF6
-.equ VV_AFU, 0xBFF7
-.equ VV_MUN, 0xBFF8
-.equ VV_SIM, 0xBFF9
-.equ VV_SCO, 0xC009
-.equ VV_MARCA, 0xC019
-.equ VV_SUMA, 0xC01A
+.equ VV_S, 0xB300
+.equ VV_A0, 0xB308
+.equ VV_NB, 0xB310
+.equ VV_NAC, 0xB311
+.equ VV_MA, 0xB312
+.equ VV_MO, 0xB412
+.equ VV_MT, 0xB512
+.equ VV_MJ, 0xB612
+.equ VV_CX, 0xB712
+.equ VV_CR, 0xB8D2
+.equ VV_CU, 0xBA92
+.equ VV_NCX, 0xBC52
+.equ VV_RG, 0xBC53
+.equ VV_RN, 0xBE03
+.equ VV_PR, 0xBE39
+.equ VV_US, 0xBE81
+.equ VV_NU, 0xBE8A
+.equ VV_SU, 0xBE93
+.equ VV_T0, 0xBE9C
+.equ VV_DES, 0xBEA5
+.equ VV_HAS, 0xBEA6
+.equ VV_FAL, 0xBEA7
+.equ VV_FB, 0xBEA8
+.equ VV_MUERE, 0xBEB1
+.equ VV_NMU, 0xBEB2
+.equ VV_NBI, 0xBEB3
+.equ VV_NTO, 0xBEB4
+.equ VV_NSA, 0xBEB5
+.equ VV_DR, 0xBEB6
+.equ VV_MK, 0xBEBA
+.equ VV_PES, 0xBECA
+.equ VV_E0, 0xBEDA
+.equ VV_E1, 0xBEDB
+.equ VV_E2, 0xBEDC
+.equ VV_NJ, 0xBEDD
+.equ VV_NJB, 0xBEDE
+.equ VV_HV, 0xBEDF
+.equ VV_NP, 0xBEEF
+.equ VV_DN, 0xBF01
+.equ VV_NF, 0xBF13
+.equ VV_NO, 0xBF14
+.equ VV_PA, 0xBF15
+.equ VV_PL, 0xBF95
+.equ VV_PI, 0xBF96
+.equ VV_PB, 0xBF97
+.equ VV_RB, 0xBF98
+.equ VV_RV, 0xBF99
+.equ VV_RW, 0xBF9A
+.equ VV_QV, 0xBF9B
+.equ VV_QW, 0xBFA7
+.equ VV_QB, 0xBFB3
+.equ VV_QN, 0xBFBF
+.equ VV_SV, 0xBFC0
+.equ VV_SW, 0xBFD0
+.equ VV_FV, 0xBFE0
+.equ VV_FW, 0xBFF0
+.equ VV_CW, 0xC000
+.equ VV_VE, 0xC010
+.equ VV_QU, 0xC058
+.equ VV_NOV, 0xC068
+.equ VV_NOVB, 0xC069
+.equ VV_NOVV, 0xC06A
+.equ VV_NOVW, 0xC06B
+.equ VV_NOVT, 0xC06C
+.equ VV_REI, 0xC06D
+.equ VV_OT, 0xC06E
+.equ VV_NOT, 0xC07E
+.equ VV_COM, 0xC07F
+.equ VV_ETA, 0xC08B
+.equ VV_NSB, 0xC08C
+.equ VV_NVI, 0xC08D
+.equ VV_NV0, 0xC08E
+.equ VV_MOT, 0xC08F
+.equ VV_AZ, 0xC090
+.equ VV_PAR, 0xC091
+.equ VV_GB, 0xC092
+.equ VV_GV, 0xC093
+.equ VV_GW, 0xC094
+.equ VV_GM, 0xC095
+.equ VV_GA, 0xC096
+.equ VV_GT, 0xC097
+.equ VV_VT, 0xC098
+.equ VV_VN, 0xC099
+.equ VV_CN, 0xC09A
+.equ VV_WM, 0xC0AB
+.equ VV_WO, 0xC1AB
+.equ VV_WC, 0xC2AB
+.equ VV_WI, 0xC2BB
+.equ VV_WB, 0xC2CB
+.equ VV_WX, 0xC2D4
+.equ VV_WH, 0xC2D5
+.equ VV_WZ, 0xC2D6
+.equ VV_WZH, 0xC2D7
+.equ VV_WE, 0xC2D8
+.equ VV_WL, 0xC2D9
+.equ VV_WN, 0xC2DA
+.equ VV_WQ, 0xC2DB
+.equ VV_WG, 0xC2DC
+.equ VV_WP, 0xC2DD
+.equ VV_WT, 0xC2E1
+.equ VV_CC, 0xC2E7
+.equ VV_RNG, 0xC2ED
+.equ VV_NPH, 0xC2EE
+.equ VV_PH, 0xC2EF
+.equ VV_DES0, 0xC2F5
+.equ VV_VEL, 0xC2F6
+.equ VV_AFU, 0xC2F7
+.equ VV_MUN, 0xC2F8
+.equ VV_SIM, 0xC2F9
+.equ VV_SCO, 0xC309
+.equ VV_MARCA, 0xC319
+.equ VV_SUMA, 0xC31A
+.equ VV_FMX, 0xC31B
+.equ VV_NR, 0xC31C
+.equ VV_R, 0xC31D
+.equ VV_TM, 0xC325
+.equ VV_MF, 0xC32E
+.equ VV_MD, 0xC39A
+.equ VV_MN, 0xC406
+.equ VV_VB, 0xC40F
+.equ VV_AVI, 0xC418
+.equ VV_OTM, 0xC419
+.equ VV_OTN, 0xC41A
+.equ VV_NC, 0xC41B
+.equ VV_CUE, 0xC424
+.equ VV_PX, 0xC425
+.equ VV_PY, 0xC426
+.equ VV_ANG, 0xC427
+.equ VV_WF, 0xC428
+.equ VV_WA, 0xC429
+.equ VV_WV, 0xC432
+.equ VV_WU, 0xC43B
+.equ VV_RESB, 0xC444
+.equ VV_SEN, 0xC445
 ; --- lo que no
-.equ VV_LC, 0xC01B
-.equ VV_LE, 0xC1DB
-.equ VV_LU, 0xC71B
-.equ VV_LN, 0xC8DB
-.equ VV_DI, 0xCA9B
-.equ VV_DE, 0xCE9B
-.equ VV_CO, 0xD29B
-.equ VV_NCO, 0xD69B
-.equ VV_PG, 0xD69C
-.equ VV_PM, 0xD6C0
-.equ VV_TV, 0xDB40
-.equ VV_nota_n, 0xDB50
-.equ VV_nota_b, 0xDB51
-.equ VV_nota_v, 0xDB52
-.equ VV_nota_w, 0xDB53
-.equ VV_azar_n, 0xDB54
-.equ VV_mente_ini_m, 0xDB55
-.equ VV_ley_b, 0xDB56
-.equ VV_ley_a, 0xDB57
-.equ VV_ley_ct, 0xDB58
-.equ VV_ley_k, 0xDB59
-.equ VV_ley_i, 0xDB5A
-.equ VV_ley_n, 0xDB5B
-.equ VV_ley_w, 0xDB5C
-.equ VV_cand_a, 0xDB5D
-.equ VV_cand_ct, 0xDB5E
-.equ VV_cand_rs, 0xDB5F
-.equ VV_cand_h, 0xDB60
-.equ VV_cand_f, 0xDB61
-.equ VV_cand_l, 0xDB62
-.equ VV_cand_d, 0xDB63
-.equ VV_cand_g, 0xDB64
-.equ VV_cand_n, 0xDB65
-.equ VV_aprende_b, 0xDB66
-.equ VV_aprende_a, 0xDB67
-.equ VV_aprende_i, 0xDB68
-.equ VV_aprende_n, 0xDB69
-.equ VV_aprende_j, 0xDB6A
-.equ VV_aprende_k, 0xDB6B
-.equ VV_aprende_m, 0xDB6C
-.equ VV_aprende_v, 0xDB6D
-.equ VV_aprende_s, 0xDB6E
-.equ VV_aprende_e, 0xDB6F
-.equ VV_aprende_mal, 0xDB70
-.equ VV_aprende_mejor, 0xDB71
-.equ VV_aprende_cual, 0xDB72
-.equ VV_aprende_ct, 0xDB73
-.equ VV_aprende_kk, 0xDB74
-.equ VV_aprende_q, 0xDB75
-.equ VV_aprende_z, 0xDB76
-.equ VV_aprende_r, 0xDB77
-.equ VV_aprende_todo_b, 0xDB78
-.equ VV_aprende_todo_a, 0xDB79
-.equ VV_cuesta_b, 0xDB7A
-.equ VV_cuesta_d, 0xDB7B
-.equ VV_cuesta_h, 0xDB7C
-.equ VV_cuesta_a, 0xDB7D
-.equ VV_cuesta_n, 0xDB7E
-.equ VV_olvida_b, 0xDB7F
-.equ VV_olvida_i, 0xDB80
-.equ VV_olvida_j, 0xDB81
-.equ VV_mira_c, 0xDB82
-.equ VV_mira_d, 0xDB83
-.equ VV_mira_i, 0xDB84
-.equ VV_busca_cx_k, 0xDB85
-.equ VV_busca_cx_i, 0xDB86
-.equ VV_predicho_b, 0xDB87
-.equ VV_predicho_f, 0xDB88
-.equ VV_predicho_q, 0xDB89
-.equ VV_predicho_ct, 0xDB8A
-.equ VV_predicho_g, 0xDB8B
-.equ VV_predicho_h, 0xDB8C
-.equ VV_predicho_e, 0xDB8D
-.equ VV_predicho_r, 0xDB8E
-.equ VV_predicho_d, 0xDB8F
-.equ VV_predicho_l, 0xDB90
-.equ VV_efecto_i, 0xDB91
-.equ VV_efecto_r, 0xDB92
-.equ VV_efecto_f, 0xDB93
-.equ VV_entiende_b, 0xDB94
-.equ VV_entiende_c0, 0xDB95
-.equ VV_entiende_c, 0xDB96
-.equ VV_entiende_g, 0xDB97
-.equ VV_entiende_f, 0xDB98
-.equ VV_entiende_q, 0xDB99
-.equ VV_entiende_d, 0xDB9A
-.equ VV_entiende_r, 0xDB9B
-.equ VV_entiende_k, 0xDB9C
-.equ VV_entiende_i, 0xDB9D
-.equ VV_entiende_e, 0xDB9E
-.equ VV_entiende_nada, 0xDB9F
-.equ VV_entiende_otra, 0xDBA0
-.equ VV_entiende_v, 0xDBA1
-.equ VV_entiende_z, 0xDBA2
-.equ VV_entiende_lej, 0xDBA3
-.equ VV_entiende_tap, 0xDBA4
-.equ VV_entiende_n0, 0xDBA5
-.equ VV_entiende_nul, 0xDBA6
-.equ VV_prepara_l, 0xDBA7
-.equ VV_prepara_b, 0xDBA8
-.equ VV_prepara_h, 0xDBA9
-.equ VV_prepara_f, 0xDBAA
-.equ VV_prepara_i, 0xDBAB
-.equ VV_prepara_e, 0xDBAC
-.equ VV_recorre_atr, 0xDBAD
-.equ VV_recorre_i, 0xDBAE
-.equ VV_recorre_j, 0xDBAF
-.equ VV_recorre_p, 0xDBB0
-.equ VV_recorre_c, 0xDBB1
-.equ VV_recorre_h, 0xDBB2
-.equ VV_recorre_b, 0xDBB3
-.equ VV_recorre_n, 0xDBB4
-.equ VV_recorre_f, 0xDBB5
-.equ VV_recorre_h2, 0xDBB6
-.equ VV_recorre_e, 0xDBB7
-.equ VV_recorre_c2, 0xDBB8
-.equ VV_recorre_d, 0xDBB9
-.equ VV_pasa_c, 0xDBBA
-.equ VV_pasa_n, 0xDBBB
-.equ VV_tapa_c, 0xDBBC
-.equ VV_tapa_h, 0xDBBD
-.equ VV_tapa_n, 0xDBBE
-.equ VV_tapa_a, 0xDBBF
-.equ VV_tapa_d, 0xDBC0
-.equ VV_cerca_i, 0xDBC1
-.equ VV_cerca_p, 0xDBC2
-.equ VV_cerca_c, 0xDBC3
-.equ VV_cerca_d, 0xDBC4
-.equ VV_cerca_n, 0xDBC5
-.equ VV_cerca_v, 0xDBC6
-.equ VV_donde_b, 0xDBC7
-.equ VV_donde_v, 0xDBC8
-.equ VV_donde_lug, 0xDBC9
-.equ VV_donde_i, 0xDBCA
-.equ VV_donde_p, 0xDBCB
-.equ VV_donde_c, 0xDBCC
-.equ VV_donde_x, 0xDBCD
-.equ VV_donde_r, 0xDBCE
-.equ VV_hasta_p, 0xDBCF
-.equ VV_hasta_n, 0xDBD0
-.equ VV_hasta_q, 0xDBD1
-.equ VV_hasta_i, 0xDBD2
-.equ VV_hasta_b, 0xDBD3
-.equ VV_hasta_z, 0xDBD4
-.equ VV_cuando_b, 0xDBD5
-.equ VV_cuando_l, 0xDBD6
-.equ VV_cuando_x, 0xDBD7
-.equ VV_cuando_i, 0xDBD8
-.equ VV_cuando_f, 0xDBD9
-.equ VV_cuando_r, 0xDBDA
-.equ VV_quien_a, 0xDBDB
-.equ VV_quien_que, 0xDBDC
-.equ VV_quien_x, 0xDBDD
-.equ VV_quien_b, 0xDBDE
-.equ VV_quien_i, 0xDBDF
-.equ VV_quien_k, 0xDBE0
-.equ VV_quien_w, 0xDBE1
-.equ VV_quien_m, 0xDBE2
-.equ VV_quien_e, 0xDBE3
-.equ VV_quien_f, 0xDBE4
-.equ VV_quien_l, 0xDBE5
-.equ VV_quien_c, 0xDBE6
-.equ VV_quien_mejor, 0xDBE7
-.equ VV_quien_si, 0xDBE8
-.equ VV_resuelve_b, 0xDBE9
-.equ VV_resuelve_v, 0xDBEA
-.equ VV_resuelve_w, 0xDBEB
-.equ VV_resuelve_lug, 0xDBEC
-.equ VV_resuelve_p, 0xDBED
-.equ VV_resuelve_o, 0xDBEE
-.equ VV_resuelve_i, 0xDBEF
-.equ VV_resuelve_extra, 0xDBF0
-.equ VV_probado_b, 0xDBF1
-.equ VV_probado_v, 0xDBF2
-.equ VV_probado_w, 0xDBF3
-.equ VV_balance_b, 0xDBF4
-.equ VV_balance_v, 0xDBF5
-.equ VV_balance_w, 0xDBF6
-.equ VV_balance_i, 0xDBF7
-.equ VV_balance_k, 0xDBF8
-.equ VV_balance_r, 0xDBF9
-.equ VV_balance_m, 0xDBFA
-.equ VV_balance_f, 0xDBFB
-.equ VV_balance_l, 0xDBFC
-.equ VV_balance_a, 0xDBFD
-.equ VV_balance_e, 0xDBFE
-.equ VV_interes_b, 0xDBFF
-.equ VV_interes_v, 0xDC00
-.equ VV_interes_w, 0xDC01
-.equ VV_interes_mov, 0xDC02
-.equ VV_interes_hace, 0xDC03
-.equ VV_interes_n, 0xDC04
-.equ VV_interes_x, 0xDC05
-.equ VV_interes_y, 0xDC06
-.equ VV_vetado_k, 0xDC07
-.equ VV_veta_m, 0xDC08
-.equ VV_veta_b, 0xDC09
-.equ VV_veta_v, 0xDC0A
-.equ VV_veta_w, 0xDC0B
-.equ VV_veta_z, 0xDC0C
-.equ VV_elige_b, 0xDC0D
-.equ VV_elige_v, 0xDC0E
-.equ VV_elige_w, 0xDC0F
-.equ VV_elige_n, 0xDC10
-.equ VV_elige_t, 0xDC11
-.equ VV_elige_mejor, 0xDC12
-.equ VV_elige_z, 0xDC13
-.equ VV_elige_atr, 0xDC14
-.equ VV_hambre_x, 0xDC15
-.equ VV_hambre_d, 0xDC16
-.equ VV_hambre_b, 0xDC17
-.equ VV_hambre_v, 0xDC18
-.equ VV_hambre_w, 0xDC19
-.equ VV_hambre_z, 0xDC1A
-.equ VV_repasa_i, 0xDC1B
-.equ VV_repasa_v, 0xDC1C
-.equ VV_repasa_c, 0xDC1D
-.equ VV_repasa_n, 0xDC1E
-.equ VV_decide_b, 0xDC1F
-.equ VV_decide_c, 0xDC20
-.equ VV_decide_i, 0xDC21
-.equ VV_siguio_bien, 0xDC22
-.equ VV_siguio_nada, 0xDC23
-.equ VV_wa_n, 0xDC24
-.equ VV_w_mezcla_n, 0xDC25
-.equ VV_w_mezcla_i, 0xDC26
-.equ VV_w_mezcla_j, 0xDC27
-.equ VV_w_mezcla_t, 0xDC28
-.equ VV_w_lugar_a, 0xDC29
-.equ VV_w_lugar_b, 0xDC2A
-.equ VV_w_lugar_n, 0xDC2B
-.equ VV_w_lugar_c, 0xDC2C
-.equ VV_w_lugar_h, 0xDC2D
-.equ VV_w_lugar_k, 0xDC2E
-.equ VV_w_lugar_x, 0xDC2F
-.equ VV_w_enpared_a, 0xDC30
-.equ VV_w_enpared_b, 0xDC31
-.equ VV_w_enpared_n, 0xDC32
-.equ VV_w_enpared_c, 0xDC33
-.equ VV_w_enpared_x, 0xDC34
-.equ VV_w_casa_i, 0xDC35
-.equ VV_w_casa_k, 0xDC36
-.equ VV_w_casa_n, 0xDC37
-.equ VV_w_casa_c, 0xDC38
-.equ VV_w_casa_y, 0xDC39
-.equ VV_w_casa_a, 0xDC3A
-.equ VV_w_casa_b, 0xDC3B
-.equ VV_w_casa_t, 0xDC3C
-.equ VV_w_casa_lado, 0xDC3D
-.equ VV_w_casa_ok, 0xDC3E
-.equ VV_w_casa_sal, 0xDC3F
-.equ VV_w_nueva_i, 0xDC40
-.equ VV_w_nace_n, 0xDC41
-.equ VV_w_nace_i, 0xDC42
-.equ VV_w_nace_j, 0xDC43
-.equ VV_w_nace_t, 0xDC44
-.equ VV_w_siente_c, 0xDC45
-.equ VV_w_siente_d, 0xDC46
-.equ VV_w_usa_c, 0xDC47
-.equ VV_w_usa_t, 0xDC48
-.equ VV_w_hace_b, 0xDC49
-.equ VV_w_hace_t, 0xDC4A
-.equ VV_w_hace_c, 0xDC4B
-.equ VV_w_hace_d, 0xDC4C
-.equ VV_w_hace_i, 0xDC4D
-.equ VV_w_hace_h, 0xDC4E
-.equ VV_w_molesta_t, 0xDC4F
-.equ VV_w_molesta_i, 0xDC50
-.equ VV_w_molesta_j, 0xDC51
-.equ VV_w_molesta_c, 0xDC52
-.equ VV_w_molesta_k, 0xDC53
-.equ VV_LB, 0xDC54
-.equ VV_LX, 0xDCA4
-.equ VV_COL, 0xDCA5
-.equ VV_HL, 0xDCA6
-.equ VV_FIL, 0xDCBE
-.equ VV_pc_c, 0xDCBF
-.equ VV_tx_p, 0xDCC0
-.equ VV_tx_w, 0xDCC1
-.equ VV_tx_i, 0xDCC2
-.equ VV_tx_c, 0xDCC3
-.equ VV_pn_n, 0xDCC4
-.equ VV_pn_d, 0xDCC5
-.equ VV_hasta_col_x, 0xDCC6
-.equ VV_baja_i, 0xDCC7
-.equ VV_baja_h, 0xDCC8
-.equ VV_baja_c, 0xDCC9
-.equ VV_cosa_v, 0xDCCA
-.equ VV_cosa_c, 0xDCCB
-.equ VV_hacer_b, 0xDCCC
-.equ VV_hacer_v, 0xDCCD
-.equ VV_hacer_w, 0xDCCE
-.equ VV_hacer_ct, 0xDCCF
-.equ VV_hacer_e, 0xDCD0
-.equ VV_boton_b, 0xDCD1
-.equ VV_boton_e, 0xDCD2
-.equ VV_habilidad_k, 0xDCD3
-.equ VV_habilidad_b, 0xDCD4
-.equ VV_habilidad_i, 0xDCD5
-.equ VV_habilidad_a, 0xDCD6
-.equ VV_habilidad_n, 0xDCD7
-.equ VV_habilidad_r, 0xDCD8
-.equ VV_habilidad_m, 0xDCD9
-.equ VV_habilidad_e, 0xDCDA
-.equ VV_habilidad_f, 0xDCDB
-.equ VV_habilidad_l, 0xDCDC
-.equ VV_dibuja_x, 0xDCDD
-.equ VV_dibuja_y, 0xDCDE
-.equ VV_dibuja_c, 0xDCDF
-.equ VV_dibuja_n, 0xDCE0
-.equ VV_dibuja_v, 0xDCE1
-.equ VV_dibuja_i, 0xDCE2
-.equ VV_num_de_k, 0xDCE3
-.equ VV_num_de_i, 0xDCE4
-.equ VV_num_de_n, 0xDCE5
-.equ VV_num_de_v, 0xDCE6
-.equ VV_num_de_c, 0xDCE7
-.equ VV_ocho_i, 0xDCE8
-.equ VV_afuera_b, 0xDCE9
-.equ VV_cuenta_i, 0xDCEA
-.equ VV_cuenta_s, 0xDCEB
-.equ VV_recuerda_s, 0xDCEC
-.equ VV_vida_max, 0xDCED
-.equ VV_vida_b, 0xDCEE
-.equ VV_vida_i, 0xDCEF
-.equ VV_vida_t, 0xDCF0
-.equ VV_vida_empieza_n, 0xDCF1
-.equ VV_vida_empieza_max, 0xDCF2
-.equ VV_vida_empieza_i, 0xDCF3
-.equ VID_D0, 0xB000
-.equ VID_DG, 0xC01B
-.equ VID_DF, 0xDCF4
+.equ VV_LC, 0xC44F
+.equ VV_LE, 0xC60F
+.equ VV_LU, 0xCB4F
+.equ VV_LN, 0xCD0F
+.equ VV_DI, 0xCECF
+.equ VV_DE, 0xD2CF
+.equ VV_CO, 0xD6CF
+.equ VV_NCO, 0xDACF
+.equ VV_PG, 0xDAD0
+.equ VV_PM, 0xDAF4
+.equ VV_TV, 0xDD34
+.equ VV_nota_n, 0xDD44
+.equ VV_nota_b, 0xDD45
+.equ VV_nota_v, 0xDD46
+.equ VV_nota_w, 0xDD47
+.equ VV_SALIR, 0xDD48
+.equ VV_VMAX, 0xDD49
+.equ VV_R0, 0xDD4A
+.equ VV_NEG, 0xDD52
+.equ VV_CORTE, 0xDD53
+.equ VV_UB, 0xDD54
+.equ VV_UF, 0xDD55
+.equ VV_AVA, 0xDD56
+.equ VV_RPT, 0xDD57
+.equ VV_afuera_f_b, 0xDD58
+.equ VV_afuera_f_f, 0xDD59
+.equ VV_azar_n, 0xDD5A
+.equ VV_mente_ini_m, 0xDD5B
+.equ VV_ley_b, 0xDD5C
+.equ VV_ley_a, 0xDD5D
+.equ VV_ley_ct, 0xDD5E
+.equ VV_ley_k, 0xDD5F
+.equ VV_ley_i, 0xDD60
+.equ VV_ley_n, 0xDD61
+.equ VV_ley_w, 0xDD62
+.equ VV_cand_a, 0xDD63
+.equ VV_cand_ct, 0xDD64
+.equ VV_cand_rs, 0xDD65
+.equ VV_cand_h, 0xDD66
+.equ VV_cand_f, 0xDD67
+.equ VV_cand_l, 0xDD68
+.equ VV_cand_d, 0xDD69
+.equ VV_cand_g, 0xDD6A
+.equ VV_cand_n, 0xDD6B
+.equ VV_aprende_b, 0xDD6C
+.equ VV_aprende_a, 0xDD6D
+.equ VV_aprende_i, 0xDD6E
+.equ VV_aprende_n, 0xDD6F
+.equ VV_aprende_j, 0xDD70
+.equ VV_aprende_k, 0xDD71
+.equ VV_aprende_m, 0xDD72
+.equ VV_aprende_v, 0xDD73
+.equ VV_aprende_s, 0xDD74
+.equ VV_aprende_e, 0xDD75
+.equ VV_aprende_mal, 0xDD76
+.equ VV_aprende_mejor, 0xDD77
+.equ VV_aprende_cual, 0xDD78
+.equ VV_aprende_ct, 0xDD79
+.equ VV_aprende_kk, 0xDD7A
+.equ VV_aprende_q, 0xDD7B
+.equ VV_aprende_z, 0xDD7C
+.equ VV_aprende_r, 0xDD7D
+.equ VV_aprende_todo_b, 0xDD7E
+.equ VV_aprende_todo_a, 0xDD7F
+.equ VV_cuesta_b, 0xDD80
+.equ VV_cuesta_d, 0xDD81
+.equ VV_cuesta_h, 0xDD82
+.equ VV_cuesta_a, 0xDD83
+.equ VV_cuesta_n, 0xDD84
+.equ VV_olvida_b, 0xDD85
+.equ VV_olvida_i, 0xDD86
+.equ VV_olvida_j, 0xDD87
+.equ VV_mira_c, 0xDD88
+.equ VV_mira_d, 0xDD89
+.equ VV_mira_i, 0xDD8A
+.equ VV_busca_cx_k, 0xDD8B
+.equ VV_busca_cx_i, 0xDD8C
+.equ VV_predicho_b, 0xDD8D
+.equ VV_predicho_f, 0xDD8E
+.equ VV_predicho_q, 0xDD8F
+.equ VV_predicho_ct, 0xDD90
+.equ VV_predicho_g, 0xDD91
+.equ VV_predicho_h, 0xDD92
+.equ VV_predicho_e, 0xDD93
+.equ VV_predicho_r, 0xDD94
+.equ VV_predicho_d, 0xDD95
+.equ VV_predicho_l, 0xDD96
+.equ VV_efecto_i, 0xDD97
+.equ VV_efecto_r, 0xDD98
+.equ VV_efecto_f, 0xDD99
+.equ VV_entiende_b, 0xDD9A
+.equ VV_entiende_c0, 0xDD9B
+.equ VV_entiende_c, 0xDD9C
+.equ VV_entiende_g, 0xDD9D
+.equ VV_entiende_f, 0xDD9E
+.equ VV_entiende_q, 0xDD9F
+.equ VV_entiende_d, 0xDDA0
+.equ VV_entiende_r, 0xDDA1
+.equ VV_entiende_k, 0xDDA2
+.equ VV_entiende_i, 0xDDA3
+.equ VV_entiende_e, 0xDDA4
+.equ VV_entiende_nada, 0xDDA5
+.equ VV_entiende_otra, 0xDDA6
+.equ VV_entiende_v, 0xDDA7
+.equ VV_entiende_z, 0xDDA8
+.equ VV_entiende_lej, 0xDDA9
+.equ VV_entiende_tap, 0xDDAA
+.equ VV_entiende_n0, 0xDDAB
+.equ VV_entiende_nul, 0xDDAC
+.equ VV_prepara_l, 0xDDAD
+.equ VV_prepara_b, 0xDDAE
+.equ VV_prepara_h, 0xDDAF
+.equ VV_prepara_f, 0xDDB0
+.equ VV_prepara_i, 0xDDB1
+.equ VV_prepara_e, 0xDDB2
+.equ VV_recorre_atr, 0xDDB3
+.equ VV_recorre_i, 0xDDB4
+.equ VV_recorre_j, 0xDDB5
+.equ VV_recorre_p, 0xDDB6
+.equ VV_recorre_c, 0xDDB7
+.equ VV_recorre_h, 0xDDB8
+.equ VV_recorre_b, 0xDDB9
+.equ VV_recorre_n, 0xDDBA
+.equ VV_recorre_f, 0xDDBB
+.equ VV_recorre_h2, 0xDDBC
+.equ VV_recorre_e, 0xDDBD
+.equ VV_recorre_c2, 0xDDBE
+.equ VV_recorre_d, 0xDDBF
+.equ VV_pasa_c, 0xDDC0
+.equ VV_pasa_n, 0xDDC1
+.equ VV_tapa_c, 0xDDC2
+.equ VV_tapa_h, 0xDDC3
+.equ VV_tapa_n, 0xDDC4
+.equ VV_tapa_a, 0xDDC5
+.equ VV_tapa_d, 0xDDC6
+.equ VV_cerca_i, 0xDDC7
+.equ VV_cerca_p, 0xDDC8
+.equ VV_cerca_c, 0xDDC9
+.equ VV_cerca_d, 0xDDCA
+.equ VV_cerca_n, 0xDDCB
+.equ VV_cerca_v, 0xDDCC
+.equ VV_donde_b, 0xDDCD
+.equ VV_donde_v, 0xDDCE
+.equ VV_donde_lug, 0xDDCF
+.equ VV_donde_i, 0xDDD0
+.equ VV_donde_p, 0xDDD1
+.equ VV_donde_c, 0xDDD2
+.equ VV_donde_x, 0xDDD3
+.equ VV_donde_r, 0xDDD4
+.equ VV_hasta_p, 0xDDD5
+.equ VV_hasta_n, 0xDDD6
+.equ VV_hasta_q, 0xDDD7
+.equ VV_hasta_i, 0xDDD8
+.equ VV_hasta_b, 0xDDD9
+.equ VV_hasta_z, 0xDDDA
+.equ VV_cuando_b, 0xDDDB
+.equ VV_cuando_l, 0xDDDC
+.equ VV_cuando_x, 0xDDDD
+.equ VV_cuando_i, 0xDDDE
+.equ VV_cuando_f, 0xDDDF
+.equ VV_cuando_r, 0xDDE0
+.equ VV_quien_a, 0xDDE1
+.equ VV_quien_que, 0xDDE2
+.equ VV_quien_x, 0xDDE3
+.equ VV_quien_b, 0xDDE4
+.equ VV_quien_i, 0xDDE5
+.equ VV_quien_k, 0xDDE6
+.equ VV_quien_w, 0xDDE7
+.equ VV_quien_m, 0xDDE8
+.equ VV_quien_e, 0xDDE9
+.equ VV_quien_f, 0xDDEA
+.equ VV_quien_l, 0xDDEB
+.equ VV_quien_c, 0xDDEC
+.equ VV_quien_mejor, 0xDDED
+.equ VV_quien_si, 0xDDEE
+.equ VV_resuelve_b, 0xDDEF
+.equ VV_resuelve_v, 0xDDF0
+.equ VV_resuelve_w, 0xDDF1
+.equ VV_resuelve_lug, 0xDDF2
+.equ VV_resuelve_p, 0xDDF3
+.equ VV_resuelve_o, 0xDDF4
+.equ VV_resuelve_i, 0xDDF5
+.equ VV_resuelve_extra, 0xDDF6
+.equ VV_probado_b, 0xDDF7
+.equ VV_probado_v, 0xDDF8
+.equ VV_probado_w, 0xDDF9
+.equ VV_balance_b, 0xDDFA
+.equ VV_balance_v, 0xDDFB
+.equ VV_balance_w, 0xDDFC
+.equ VV_balance_i, 0xDDFD
+.equ VV_balance_k, 0xDDFE
+.equ VV_balance_r, 0xDDFF
+.equ VV_balance_m, 0xDE00
+.equ VV_balance_f, 0xDE01
+.equ VV_balance_l, 0xDE02
+.equ VV_balance_a, 0xDE03
+.equ VV_balance_e, 0xDE04
+.equ VV_interes_b, 0xDE05
+.equ VV_interes_v, 0xDE06
+.equ VV_interes_w, 0xDE07
+.equ VV_interes_mov, 0xDE08
+.equ VV_interes_hace, 0xDE09
+.equ VV_interes_n, 0xDE0A
+.equ VV_interes_x, 0xDE0B
+.equ VV_interes_y, 0xDE0C
+.equ VV_vetado_k, 0xDE0D
+.equ VV_veta_m, 0xDE0E
+.equ VV_veta_b, 0xDE0F
+.equ VV_veta_v, 0xDE10
+.equ VV_veta_w, 0xDE11
+.equ VV_veta_z, 0xDE12
+.equ VV_elige_b, 0xDE13
+.equ VV_elige_v, 0xDE14
+.equ VV_elige_w, 0xDE15
+.equ VV_elige_n, 0xDE16
+.equ VV_elige_t, 0xDE17
+.equ VV_elige_mejor, 0xDE18
+.equ VV_elige_z, 0xDE19
+.equ VV_elige_atr, 0xDE1A
+.equ VV_hambre_x, 0xDE1B
+.equ VV_hambre_d, 0xDE1C
+.equ VV_hambre_b, 0xDE1D
+.equ VV_hambre_v, 0xDE1E
+.equ VV_hambre_w, 0xDE1F
+.equ VV_hambre_z, 0xDE20
+.equ VV_repasa_i, 0xDE21
+.equ VV_repasa_v, 0xDE22
+.equ VV_repasa_c, 0xDE23
+.equ VV_repasa_n, 0xDE24
+.equ VV_decide_b, 0xDE25
+.equ VV_decide_c, 0xDE26
+.equ VV_decide_i, 0xDE27
+.equ VV_decide_u, 0xDE28
+.equ VV_siguio_bien, 0xDE29
+.equ VV_siguio_nada, 0xDE2A
+.equ VV_wa_n, 0xDE2B
+.equ VV_w_mezcla_n, 0xDE2C
+.equ VV_w_mezcla_i, 0xDE2D
+.equ VV_w_mezcla_j, 0xDE2E
+.equ VV_w_mezcla_t, 0xDE2F
+.equ VV_w_lugar_a, 0xDE30
+.equ VV_w_lugar_b, 0xDE31
+.equ VV_w_lugar_n, 0xDE32
+.equ VV_w_lugar_c, 0xDE33
+.equ VV_w_lugar_h, 0xDE34
+.equ VV_w_lugar_k, 0xDE35
+.equ VV_w_lugar_x, 0xDE36
+.equ VV_w_enpared_a, 0xDE37
+.equ VV_w_enpared_b, 0xDE38
+.equ VV_w_enpared_n, 0xDE39
+.equ VV_w_enpared_c, 0xDE3A
+.equ VV_w_enpared_x, 0xDE3B
+.equ VV_w_casa_i, 0xDE3C
+.equ VV_w_casa_k, 0xDE3D
+.equ VV_w_casa_n, 0xDE3E
+.equ VV_w_casa_c, 0xDE3F
+.equ VV_w_casa_y, 0xDE40
+.equ VV_w_casa_a, 0xDE41
+.equ VV_w_casa_b, 0xDE42
+.equ VV_w_casa_t, 0xDE43
+.equ VV_w_casa_lado, 0xDE44
+.equ VV_w_casa_ok, 0xDE45
+.equ VV_w_casa_sal, 0xDE46
+.equ VV_w_nueva_i, 0xDE47
+.equ VV_w_nace_n, 0xDE48
+.equ VV_w_nace_i, 0xDE49
+.equ VV_w_nace_j, 0xDE4A
+.equ VV_w_nace_t, 0xDE4B
+.equ VV_w_siente_c, 0xDE4C
+.equ VV_w_siente_d, 0xDE4D
+.equ VV_w_usa_c, 0xDE4E
+.equ VV_w_usa_t, 0xDE4F
+.equ VV_w_hace_b, 0xDE50
+.equ VV_w_hace_t, 0xDE51
+.equ VV_w_hace_c, 0xDE52
+.equ VV_w_hace_d, 0xDE53
+.equ VV_w_hace_i, 0xDE54
+.equ VV_w_hace_h, 0xDE55
+.equ VV_seno_g, 0xDE56
+.equ VV_seno_n, 0xDE57
+.equ VV_seno_a, 0xDE58
+.equ VV_w_motores_n, 0xDE59
+.equ VV_w_motores_b, 0xDE5A
+.equ VV_w_motores_t, 0xDE5B
+.equ VV_w_toma_h, 0xDE5C
+.equ VV_w_toma_p, 0xDE5D
+.equ VV_w_toma_c, 0xDE5E
+.equ VV_w_toma_d, 0xDE5F
+.equ VV_w_fuerza_b, 0xDE60
+.equ VV_w_fuerza_f, 0xDE61
+.equ VV_w_fuerza_t, 0xDE62
+.equ VV_w_fuerza_v, 0xDE63
+.equ VV_w_fuerza_u, 0xDE64
+.equ VV_w_fuerza_i, 0xDE65
+.equ VV_w_fuerza_c, 0xDE66
+.equ VV_w_fuerza_x, 0xDE67
+.equ VV_w_fuerza_y, 0xDE68
+.equ VV_w_fuerza_sx, 0xDE69
+.equ VV_w_fuerza_sy, 0xDE6A
+.equ VV_w_fuerza_nx, 0xDE6B
+.equ VV_w_fuerza_ny, 0xDE6C
+.equ VV_w_fuerza_k, 0xDE6D
+.equ VV_w_fuerza_h, 0xDE6E
+.equ VV_w_fuerza_w, 0xDE6F
+.equ VV_w_molesta_t, 0xDE70
+.equ VV_w_molesta_i, 0xDE71
+.equ VV_w_molesta_j, 0xDE72
+.equ VV_w_molesta_c, 0xDE73
+.equ VV_w_molesta_k, 0xDE74
+.equ VV_resta_a, 0xDE75
+.equ VV_resta_b, 0xDE76
+.equ VV_traduce_h, 0xDE77
+.equ VV_traduce_p, 0xDE78
+.equ VV_traduce_c, 0xDE79
+.equ VV_torcido_d, 0xDE7A
+.equ VV_avance_h, 0xDE7B
+.equ VV_avance_a, 0xDE7C
+.equ VV_avance_b, 0xDE7D
+.equ VV_avance_d, 0xDE7E
+.equ VV_recto_d, 0xDE7F
+.equ VV_recto_n, 0xDE80
+.equ VV_recto_e, 0xDE81
+.equ VV_motor_t, 0xDE82
+.equ VV_motor_b, 0xDE83
+.equ VV_otro_motor_b, 0xDE84
+.equ VV_otro_motor_g, 0xDE85
+.equ VV_otro_motor_t, 0xDE86
+.equ VV_otro_motor_o, 0xDE87
+.equ VV_otro_motor_i, 0xDE88
+.equ VV_otro_motor_x, 0xDE89
+.equ VV_toca_b, 0xDE8A
+.equ VV_toca_f, 0xDE8B
+.equ VV_toca_i, 0xDE8C
+.equ VV_anota_b, 0xDE8D
+.equ VV_anota_f, 0xDE8E
+.equ VV_anota_d, 0xDE8F
+.equ VV_anota_i, 0xDE90
+.equ VV_anota_k, 0xDE91
+.equ VV_anota_n, 0xDE92
+.equ VV_anota_e, 0xDE93
+.equ VV_fuerza_b, 0xDE94
+.equ VV_fuerza_o, 0xDE95
+.equ VV_fuerza_i, 0xDE96
+.equ VV_fuerza_k, 0xDE97
+.equ VV_fuerza_lo, 0xDE98
+.equ VV_fuerza_dl, 0xDE99
+.equ VV_fuerza_hi, 0xDE9A
+.equ VV_fuerza_dh, 0xDE9B
+.equ VV_fuerza_f, 0xDE9C
+.equ VV_fuerza_d, 0xDE9D
+.equ VV_busca_b, 0xDE9E
+.equ VV_busca_o, 0xDE9F
+.equ VV_busca_v, 0xDEA0
+.equ VV_busca_t, 0xDEA1
+.equ VV_cero_b, 0xDEA2
+.equ VV_cero_f, 0xDEA3
+.equ VV_cero_i, 0xDEA4
+.equ VV_cero_k, 0xDEA5
+.equ VV_cero_hay, 0xDEA6
+.equ VV_giro_b, 0xDEA7
+.equ VV_mirar_g_g, 0xDEA8
+.equ VV_mirar_g_tol, 0xDEA9
+.equ VV_mirar_g_i, 0xDEAA
+.equ VV_mirar_g_d, 0xDEAB
+.equ VV_mirar_g_e, 0xDEAC
+.equ VV_mirar_g_b, 0xDEAD
+.equ VV_mirar_g_c, 0xDEAE
+.equ VV_mirar_g_f, 0xDEAF
+.equ VV_mirar_a_h, 0xDEB0
+.equ VV_falta_h, 0xDEB1
+.equ VV_falta_c, 0xDEB2
+.equ VV_falta_p, 0xDEB3
+.equ VV_falta_q, 0xDEB4
+.equ VV_falta_d, 0xDEB5
+.equ VV_ir_o, 0xDEB6
+.equ VV_ir_b, 0xDEB7
+.equ VV_ir_f, 0xDEB8
+.equ VV_ir_d, 0xDEB9
+.equ VV_ir_l, 0xDEBA
+.equ VV_ir_a, 0xDEBB
+.equ VV_ir_g, 0xDEBC
+.equ VV_ir_x, 0xDEBD
+.equ VV_mover_n, 0xDEBE
+.equ VV_mover_h, 0xDEBF
+.equ VV_mover_c, 0xDEC0
+.equ VV_mover_m, 0xDEC1
+.equ VV_mover_l, 0xDEC2
+.equ VV_mover_i, 0xDEC3
+.equ VV_mover_d, 0xDEC4
+.equ VV_mover_e, 0xDEC5
+.equ VV_mover_g, 0xDEC6
+.equ VV_mover_a, 0xDEC7
+.equ VV_mover_x, 0xDEC8
+.equ VV_mover_z, 0xDEC9
+.equ VV_nace_cuerpo_b, 0xDECA
+.equ VV_nace_cuerpo_f, 0xDECB
+.equ VV_nace_cuerpo_v, 0xDECC
+.equ VV_nace_cuerpo_g, 0xDECD
+.equ VV_nace_cuerpo_n, 0xDECE
+.equ VV_nace_cuerpo_k, 0xDECF
+.equ VV_actua2_b, 0xDED0
+.equ VV_actua2_n, 0xDED1
+.equ VV_actua2_c, 0xDED2
+.equ VV_actua2_i, 0xDED3
+.equ VV_actua2_bien, 0xDED4
+.equ VV_actua_b, 0xDED5
+.equ VV_actua_n, 0xDED6
+.equ VV_LB, 0xDED7
+.equ VV_LX, 0xDF27
+.equ VV_COL, 0xDF28
+.equ VV_HL, 0xDF29
+.equ VV_FIL, 0xDF41
+.equ VV_pc_c, 0xDF42
+.equ VV_tx_p, 0xDF43
+.equ VV_tx_w, 0xDF44
+.equ VV_tx_i, 0xDF45
+.equ VV_tx_c, 0xDF46
+.equ VV_pn_n, 0xDF47
+.equ VV_pn_d, 0xDF48
+.equ VV_hasta_col_x, 0xDF49
+.equ VV_baja_i, 0xDF4A
+.equ VV_baja_h, 0xDF4B
+.equ VV_baja_c, 0xDF4C
+.equ VV_bot_b, 0xDF4D
+.equ VV_cosa_v, 0xDF4E
+.equ VV_cosa_c, 0xDF4F
+.equ VV_hacer_b, 0xDF50
+.equ VV_hacer_v, 0xDF51
+.equ VV_hacer_w, 0xDF52
+.equ VV_hacer_ct, 0xDF53
+.equ VV_hacer_e, 0xDF54
+.equ VV_boton_b, 0xDF55
+.equ VV_boton_e, 0xDF56
+.equ VV_boton_t, 0xDF57
+.equ VV_HK, 0xDF58
+.equ VV_habilidad_k, 0xDF70
+.equ VV_habilidad_b, 0xDF71
+.equ VV_habilidad_i, 0xDF72
+.equ VV_habilidad_a, 0xDF73
+.equ VV_habilidad_n, 0xDF74
+.equ VV_habilidad_r, 0xDF75
+.equ VV_habilidad_m, 0xDF76
+.equ VV_habilidad_e, 0xDF77
+.equ VV_habilidad_f, 0xDF78
+.equ VV_habilidad_l, 0xDF79
+.equ VV_habilidad_j, 0xDF7A
+.equ VV_dibuja_x, 0xDF7B
+.equ VV_dibuja_y, 0xDF7C
+.equ VV_dibuja_c, 0xDF7D
+.equ VV_dibuja_n, 0xDF7E
+.equ VV_dibuja_v, 0xDF7F
+.equ VV_dibuja_i, 0xDF80
+.equ VV_num_de_k, 0xDF81
+.equ VV_num_de_i, 0xDF82
+.equ VV_num_de_n, 0xDF83
+.equ VV_num_de_v, 0xDF84
+.equ VV_num_de_c, 0xDF85
+.equ VV_ocho_i, 0xDF86
+.equ VV_afuera_b, 0xDF87
+.equ VV_cuenta_h, 0xDF88
+.equ VV_cuenta_i, 0xDF89
+.equ VV_cuenta_s, 0xDF8A
+.equ VV_recuerda_s, 0xDF8B
+.equ VV_recuerda_h, 0xDF8C
+.equ VV_teclas_t, 0xDF8D
+.equ VV_vida_motores_max, 0xDF8E
+.equ VV_vida_max, 0xDF8F
+.equ VV_vida_b, 0xDF90
+.equ VV_vida_i, 0xDF91
+.equ VV_vida_empieza_n, 0xDF92
+.equ VV_vida_empieza_max, 0xDF93
+.equ VV_vida_empieza_i, 0xDF94
+.equ VID_D0, 0xB300
+.equ VID_DN, 0xC31B
+.equ VID_DG, 0xC44F
+.equ VID_DF, 0xDF95
 
 ; void nota(W n, W b, W v, W w) { NOV = n; NOVB = b; NOVV = v; NOVW = w; NOVT = NAC; }
 vid_nota:
@@ -12199,19 +12365,28 @@ vid_olvida:
     PUSH lr
 ; W i, j = 0;
     ST r0, r0, VV_olvida_j
+; if (CUE && b < 4) return;
+    LD r1, r0, VV_CUE
+    JZ r1, vidz118
+    LD r1, r0, VV_olvida_b
+    SLTI r1, 4
+    JZ r1, vidz118
+    POP lr
+    RET
+vidz118:
 ; for (i = 0; i < NCX; i++) if ((CX[i] >> 11) != b) { CX[j] = CX[i]; CR[j] = CR[i]; CU[j] = CU[i]; j++; }
     ST r0, r0, VV_olvida_i
-vidz118:
+vidz119:
     LD r1, r0, VV_olvida_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz119
+    JZ r1, vidz120
     LD r1, r0, VV_olvida_i
     LD r1, r1, VV_CX
     SHRI r1, 11
     LD r2, r0, VV_olvida_b
     SEQ r1, r2
-    JNZ r1, vidz121
+    JNZ r1, vidz122
     LD r1, r0, VV_olvida_i
     LD r1, r1, VV_CX
     LD r2, r0, VV_olvida_j
@@ -12225,13 +12400,13 @@ vidz118:
     LD r1, r0, VV_olvida_j
     ADDI r1, 1
     ST r1, r0, VV_olvida_j
+vidz122:
 vidz121:
-vidz120:
     LD r1, r0, VV_olvida_i
     ADDI r1, 1
     ST r1, r0, VV_olvida_i
-    JMP vidz118
-vidz119:
+    JMP vidz119
+vidz120:
 ; NCX = j; US[b] = 0; NU[b] = 0; SU[b] = 0; nota(1, b, 0, 0); b = b * 8;
     LD r1, r0, VV_olvida_j
     ST r1, r0, VV_NCX
@@ -12251,20 +12426,20 @@ vidz119:
     ST r1, r0, VV_olvida_b
 ; for (i = 0; i < 8; i++) PR[b + i] = 0;
     ST r0, r0, VV_olvida_i
-vidz122:
+vidz123:
     LD r1, r0, VV_olvida_i
     SLTI r1, 8
-    JZ r1, vidz123
+    JZ r1, vidz124
     LD r2, r0, VV_olvida_b
     LD r3, r0, VV_olvida_i
     ADD r2, r3
     ST r0, r2, VV_PR
-vidz124:
+vidz125:
     LD r1, r0, VV_olvida_i
     ADDI r1, 1
     ST r1, r0, VV_olvida_i
-    JMP vidz122
-vidz123:
+    JMP vidz123
+vidz124:
     POP lr
     RET
 
@@ -12283,7 +12458,7 @@ vid_mira:
 ; if (MA[c] == 0) { MA[c] = 1; MO[c] = 1; NVI++; }
     LD r1, r0, VV_mira_c
     LD r1, r1, VV_MA
-    JNZ r1, vidz126
+    JNZ r1, vidz127
     LI r1, 1
     LD r2, r0, VV_mira_c
     ST r1, r2, VV_MA
@@ -12292,7 +12467,7 @@ vid_mira:
     LD r1, r0, VV_NVI
     ADDI r1, 1
     ST r1, r0, VV_NVI
-vidz126:
+vidz127:
 ; MT[c] = NAC;
     LD r1, r0, VV_NAC
     LD r2, r0, VV_mira_c
@@ -12300,11 +12475,11 @@ vidz126:
 ; for (i = 1; i <= S[3]; i++) {
     LI r1, 1
     ST r1, r0, VV_mira_i
-vidz127:
+vidz128:
     LD r1, r0, VV_S+3
     LD r2, r0, VV_mira_i
     SLT r1, r2
-    JNZ r1, vidz128
+    JNZ r1, vidz129
 ; c = (c + d) & 255;
     LD r1, r0, VV_mira_c
     LD r2, r0, VV_mira_d
@@ -12315,13 +12490,13 @@ vidz127:
     LD r1, r0, VV_mira_i
     LD r2, r0, VV_S+3
     SEQ r1, r2
-    JZ r1, vidz130
+    JZ r1, vidz131
     LD r1, r0, VV_S+4
     ADDI r1, 1
-    JMP vidz131
-vidz130:
-    LI r1, 1
+    JMP vidz132
 vidz131:
+    LI r1, 1
+vidz132:
     LD r2, r0, VV_mira_c
     ST r1, r2, VV_MA
     LD r1, r0, VV_NAC
@@ -12329,44 +12504,44 @@ vidz131:
 ; if (MO[c] == 0) { MO[c] = MA[c]; NVI++; }
     LD r1, r0, VV_mira_c
     LD r1, r1, VV_MO
-    JNZ r1, vidz132
+    JNZ r1, vidz133
     LD r1, r0, VV_mira_c
     LD r1, r1, VV_MA
     ST r1, r2, VV_MO
     LD r1, r0, VV_NVI
     ADDI r1, 1
     ST r1, r0, VV_NVI
-vidz132:
-vidz129:
+vidz133:
+vidz130:
     LD r1, r0, VV_mira_i
     ADDI r1, 1
     ST r1, r0, VV_mira_i
-    JMP vidz127
-vidz128:
+    JMP vidz128
+vidz129:
     RET
 
 ; W busca_cx(W k) { W i; for (i = 0; i < NCX; i++) if (CX[i] == k) return i; return 999; }
 vid_busca_cx:
     ST r0, r0, VV_busca_cx_i
-vidz134:
+vidz135:
     LD r1, r0, VV_busca_cx_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz135
+    JZ r1, vidz136
     LD r1, r0, VV_busca_cx_i
     LD r1, r1, VV_CX
     LD r2, r0, VV_busca_cx_k
     SEQ r1, r2
-    JZ r1, vidz137
+    JZ r1, vidz138
     LD r1, r0, VV_busca_cx_i
     RET
+vidz138:
 vidz137:
-vidz136:
     LD r1, r0, VV_busca_cx_i
     ADDI r1, 1
     ST r1, r0, VV_busca_cx_i
-    JMP vidz134
-vidz135:
+    JMP vidz135
+vidz136:
     LI r1, 999
     RET
 
@@ -12398,23 +12573,23 @@ vid_predicho:
     CALL vid_ley
     ST r1, r0, VV_predicho_g
 ; h = g == 0 ? S[2] : g < 0x200 ? (S[2] + g) & 3 : g & 3;
-    JNZ r1, vidz139
+    JNZ r1, vidz140
     LD r1, r0, VV_S+2
-    JMP vidz140
-vidz139:
+    JMP vidz141
+vidz140:
     LD r1, r0, VV_predicho_g
     SLTI r1, 512
-    JZ r1, vidz141
+    JZ r1, vidz142
     LD r1, r0, VV_S+2
     LD r2, r0, VV_predicho_g
     ADD r1, r2
     ANDI r1, 3
-    JMP vidz142
-vidz141:
+    JMP vidz143
+vidz142:
     LD r1, r0, VV_predicho_g
     ANDI r1, 3
-vidz142:
-vidz140:
+vidz143:
+vidz141:
     ST r1, r0, VV_predicho_h
 ; ct = (h << 9) | (f & 15) << 5 | l << 1 | q;
     SHLI r1, 9
@@ -12441,54 +12616,54 @@ vidz140:
     ST r1, r0, VV_predicho_d
 ; d = e == 0 ? 0 : e == 0x101 ? d : e == 0x102 ? (d * 2) & 255 : e == 0x10F ? 256 - d : e == 0x3FF ? 77 : e & 255;
     LD r1, r0, VV_predicho_e
-    JNZ r1, vidz143
+    JNZ r1, vidz144
     LI r1, 0
-    JMP vidz144
-vidz143:
+    JMP vidz145
+vidz144:
     LD r1, r0, VV_predicho_e
     SEQI r1, 257
-    JZ r1, vidz145
+    JZ r1, vidz146
     LD r1, r0, VV_predicho_d
-    JMP vidz146
-vidz145:
+    JMP vidz147
+vidz146:
     LD r1, r0, VV_predicho_e
     SEQI r1, 258
-    JZ r1, vidz147
+    JZ r1, vidz148
     LD r1, r0, VV_predicho_d
     MULI r1, 2
     ANDI r1, 255
-    JMP vidz148
-vidz147:
+    JMP vidz149
+vidz148:
     LD r1, r0, VV_predicho_e
     SEQI r1, 271
-    JZ r1, vidz149
+    JZ r1, vidz150
     LI r1, 256
     LD r2, r0, VV_predicho_d
     SUB r1, r2
-    JMP vidz150
-vidz149:
+    JMP vidz151
+vidz150:
     LD r1, r0, VV_predicho_e
     SEQI r1, 1023
-    JZ r1, vidz151
+    JZ r1, vidz152
     LI r1, 77
-    JMP vidz152
-vidz151:
+    JMP vidz153
+vidz152:
     LD r1, r0, VV_predicho_e
     ANDI r1, 255
-vidz152:
-vidz150:
-vidz148:
-vidz146:
-vidz144:
+vidz153:
+vidz151:
+vidz149:
+vidz147:
+vidz145:
     ST r1, r0, VV_predicho_d
 ; if ((e == 0x102 || e == 0x10F) && MA[(S[1] * 16 + S[0] + d) & 255] > 1) d = 0;   /* (ahi hay algo) */
     LD r1, r0, VV_predicho_e
     SEQI r1, 258
-    JNZ r1, vidz154
+    JNZ r1, vidz155
     LD r1, r0, VV_predicho_e
     SEQI r1, 271
-    JZ r1, vidz153
-vidz154:
+    JZ r1, vidz154
+vidz155:
     LD r1, r0, VV_S+1
     MULI r1, 16
     LD r2, r0, VV_S
@@ -12498,9 +12673,9 @@ vidz154:
     ANDI r1, 255
     LD r1, r1, VV_MA
     SLTI r1, 2
-    JNZ r1, vidz153
+    JNZ r1, vidz154
     ST r0, r0, VV_predicho_d
-vidz153:
+vidz154:
 ; r = (d & 255) | ((h - S[2]) & 3) << 8;
     LD r1, r0, VV_predicho_d
     ANDI r1, 255
@@ -12513,12 +12688,12 @@ vidz153:
     ST r1, r0, VV_predicho_r
 ; if (d) r = r | 31 << 10;
     LD r1, r0, VV_predicho_d
-    JZ r1, vidz155
+    JZ r1, vidz156
     LD r1, r0, VV_predicho_r
     ORI r1, 31744
     ST r1, r0, VV_predicho_r
-    JMP vidz156
-vidz155:
+    JMP vidz157
+vidz156:
 ; else { e = ley(b, 2, ct); r = r | (e == 0 ? f & 15 : e == 0x100 ? l : e & 15) << 10; }
     LD r1, r0, VV_predicho_b
     ST r1, r0, VV_ley_b
@@ -12530,25 +12705,25 @@ vidz155:
     ST r1, r0, VV_predicho_e
     LD r1, r0, VV_predicho_r
     LD r2, r0, VV_predicho_e
-    JNZ r2, vidz157
+    JNZ r2, vidz158
     LD r2, r0, VV_predicho_f
     ANDI r2, 15
-    JMP vidz158
-vidz157:
+    JMP vidz159
+vidz158:
     LD r2, r0, VV_predicho_e
     SEQI r2, 256
-    JZ r2, vidz159
+    JZ r2, vidz160
     LD r2, r0, VV_predicho_l
-    JMP vidz160
-vidz159:
+    JMP vidz161
+vidz160:
     LD r2, r0, VV_predicho_e
     ANDI r2, 15
-vidz160:
-vidz158:
+vidz161:
+vidz159:
     SHLI r2, 10
     OR r1, r2
     ST r1, r0, VV_predicho_r
-vidz156:
+vidz157:
 ; e = ley(b, 3, ct); r = r | (e == 0 ? l : e == 0x100 ? f & 15 : e & 15) << 15;
     LD r1, r0, VV_predicho_b
     ST r1, r0, VV_ley_b
@@ -12560,21 +12735,21 @@ vidz156:
     ST r1, r0, VV_predicho_e
     LD r1, r0, VV_predicho_r
     LD r2, r0, VV_predicho_e
-    JNZ r2, vidz161
+    JNZ r2, vidz162
     LD r2, r0, VV_predicho_l
-    JMP vidz162
-vidz161:
+    JMP vidz163
+vidz162:
     LD r2, r0, VV_predicho_e
     SEQI r2, 256
-    JZ r2, vidz163
+    JZ r2, vidz164
     LD r2, r0, VV_predicho_f
     ANDI r2, 15
-    JMP vidz164
-vidz163:
+    JMP vidz165
+vidz164:
     LD r2, r0, VV_predicho_e
     ANDI r2, 15
-vidz164:
-vidz162:
+vidz165:
+vidz163:
     SHLI r2, 15
     OR r1, r2
     ST r1, r0, VV_predicho_r
@@ -12624,32 +12799,32 @@ vid_efecto:
     SHRI r2, 1
     ANDI r2, 15
     SEQ r1, r2
-    JZ r1, vidz168
+    JZ r1, vidz169
     LD r1, r0, VV_efecto_f
     SEQI r1, 31
-    JNZ r1, vidz169
+    JNZ r1, vidz170
     LD r1, r0, VV_efecto_f
     LD r2, r0, VV_efecto_i
     LD r2, r2, VV_CX
     SHRI r2, 5
     ANDI r2, 15
     SEQ r1, r2
-    JZ r1, vidz168
-vidz169:
+    JZ r1, vidz169
+vidz170:
     LD r1, r0, VV_efecto_r
     SHRI r1, 19
     ANDI r1, 1
-    JNZ r1, vidz168
+    JNZ r1, vidz169
     LD r1, r0, VV_efecto_r
     SHRI r1, 21
     ANDI r1, 1
-    JZ r1, vidz166
-vidz168:
+    JZ r1, vidz167
+vidz169:
     LI r1, 1
-    JMP vidz167
-vidz166:
-    LI r1, 0
+    JMP vidz168
 vidz167:
+    LI r1, 0
+vidz168:
     RET
 
 ; W entiende(W b) {          /* compara con lo que esperaba, y aprende ; -> 1 si paso lo que esperaba */
@@ -12670,36 +12845,36 @@ vid_entiende:
     LD r1, r0, VV_S+7
     LD r2, r0, VV_A0+7
     SEQ r1, r2
-    JNZ r1, vidz171
+    JNZ r1, vidz172
     ST r0, r0, VV_entiende_i
-vidz172:
+vidz173:
     LD r1, r0, VV_entiende_i
     SLTI r1, 256
-    JZ r1, vidz173
+    JZ r1, vidz174
     LD r2, r0, VV_entiende_i
     ST r0, r2, VV_MA
     ST r0, r2, VV_MO
     ST r0, r2, VV_MT
     ST r0, r2, VV_MJ
-vidz174:
+vidz175:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz172
-vidz173:
+    JMP vidz173
+vidz174:
     LI r1, 4
     ST r1, r0, VV_nota_n
     ST r0, r0, VV_nota_b
     ST r0, r0, VV_nota_v
     ST r0, r0, VV_nota_w
     CALL vid_nota
-vidz171:
+vidz172:
 ; if (A0[5] == 0) {      /* sin bateria nada anda, hasta que alguien lo levanta, lo carga y le acomoda la casa */
     LD r1, r0, VV_A0+5
-    JNZ r1, vidz175
+    JNZ r1, vidz176
 ; if (S[5]) { NMU++; MUERE = 1; NSB = NAC; nota(2, 0, 0, 0); for (i = 0; i < 256; i++) if (MO[i]) MA[i] = MO[i]; }
     LD r1, r0, VV_S+5
-    JZ r1, vidz176
+    JZ r1, vidz177
     LD r1, r0, VV_NMU
     ADDI r1, 1
     ST r1, r0, VV_NMU
@@ -12714,31 +12889,31 @@ vidz171:
     ST r0, r0, VV_nota_w
     CALL vid_nota
     ST r0, r0, VV_entiende_i
-vidz177:
+vidz178:
     LD r1, r0, VV_entiende_i
     SLTI r1, 256
-    JZ r1, vidz178
+    JZ r1, vidz179
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_MO
-    JZ r1, vidz180
+    JZ r1, vidz181
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_MO
     LD r2, r0, VV_entiende_i
     ST r1, r2, VV_MA
+vidz181:
 vidz180:
-vidz179:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz177
-vidz178:
-vidz176:
+    JMP vidz178
+vidz179:
+vidz177:
 ; mira(); return 0;
     CALL vid_mira
     LI r1, 0
     POP lr
     RET
-vidz175:
+vidz176:
 ; g = (S[2] - A0[2]) & 3; d = (c - c0) & 255; US[b]++; otra = S[7] != A0[7];
     LD r1, r0, VV_S+2
     LD r2, r0, VV_A0+2
@@ -12761,58 +12936,73 @@ vidz175:
     XORI r1, 1
     ST r1, r0, VV_entiende_otra
 ; if (otra) { g = 0; d = 0; }
-    JZ r1, vidz181
+    JZ r1, vidz182
     ST r0, r0, VV_entiende_g
     ST r0, r0, VV_entiende_d
-vidz181:
+vidz182:
 ; if (g == 0) { f = A0[3] == 1 ? A0[4] : 0; q = A0[3] == 2; }
     LD r1, r0, VV_entiende_g
-    JNZ r1, vidz182
+    JNZ r1, vidz183
     LD r1, r0, VV_A0+3
     SEQI r1, 1
-    JZ r1, vidz183
+    JZ r1, vidz184
     LD r1, r0, VV_A0+4
-    JMP vidz184
-vidz183:
-    LI r1, 0
+    JMP vidz185
 vidz184:
+    LI r1, 0
+vidz185:
     ST r1, r0, VV_entiende_f
     LD r1, r0, VV_A0+3
     SEQI r1, 2
     ST r1, r0, VV_entiende_q
-    JMP vidz185
-vidz182:
+    JMP vidz186
+vidz183:
 ; else if (d) { f = 0; q = 0; }
     LD r1, r0, VV_entiende_d
-    JZ r1, vidz186
+    JZ r1, vidz187
     ST r0, r0, VV_entiende_f
     ST r0, r0, VV_entiende_q
-    JMP vidz187
-vidz186:
+    JMP vidz188
+vidz187:
 ; else { f = S[3] == 1 ? S[4] : 0; q = S[3] == 2; }
     LD r1, r0, VV_S+3
     SEQI r1, 1
-    JZ r1, vidz188
+    JZ r1, vidz189
     LD r1, r0, VV_S+4
-    JMP vidz189
-vidz188:
-    LI r1, 0
+    JMP vidz190
 vidz189:
+    LI r1, 0
+vidz190:
     ST r1, r0, VV_entiende_f
     LD r1, r0, VV_S+3
     SEQI r1, 2
     ST r1, r0, VV_entiende_q
-vidz187:
-vidz185:
+vidz188:
+vidz186:
+; if (CUE && b == 1 && f == 0 && !otra) { mira(); return 0; }      /* (avanzar por lo libre ya lo sabe: de eso se ocupa el cuerpo) */
+    LD r1, r0, VV_CUE
+    JZ r1, vidz191
+    LD r1, r0, VV_entiende_b
+    SEQI r1, 1
+    JZ r1, vidz191
+    LD r1, r0, VV_entiende_f
+    JNZ r1, vidz191
+    LD r1, r0, VV_entiende_otra
+    JNZ r1, vidz191
+    CALL vid_mira
+    LI r1, 0
+    POP lr
+    RET
+vidz191:
 ; v = S[3] == 1 ? S[4] : 0;
     LD r1, r0, VV_S+3
     SEQI r1, 1
-    JZ r1, vidz190
+    JZ r1, vidz192
     LD r1, r0, VV_S+4
-    JMP vidz191
-vidz190:
+    JMP vidz193
+vidz192:
     LI r1, 0
-vidz191:
+vidz193:
     ST r1, r0, VV_entiende_v
 ; k = b << 11 | A0[2] << 9 | f << 5 | A0[6] << 1 | q; i = busca_cx(k);
     LD r1, r0, VV_entiende_b
@@ -12834,65 +13024,65 @@ vidz191:
     ST r1, r0, VV_entiende_i
 ; lej = d && d != 1 && d != 2 && d != 254 && d != 255 && d != 16 && d != 32 && d != 224 && d != 240;
     LD r1, r0, VV_entiende_d
-    JZ r1, vidz192
+    JZ r1, vidz194
     SEQI r1, 1
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 2
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 254
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 255
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 16
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 32
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 224
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LD r1, r0, VV_entiende_d
     SEQI r1, 240
-    JNZ r1, vidz192
+    JNZ r1, vidz194
     LI r1, 1
-    JMP vidz193
-vidz192:
+    JMP vidz195
+vidz194:
     LI r1, 0
-vidz193:
+vidz195:
     ST r1, r0, VV_entiende_lej
 ; if (i != 999 && d && (CR[i] & 255) && (CR[i] & 255) != d && d != DR[S[2]]) lej = 1;      /* (a cada vez otro lugar) */
     LD r1, r0, VV_entiende_i
     SEQI r1, 999
-    JNZ r1, vidz194
+    JNZ r1, vidz196
     LD r1, r0, VV_entiende_d
-    JZ r1, vidz194
+    JZ r1, vidz196
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CR
     ANDI r1, 255
-    JZ r1, vidz194
+    JZ r1, vidz196
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CR
     ANDI r1, 255
     LD r2, r0, VV_entiende_d
     SEQ r1, r2
-    JNZ r1, vidz194
+    JNZ r1, vidz196
     LD r1, r0, VV_entiende_d
     LD r2, r0, VV_S+2
     LD r2, r2, VV_DR
     SEQ r1, r2
-    JNZ r1, vidz194
+    JNZ r1, vidz196
     LI r1, 1
     ST r1, r0, VV_entiende_lej
-vidz194:
+vidz196:
 ; tap = d == 0 && !otra ? (MA[(c0 - DR[S[2]]) & 255] > 1) << 22 | (MA[(c0 + 2 * DR[S[2]]) & 255] > 1) << 23 : 0;      /* que habia atras, y dos lugares adelante */
     LD r1, r0, VV_entiende_d
-    JNZ r1, vidz195
+    JNZ r1, vidz197
     LD r1, r0, VV_entiende_otra
-    JNZ r1, vidz195
+    JNZ r1, vidz197
     LD r1, r0, VV_entiende_c0
     LD r2, r0, VV_S+2
     LD r2, r2, VV_DR
@@ -12913,29 +13103,29 @@ vidz194:
     XORI r2, 1
     SHLI r2, 23
     OR r1, r2
-    JMP vidz196
-vidz195:
+    JMP vidz198
+vidz197:
     LI r1, 0
-vidz196:
+vidz198:
     ST r1, r0, VV_entiende_tap
 ; r = (lej ? 77 : d) | g << 8 | (d ? 31 : v) << 10 | S[6] << 15 | (S[5] > A0[5] ? 1 : 0) << 19 | otra << 21;
     LD r1, r0, VV_entiende_lej
-    JZ r1, vidz197
+    JZ r1, vidz199
     LI r1, 77
-    JMP vidz198
-vidz197:
+    JMP vidz200
+vidz199:
     LD r1, r0, VV_entiende_d
-vidz198:
+vidz200:
     LD r2, r0, VV_entiende_g
     SHLI r2, 8
     OR r1, r2
     LD r2, r0, VV_entiende_d
-    JZ r2, vidz199
+    JZ r2, vidz201
     LI r2, 31
-    JMP vidz200
-vidz199:
+    JMP vidz202
+vidz201:
     LD r2, r0, VV_entiende_v
-vidz200:
+vidz202:
     SHLI r2, 10
     OR r1, r2
     LD r2, r0, VV_S+6
@@ -12944,12 +13134,12 @@ vidz200:
     LD r2, r0, VV_A0+5
     LD r3, r0, VV_S+5
     SLT r2, r3
-    JZ r2, vidz201
+    JZ r2, vidz203
     LI r2, 1
-    JMP vidz202
-vidz201:
+    JMP vidz204
+vidz203:
     LI r2, 0
-vidz202:
+vidz204:
     SHLI r2, 19
     OR r1, r2
     LD r2, r0, VV_entiende_otra
@@ -12958,33 +13148,33 @@ vidz202:
     ST r1, r0, VV_entiende_r
 ; nada = d == 0 && g == 0 && v == f && S[6] == A0[6] && S[5] <= A0[5];
     LD r1, r0, VV_entiende_d
-    JNZ r1, vidz203
+    JNZ r1, vidz205
     LD r1, r0, VV_entiende_g
-    JNZ r1, vidz203
+    JNZ r1, vidz205
     LD r1, r0, VV_entiende_v
     LD r2, r0, VV_entiende_f
     SEQ r1, r2
-    JZ r1, vidz203
+    JZ r1, vidz205
     LD r1, r0, VV_S+6
     LD r2, r0, VV_A0+6
     SEQ r1, r2
-    JZ r1, vidz203
+    JZ r1, vidz205
     LD r1, r0, VV_A0+5
     LD r2, r0, VV_S+5
     SLT r1, r2
-    JNZ r1, vidz203
+    JNZ r1, vidz205
     LI r1, 1
-    JMP vidz204
-vidz203:
+    JMP vidz206
+vidz205:
     LI r1, 0
-vidz204:
+vidz206:
     ST r1, r0, VV_entiende_nada
 ; for (i = 0; i < 8; i++) { z = S[i]; S[i] = A0[i]; A0[i] = z; }       /* (lo que esperaba, desde donde estaba) */
     ST r0, r0, VV_entiende_i
-vidz205:
+vidz207:
     LD r1, r0, VV_entiende_i
     SLTI r1, 8
-    JZ r1, vidz206
+    JZ r1, vidz208
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_S
     ST r1, r0, VV_entiende_z
@@ -12994,12 +13184,12 @@ vidz205:
     ST r1, r2, VV_S
     LD r1, r0, VV_entiende_z
     ST r1, r2, VV_A0
-vidz207:
+vidz209:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz205
-vidz206:
+    JMP vidz207
+vidz208:
 ; e = predicho(b, f, q);
     LD r1, r0, VV_entiende_b
     ST r1, r0, VV_predicho_b
@@ -13011,10 +13201,10 @@ vidz206:
     ST r1, r0, VV_entiende_e
 ; for (i = 0; i < 8; i++) { z = S[i]; S[i] = A0[i]; A0[i] = z; }
     ST r0, r0, VV_entiende_i
-vidz208:
+vidz210:
     LD r1, r0, VV_entiende_i
     SLTI r1, 8
-    JZ r1, vidz209
+    JZ r1, vidz211
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_S
     ST r1, r0, VV_entiende_z
@@ -13024,60 +13214,60 @@ vidz208:
     ST r1, r2, VV_S
     LD r1, r0, VV_entiende_z
     ST r1, r2, VV_A0
-vidz210:
+vidz212:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz208
-vidz209:
+    JMP vidz210
+vidz211:
 ; if (otra) e = e & 0x200000 ? r : e;
     LD r1, r0, VV_entiende_otra
-    JZ r1, vidz211
+    JZ r1, vidz213
     LD r1, r0, VV_entiende_e
     LIW r2, 2097152
     AND r1, r2
-    JZ r1, vidz212
+    JZ r1, vidz214
     LD r1, r0, VV_entiende_r
-    JMP vidz213
-vidz212:
+    JMP vidz215
+vidz214:
     LD r1, r0, VV_entiende_e
-vidz213:
+vidz215:
     ST r1, r0, VV_entiende_e
-vidz211:
+vidz213:
 ; if (nada && (e & 255) && (e & 255) != 77) { z = (c0 + e) & 255; if (MA[z] == 0) MA[z] = 17; }   /* (iba a un lugar que no conoce, y no pudo) */
     LD r1, r0, VV_entiende_nada
-    JZ r1, vidz214
+    JZ r1, vidz216
     LD r1, r0, VV_entiende_e
     ANDI r1, 255
-    JZ r1, vidz214
+    JZ r1, vidz216
     LD r1, r0, VV_entiende_e
     ANDI r1, 255
     SEQI r1, 77
-    JNZ r1, vidz214
+    JNZ r1, vidz216
     LD r1, r0, VV_entiende_c0
     LD r2, r0, VV_entiende_e
     ADD r1, r2
     ANDI r1, 255
     ST r1, r0, VV_entiende_z
     LD r1, r1, VV_MA
-    JNZ r1, vidz215
+    JNZ r1, vidz217
     LI r1, 17
     LD r2, r0, VV_entiende_z
     ST r1, r2, VV_MA
-vidz215:
-vidz214:
+vidz217:
+vidz216:
 ; NTO++; if (NTO > 200) { NTO = 100; NBI = NBI / 2; }
     LD r1, r0, VV_NTO
     ADDI r1, 1
     ST r1, r0, VV_NTO
     SLTI r1, 201
-    JNZ r1, vidz216
+    JNZ r1, vidz218
     LI r1, 100
     ST r1, r0, VV_NTO
     LD r1, r0, VV_NBI
     DIVI r1, 2
     ST r1, r0, VV_NBI
-vidz216:
+vidz218:
 ; i = busca_cx(k);
     LD r1, r0, VV_entiende_k
     ST r1, r0, VV_busca_cx_k
@@ -13085,7 +13275,7 @@ vidz216:
     ST r1, r0, VV_entiende_i
 ; if (lej) MJ[(c0 + DR[A0[2]]) & 255] = c + 1;
     LD r1, r0, VV_entiende_lej
-    JZ r1, vidz217
+    JZ r1, vidz219
     LD r1, r0, VV_entiende_c
     ADDI r1, 1
     LD r2, r0, VV_entiende_c0
@@ -13094,7 +13284,7 @@ vidz216:
     ADD r2, r3
     ANDI r2, 255
     ST r1, r2, VV_MJ
-vidz217:
+vidz219:
 ; mira();
     CALL vid_mira
 ; n0 = nada;
@@ -13104,9 +13294,9 @@ vidz217:
     LD r1, r0, VV_entiende_r
     LD r2, r0, VV_entiende_e
     SEQ r1, r2
-    JZ r1, vidz218
+    JZ r1, vidz220
     LD r1, r0, VV_entiende_nada
-    JNZ r1, vidz218
+    JNZ r1, vidz220
     LD r1, r0, VV_entiende_b
     MULI r1, 8
     LD r2, r0, VV_entiende_f
@@ -13131,30 +13321,30 @@ vidz217:
     ST r0, r2, VV_SU
     LD r1, r0, VV_entiende_i
     SEQI r1, 999
-    JNZ r1, vidz219
+    JNZ r1, vidz221
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CR
     SHRI r1, 24
-    JNZ r1, vidz219
+    JNZ r1, vidz221
     LD r1, r0, VV_NAC
     LD r2, r0, VV_entiende_i
     ST r1, r2, VV_CU
     LI r1, 1
     POP lr
     RET
-vidz219:
-vidz218:
+vidz221:
+vidz220:
 ; if (r == e && nada) NBI++;
     LD r1, r0, VV_entiende_r
     LD r2, r0, VV_entiende_e
     SEQ r1, r2
-    JZ r1, vidz220
+    JZ r1, vidz222
     LD r1, r0, VV_entiende_nada
-    JZ r1, vidz220
+    JZ r1, vidz222
     LD r1, r0, VV_NBI
     ADDI r1, 1
     ST r1, r0, VV_NBI
-vidz220:
+vidz222:
 ; v = b * 8 + (f >> 1);
     LD r1, r0, VV_entiende_b
     MULI r1, 8
@@ -13165,7 +13355,7 @@ vidz220:
 ; if (i != 999) {
     LD r1, r0, VV_entiende_i
     SEQI r1, 999
-    JNZ r1, vidz221
+    JNZ r1, vidz223
 ; z = CR[i]; n0 = z >> 24; z = z & 0x3FFFFF;
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CR
@@ -13178,37 +13368,37 @@ vidz220:
     ST r1, r0, VV_entiende_z
 ; nul = (z & 0x3FF) == 0 && ((z >> 15) & 15) == A0[6] && ((z >> 10) & 31) == f && (z >> 19 & 1) == 0 && z >> 21 == 0;      /* (lo que sabia: no hacia nada) */
     ANDI r1, 1023
-    JNZ r1, vidz222
+    JNZ r1, vidz224
     LD r1, r0, VV_entiende_z
     SHRI r1, 15
     ANDI r1, 15
     LD r2, r0, VV_A0+6
     SEQ r1, r2
-    JZ r1, vidz222
+    JZ r1, vidz224
     LD r1, r0, VV_entiende_z
     SHRI r1, 10
     ANDI r1, 31
     LD r2, r0, VV_entiende_f
     SEQ r1, r2
-    JZ r1, vidz222
+    JZ r1, vidz224
     LD r1, r0, VV_entiende_z
     SHRI r1, 19
     ANDI r1, 1
-    JNZ r1, vidz222
+    JNZ r1, vidz224
     LD r1, r0, VV_entiende_z
     SHRI r1, 21
-    JNZ r1, vidz222
+    JNZ r1, vidz224
     LI r1, 1
-    JMP vidz223
-vidz222:
+    JMP vidz225
+vidz224:
     LI r1, 0
-vidz223:
+vidz225:
     ST r1, r0, VV_entiende_nul
 ; if (nada && !nul) {              /* hacia algo, y esta vez nada: de nuevo, a ver ; si se repite, es asi */
     LD r1, r0, VV_entiende_nada
-    JZ r1, vidz224
+    JZ r1, vidz226
     LD r1, r0, VV_entiende_nul
-    JNZ r1, vidz224
+    JNZ r1, vidz226
 ; n0++; CR[i] = CR[i] + 0x1000000;
     LD r1, r0, VV_entiende_n0
     ADDI r1, 1
@@ -13222,52 +13412,52 @@ vidz223:
 ; if (n0 < (FAL ? 3 : 2)) { REI = b; return 0; }
     LD r1, r0, VV_entiende_n0
     LD r2, r0, VV_FAL
-    JZ r2, vidz226
+    JZ r2, vidz228
     LI r2, 3
-    JMP vidz227
-vidz226:
+    JMP vidz229
+vidz228:
     LI r2, 2
-vidz227:
+vidz229:
     SLT r1, r2
-    JZ r1, vidz225
+    JZ r1, vidz227
     LD r1, r0, VV_entiende_b
     ST r1, r0, VV_REI
     LI r1, 0
     POP lr
     RET
-vidz225:
-    JMP vidz228
-vidz224:
+vidz227:
+    JMP vidz230
+vidz226:
 ; } else if (nada) n0 = n0 < 15 ? n0 + 1 : 15;
     LD r1, r0, VV_entiende_nada
-    JZ r1, vidz229
+    JZ r1, vidz231
     LD r1, r0, VV_entiende_n0
     SLTI r1, 15
-    JZ r1, vidz230
+    JZ r1, vidz232
     LD r1, r0, VV_entiende_n0
     ADDI r1, 1
-    JMP vidz231
-vidz230:
+    JMP vidz233
+vidz232:
     LI r1, 15
-vidz231:
+vidz233:
     ST r1, r0, VV_entiende_n0
-    JMP vidz232
-vidz229:
+    JMP vidz234
+vidz231:
 ; else {
 ; if (n0 && (nul ? n0 < 4 : z == r) && (r & 255) != ((256 - DR[S[2]]) & 255) && (r & 255) != ((2 * DR[S[2]]) & 255)) FAL++;     /* (habia fallado) */
     LD r1, r0, VV_entiende_n0
-    JZ r1, vidz233
+    JZ r1, vidz235
     LD r1, r0, VV_entiende_nul
-    JZ r1, vidz234
+    JZ r1, vidz236
     LD r1, r0, VV_entiende_n0
     SLTI r1, 4
-    JMP vidz235
-vidz234:
+    JMP vidz237
+vidz236:
     LD r1, r0, VV_entiende_z
     LD r2, r0, VV_entiende_r
     SEQ r1, r2
-vidz235:
-    JZ r1, vidz233
+vidz237:
+    JZ r1, vidz235
     LD r1, r0, VV_entiende_r
     ANDI r1, 255
     LI r2, 256
@@ -13276,7 +13466,7 @@ vidz235:
     SUB r2, r3
     ANDI r2, 255
     SEQ r1, r2
-    JNZ r1, vidz233
+    JNZ r1, vidz235
     LD r1, r0, VV_entiende_r
     ANDI r1, 255
     LD r2, r0, VV_S+2
@@ -13284,18 +13474,18 @@ vidz235:
     MULI r2, 2
     ANDI r2, 255
     SEQ r1, r2
-    JNZ r1, vidz233
+    JNZ r1, vidz235
     LD r1, r0, VV_FAL
     ADDI r1, 1
     ST r1, r0, VV_FAL
-vidz233:
+vidz235:
 ; if (!nul && z != r) {
     LD r1, r0, VV_entiende_nul
-    JNZ r1, vidz236
+    JNZ r1, vidz238
     LD r1, r0, VV_entiende_z
     LD r2, r0, VV_entiende_r
     SEQ r1, r2
-    JNZ r1, vidz236
+    JNZ r1, vidz238
 ; SU[b]++; z = (z >> 15) & 15; if (z && z != A0[6]) { OT[NOT & 15] = b << 12 | f << 8 | A0[6] << 4 | z; NOT++; }
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_SU
@@ -13306,10 +13496,10 @@ vidz233:
     SHRI r1, 15
     ANDI r1, 15
     ST r1, r0, VV_entiende_z
-    JZ r1, vidz237
+    JZ r1, vidz239
     LD r2, r0, VV_A0+6
     SEQ r1, r2
-    JNZ r1, vidz237
+    JNZ r1, vidz239
     LD r1, r0, VV_entiende_b
     SHLI r1, 12
     LD r2, r0, VV_entiende_f
@@ -13326,12 +13516,18 @@ vidz233:
     LD r1, r0, VV_NOT
     ADDI r1, 1
     ST r1, r0, VV_NOT
-vidz237:
-; if (SU[b] >= 2) { olvida(b); i = 999; NSA = NAC; }
+vidz239:
+; if (SU[b] >= 2 && !(CUE && b < 4)) { olvida(b); i = 999; NSA = NAC; }
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_SU
     SLTI r1, 2
-    JNZ r1, vidz238
+    JNZ r1, vidz240
+    LD r1, r0, VV_CUE
+    JZ r1, vidz241
+    LD r1, r0, VV_entiende_b
+    SLTI r1, 4
+    JNZ r1, vidz240
+vidz241:
     LD r1, r0, VV_entiende_b
     ST r1, r0, VV_olvida_b
     CALL vid_olvida
@@ -13339,70 +13535,112 @@ vidz237:
     ST r1, r0, VV_entiende_i
     LD r1, r0, VV_NAC
     ST r1, r0, VV_NSA
+vidz240:
 vidz238:
-vidz236:
 ; n0 = 0;
     ST r0, r0, VV_entiende_n0
-vidz232:
-vidz228:
-vidz221:
+vidz234:
+vidz230:
+vidz223:
 ; if (i == 999) {
     LD r1, r0, VV_entiende_i
     SEQI r1, 999
-    JZ r1, vidz239
-; if (NCX == 448) {                /* lleno: se va lo mas viejo que no cambio nada */
+    JZ r1, vidz242
+; if (NCX == 448) {                /* lleno: se va lo mas viejo ; primero lo que no cambio nada, y de lo que le paso mirando para varios lados, lo repetido */
     LD r1, r0, VV_NCX
     SEQI r1, 448
-    JZ r1, vidz240
+    JZ r1, vidz243
 ; z = 0; v = 0;
     ST r0, r0, VV_entiende_z
     ST r0, r0, VV_entiende_v
-; for (i = 0; i < NCX; i++) { d = NAC - CU[i]; if (((CR[i] >> 15) & 15) == ((CX[i] >> 1) & 15) && (CR[i] >> 19) == 0) d = d + 100000; if (d >= v) { v = d; z = i; } }
-    ST r0, r0, VV_entiende_i
-vidz241:
+; for (i = CUE ? 12 : 0; i < NCX; i++) {
+    LD r1, r0, VV_CUE
+    JZ r1, vidz244
+    LI r1, 12
+    JMP vidz245
+vidz244:
+    LI r1, 0
+vidz245:
+    ST r1, r0, VV_entiende_i
+vidz246:
     LD r1, r0, VV_entiende_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz242
+    JZ r1, vidz247
+; d = NAC - CU[i]; if (d > 99999) d = 99999;
     LD r1, r0, VV_NAC
     LD r2, r0, VV_entiende_i
     LD r2, r2, VV_CU
     SUB r1, r2
     ST r1, r0, VV_entiende_d
+    LIW r1, 99999
+    LD r2, r0, VV_entiende_d
+    SLT r1, r2
+    JZ r1, vidz249
+    LIW r1, 99999
+    ST r1, r0, VV_entiende_d
+vidz249:
+; if (!efecto(i) && (CR[i] & 255) != 77) d = d + 100000;
+    LD r1, r0, VV_entiende_i
+    ST r1, r0, VV_efecto_i
+    CALL vid_efecto
+    JNZ r1, vidz250
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CR
-    SHRI r1, 15
-    ANDI r1, 15
-    LD r2, r0, VV_entiende_i
-    LD r2, r2, VV_CX
-    SHRI r2, 1
-    ANDI r2, 15
-    SEQ r1, r2
-    JZ r1, vidz244
-    LD r1, r0, VV_entiende_i
-    LD r1, r1, VV_CR
-    SHRI r1, 19
-    JNZ r1, vidz244
+    ANDI r1, 255
+    SEQI r1, 77
+    JNZ r1, vidz250
     LD r1, r0, VV_entiende_d
     LIW r2, 100000
     ADD r1, r2
     ST r1, r0, VV_entiende_d
-vidz244:
+vidz250:
+; for (g = 0; g < NCX; g++) if (((CX[g] ^ CX[i]) & 0xF9FF) == 0 && g != i) { d = d + 200000; break; }
+    ST r0, r0, VV_entiende_g
+vidz251:
+    LD r1, r0, VV_entiende_g
+    LD r2, r0, VV_NCX
+    SLT r1, r2
+    JZ r1, vidz252
+    LD r1, r0, VV_entiende_g
+    LD r1, r1, VV_CX
+    LD r2, r0, VV_entiende_i
+    LD r2, r2, VV_CX
+    XOR r1, r2
+    ANDI r1, 63999
+    JNZ r1, vidz254
+    LD r1, r0, VV_entiende_g
+    LD r2, r0, VV_entiende_i
+    SEQ r1, r2
+    JNZ r1, vidz254
+    LD r1, r0, VV_entiende_d
+    LIW r2, 200000
+    ADD r1, r2
+    ST r1, r0, VV_entiende_d
+    JMP vidz252
+vidz254:
+vidz253:
+    LD r1, r0, VV_entiende_g
+    ADDI r1, 1
+    ST r1, r0, VV_entiende_g
+    JMP vidz251
+vidz252:
+; if (d >= v) { v = d; z = i; }
     LD r1, r0, VV_entiende_d
     LD r2, r0, VV_entiende_v
     SLT r1, r2
-    JNZ r1, vidz245
+    JNZ r1, vidz255
     LD r1, r0, VV_entiende_d
     ST r1, r0, VV_entiende_v
     LD r1, r0, VV_entiende_i
     ST r1, r0, VV_entiende_z
-vidz245:
-vidz243:
+vidz255:
+vidz248:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz241
-vidz242:
+    JMP vidz246
+vidz247:
 ; NCX--; CX[z] = CX[NCX]; CR[z] = CR[NCX]; CU[z] = CU[NCX];
     LD r1, r0, VV_NCX
     ADDI r1, -1
@@ -13416,7 +13654,7 @@ vidz242:
     LD r1, r0, VV_NCX
     LD r1, r1, VV_CU
     ST r1, r2, VV_CU
-vidz240:
+vidz243:
 ; i = NCX; NCX++; CX[i] = k; US[b] = US[b] ? US[b] : 1;
     LD r1, r0, VV_NCX
     ST r1, r0, VV_entiende_i
@@ -13428,16 +13666,16 @@ vidz240:
     ST r1, r2, VV_CX
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_US
-    JZ r1, vidz246
+    JZ r1, vidz256
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_US
-    JMP vidz247
-vidz246:
+    JMP vidz257
+vidz256:
     LI r1, 1
-vidz247:
+vidz257:
     LD r2, r0, VV_entiende_b
     ST r1, r2, VV_US
-vidz239:
+vidz242:
 ; v = b * 8 + (f >> 1); if (!nada || !FAL || n0 > 1 || f == 0) PR[v] = PR[v] | 1 << ((f & 1) * 16 + A0[6]);
     LD r1, r0, VV_entiende_b
     MULI r1, 8
@@ -13446,15 +13684,15 @@ vidz239:
     ADD r1, r2
     ST r1, r0, VV_entiende_v
     LD r1, r0, VV_entiende_nada
-    JZ r1, vidz249
+    JZ r1, vidz259
     LD r1, r0, VV_FAL
-    JZ r1, vidz249
+    JZ r1, vidz259
     LD r1, r0, VV_entiende_n0
     SLTI r1, 2
-    JZ r1, vidz249
+    JZ r1, vidz259
     LD r1, r0, VV_entiende_f
-    JNZ r1, vidz248
-vidz249:
+    JNZ r1, vidz258
+vidz259:
     LD r1, r0, VV_entiende_v
     LD r1, r1, VV_PR
     LI r2, 1
@@ -13467,7 +13705,7 @@ vidz249:
     OR r1, r2
     LD r2, r0, VV_entiende_v
     ST r1, r2, VV_PR
-vidz248:
+vidz258:
 ; CR[i] = r | tap | n0 << 24; CU[i] = NAC;
     LD r1, r0, VV_entiende_r
     LD r2, r0, VV_entiende_tap
@@ -13483,17 +13721,17 @@ vidz248:
     LD r1, r0, VV_entiende_i
     ST r1, r0, VV_efecto_i
     CALL vid_efecto
-    JZ r1, vidz250
+    JZ r1, vidz260
     LD r1, r0, VV_entiende_f
     LD r1, r1, VV_HV
     LD r2, r0, VV_A0+6
     SHR r1, r2
     ANDI r1, 1
-    JNZ r1, vidz251
+    JNZ r1, vidz261
     LD r1, r0, VV_NAC
     ST r1, r0, VV_NSB
     LD r1, r0, VV_entiende_otra
-    JNZ r1, vidz252
+    JNZ r1, vidz262
     LI r1, 3
     ST r1, r0, VV_nota_n
     LD r1, r0, VV_entiende_b
@@ -13503,8 +13741,8 @@ vidz248:
     LD r1, r0, VV_A0+6
     ST r1, r0, VV_nota_w
     CALL vid_nota
-vidz252:
-vidz251:
+vidz262:
+vidz261:
     LD r1, r0, VV_entiende_f
     LD r1, r1, VV_HV
     LI r2, 1
@@ -13513,62 +13751,68 @@ vidz251:
     OR r1, r2
     LD r2, r0, VV_entiende_f
     ST r1, r2, VV_HV
-vidz250:
+vidz260:
 ; if (r != e) {
     LD r1, r0, VV_entiende_r
     LD r2, r0, VV_entiende_e
     SEQ r1, r2
-    JNZ r1, vidz253
-; if (US[b] > 15) {
+    JNZ r1, vidz263
+; if (US[b] > 15 && !(CUE && b < 4)) {
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_US
     SLTI r1, 16
-    JNZ r1, vidz254
+    JNZ r1, vidz264
+    LD r1, r0, VV_CUE
+    JZ r1, vidz265
+    LD r1, r0, VV_entiende_b
+    SLTI r1, 4
+    JNZ r1, vidz264
+vidz265:
 ; if (!T0[b]) T0[b] = NAC;
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_T0
-    JNZ r1, vidz255
+    JNZ r1, vidz266
     LD r1, r0, VV_NAC
     LD r2, r0, VV_entiende_b
     ST r1, r2, VV_T0
-vidz255:
+vidz266:
 ; v = 0;
     ST r0, r0, VV_entiende_v
 ; for (i = 0; i < NCX; i++) if ((CX[i] >> 11) == b && CU[i] >= T0[b]) v++;
     ST r0, r0, VV_entiende_i
-vidz256:
+vidz267:
     LD r1, r0, VV_entiende_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz257
+    JZ r1, vidz268
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CX
     SHRI r1, 11
     LD r2, r0, VV_entiende_b
     SEQ r1, r2
-    JZ r1, vidz259
+    JZ r1, vidz270
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CU
     LD r2, r2, VV_T0
     SLT r1, r2
-    JNZ r1, vidz259
+    JNZ r1, vidz270
     LD r1, r0, VV_entiende_v
     ADDI r1, 1
     ST r1, r0, VV_entiende_v
-vidz259:
-vidz258:
+vidz270:
+vidz269:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz256
-vidz257:
+    JMP vidz267
+vidz268:
 ; z = v < 2 ? 9999 : cuesta(b, 0, T0[b]) + cuesta(b, T0[b], 0xFFFFFFFF) + 3;
     LD r1, r0, VV_entiende_v
     SLTI r1, 2
-    JZ r1, vidz260
+    JZ r1, vidz271
     LI r1, 9999
-    JMP vidz261
-vidz260:
+    JMP vidz272
+vidz271:
     LD r1, r0, VV_entiende_b
     ST r1, r0, VV_cuesta_b
     ST r0, r0, VV_cuesta_d
@@ -13589,7 +13833,7 @@ vidz260:
     POP r1
     ADD r1, r2
     ADDI r1, 3
-vidz261:
+vidz272:
     ST r1, r0, VV_entiende_z
 ; if (z < cuesta(b, 0, 0xFFFFFFFF)) {        /* es mas corto decir que cambio: lo de antes no vale */
     PUSH r1
@@ -13602,28 +13846,28 @@ vidz261:
     MOV r2, r1
     POP r1
     SLT r1, r2
-    JZ r1, vidz262
+    JZ r1, vidz273
 ; v = 0;
     ST r0, r0, VV_entiende_v
 ; for (i = 0; i < NCX; i++) if ((CX[i] >> 11) != b || CU[i] >= T0[b]) { CX[v] = CX[i]; CR[v] = CR[i]; CU[v] = CU[i]; v++; }
     ST r0, r0, VV_entiende_i
-vidz263:
+vidz274:
     LD r1, r0, VV_entiende_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz264
+    JZ r1, vidz275
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CX
     SHRI r1, 11
     LD r2, r0, VV_entiende_b
     SEQ r1, r2
-    JZ r1, vidz267
+    JZ r1, vidz278
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CU
     LD r2, r2, VV_T0
     SLT r1, r2
-    JNZ r1, vidz266
-vidz267:
+    JNZ r1, vidz277
+vidz278:
     LD r1, r0, VV_entiende_i
     LD r1, r1, VV_CX
     LD r2, r0, VV_entiende_v
@@ -13637,13 +13881,13 @@ vidz267:
     LD r1, r0, VV_entiende_v
     ADDI r1, 1
     ST r1, r0, VV_entiende_v
-vidz266:
-vidz265:
+vidz277:
+vidz276:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz263
-vidz264:
+    JMP vidz274
+vidz275:
 ; NCX = v; z = b * 8; for (i = 0; i < 8; i++) PR[z + i] = 0;
     LD r1, r0, VV_entiende_v
     ST r1, r0, VV_NCX
@@ -13651,20 +13895,20 @@ vidz264:
     MULI r1, 8
     ST r1, r0, VV_entiende_z
     ST r0, r0, VV_entiende_i
-vidz268:
+vidz279:
     LD r1, r0, VV_entiende_i
     SLTI r1, 8
-    JZ r1, vidz269
+    JZ r1, vidz280
     LD r2, r0, VV_entiende_z
     LD r3, r0, VV_entiende_i
     ADD r2, r3
     ST r0, r2, VV_PR
-vidz270:
+vidz281:
     LD r1, r0, VV_entiende_i
     ADDI r1, 1
     ST r1, r0, VV_entiende_i
-    JMP vidz268
-vidz269:
+    JMP vidz279
+vidz280:
 ; US[b] = 2; SU[b] = 0; T0[b] = 0; aprende_todo(b); nota(1, b, 0, 0);
     LI r1, 2
     LD r2, r0, VV_entiende_b
@@ -13681,36 +13925,36 @@ vidz269:
     ST r0, r0, VV_nota_v
     ST r0, r0, VV_nota_w
     CALL vid_nota
-vidz262:
-    JMP vidz271
-vidz254:
+vidz273:
+    JMP vidz282
+vidz264:
 ; } else aprende_todo(b);
     LD r1, r0, VV_entiende_b
     ST r1, r0, VV_aprende_todo_b
     CALL vid_aprende_todo
-vidz271:
+vidz282:
 ; if (!nada) NSA = NAC;
     LD r1, r0, VV_entiende_nada
-    JNZ r1, vidz272
+    JNZ r1, vidz283
     LD r1, r0, VV_NAC
     ST r1, r0, VV_NSA
-vidz272:
-    JMP vidz273
-vidz253:
+vidz283:
+    JMP vidz284
+vidz263:
 ; } else if (T0[b] && NAC > T0[b] + 60) T0[b] = 0;
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_T0
-    JZ r1, vidz274
+    JZ r1, vidz285
     LD r1, r0, VV_entiende_b
     LD r1, r1, VV_T0
     ADDI r1, 60
     LD r2, r0, VV_NAC
     SLT r1, r2
-    JZ r1, vidz274
+    JZ r1, vidz285
     LD r2, r0, VV_entiende_b
     ST r0, r2, VV_T0
-vidz274:
-vidz273:
+vidz285:
+vidz284:
 ; return r == e;
     LD r1, r0, VV_entiende_r
     LD r2, r0, VV_entiende_e
@@ -13725,16 +13969,16 @@ vid_prepara:
 ; for (b = 1; b <= NB; b++) for (h = 0; h < 4; h++) {
     LI r1, 1
     ST r1, r0, VV_prepara_b
-vidz276:
+vidz287:
     LD r1, r0, VV_NB
     LD r2, r0, VV_prepara_b
     SLT r1, r2
-    JNZ r1, vidz277
+    JNZ r1, vidz288
     ST r0, r0, VV_prepara_h
-vidz279:
+vidz290:
     LD r1, r0, VV_prepara_h
     SLTI r1, 4
-    JZ r1, vidz280
+    JZ r1, vidz291
 ; e = ley(b, 1, h << 9 | l << 1); PG[b * 4 + h] = e == 0 ? h : e < 0x200 ? (h + e) & 3 : e & 3;
     LD r1, r0, VV_prepara_b
     ST r1, r0, VV_ley_b
@@ -13748,23 +13992,23 @@ vidz279:
     ST r1, r0, VV_ley_ct
     CALL vid_ley
     ST r1, r0, VV_prepara_e
-    JNZ r1, vidz282
+    JNZ r1, vidz293
     LD r1, r0, VV_prepara_h
-    JMP vidz283
-vidz282:
+    JMP vidz294
+vidz293:
     LD r1, r0, VV_prepara_e
     SLTI r1, 512
-    JZ r1, vidz284
+    JZ r1, vidz295
     LD r1, r0, VV_prepara_h
     LD r2, r0, VV_prepara_e
     ADD r1, r2
     ANDI r1, 3
-    JMP vidz285
-vidz284:
+    JMP vidz296
+vidz295:
     LD r1, r0, VV_prepara_e
     ANDI r1, 3
-vidz285:
-vidz283:
+vidz296:
+vidz294:
     LD r2, r0, VV_prepara_b
     MULI r2, 4
     LD r3, r0, VV_prepara_h
@@ -13777,51 +14021,68 @@ vidz283:
     SHLI r2, 5
     OR r1, r2
     ST r1, r0, VV_prepara_i
-; for (f = 0; f < 32; f++) PM[i + f] = ley(b, 0, h << 9 | (f >> 1) << 5 | l << 1 | (f & 1));
+; for (f = 0; f < 32; f = f + 2) { e = ley(b, 0, h << 9 | f << 4 | l << 1); PM[(i + f) >> 1] = e | ley(b, 0, h << 9 | f << 4 | l << 1 | 1) << 16; }
     ST r0, r0, VV_prepara_f
-vidz286:
+vidz297:
     LD r1, r0, VV_prepara_f
     SLTI r1, 32
-    JZ r1, vidz287
+    JZ r1, vidz298
     LD r1, r0, VV_prepara_b
     ST r1, r0, VV_ley_b
     ST r0, r0, VV_ley_a
     LD r1, r0, VV_prepara_h
     SHLI r1, 9
     LD r2, r0, VV_prepara_f
-    SHRI r2, 1
-    SHLI r2, 5
+    SHLI r2, 4
     OR r1, r2
     LD r2, r0, VV_prepara_l
     SHLI r2, 1
     OR r1, r2
-    LD r2, r0, VV_prepara_f
-    ANDI r2, 1
-    OR r1, r2
     ST r1, r0, VV_ley_ct
     CALL vid_ley
+    ST r1, r0, VV_prepara_e
+    PUSH r1
+    LD r1, r0, VV_prepara_b
+    ST r1, r0, VV_ley_b
+    ST r0, r0, VV_ley_a
+    LD r1, r0, VV_prepara_h
+    SHLI r1, 9
+    LD r2, r0, VV_prepara_f
+    SHLI r2, 4
+    OR r1, r2
+    LD r2, r0, VV_prepara_l
+    SHLI r2, 1
+    OR r1, r2
+    ORI r1, 1
+    ST r1, r0, VV_ley_ct
+    CALL vid_ley
+    SHLI r1, 16
+    MOV r2, r1
+    POP r1
+    OR r1, r2
     LD r2, r0, VV_prepara_i
     LD r3, r0, VV_prepara_f
     ADD r2, r3
+    SHRI r2, 1
     ST r1, r2, VV_PM
-vidz288:
+vidz299:
     LD r1, r0, VV_prepara_f
-    ADDI r1, 1
+    ADDI r1, 2
     ST r1, r0, VV_prepara_f
-    JMP vidz286
-vidz287:
-vidz281:
+    JMP vidz297
+vidz298:
+vidz292:
     LD r1, r0, VV_prepara_h
     ADDI r1, 1
     ST r1, r0, VV_prepara_h
-    JMP vidz279
-vidz280:
-vidz278:
+    JMP vidz290
+vidz291:
+vidz289:
     LD r1, r0, VV_prepara_b
     ADDI r1, 1
     ST r1, r0, VV_prepara_b
-    JMP vidz276
-vidz277:
+    JMP vidz287
+vidz288:
     POP lr
     RET
 
@@ -13831,18 +14092,18 @@ vid_recorre:
 ; W i, j, p, c, h, b, n, f, h2, e, c2, d;
 ; for (i = 0; i < 1024; i++) DI[i] = 0;
     ST r0, r0, VV_recorre_i
-vidz290:
+vidz301:
     LD r1, r0, VV_recorre_i
     SLTI r1, 1024
-    JZ r1, vidz291
+    JZ r1, vidz302
     LD r2, r0, VV_recorre_i
     ST r0, r2, VV_DI
-vidz292:
+vidz303:
     LD r1, r0, VV_recorre_i
     ADDI r1, 1
     ST r1, r0, VV_recorre_i
-    JMP vidz290
-vidz291:
+    JMP vidz301
+vidz302:
 ; NJ = 0;
     ST r0, r0, VV_NJ
 ; prepara(S[6]);
@@ -13869,13 +14130,13 @@ vidz291:
 ; j = 0;
     ST r0, r0, VV_recorre_j
 ; while (1) {
-vidz293:
+vidz304:
 ; while (i < NCO) {
-vidz295:
+vidz306:
     LD r1, r0, VV_recorre_i
     LD r2, r0, VV_NCO
     SLT r1, r2
-    JZ r1, vidz296
+    JZ r1, vidz307
 ; p = CO[i]; i++; c = p >> 2; h = p & 3;
     LD r1, r0, VV_recorre_i
     LD r1, r1, VV_CO
@@ -13892,11 +14153,11 @@ vidz295:
 ; for (b = 1; b <= NB; b++) {
     LI r1, 1
     ST r1, r0, VV_recorre_b
-vidz297:
+vidz308:
     LD r1, r0, VV_NB
     LD r2, r0, VV_recorre_b
     SLT r1, r2
-    JNZ r1, vidz298
+    JNZ r1, vidz309
 ; h2 = PG[b * 4 + h]; d = DR[h2]; n = MA[(c + d) & 255]; c2 = c;
     LD r1, r0, VV_recorre_b
     MULI r1, 4
@@ -13916,9 +14177,9 @@ vidz297:
     ST r1, r0, VV_recorre_c2
 ; if (n && n < 17) {
     LD r1, r0, VV_recorre_n
-    JZ r1, vidz300
+    JZ r1, vidz311
     SLTI r1, 17
-    JZ r1, vidz300
+    JZ r1, vidz311
 ; f = (n - 1) * 2;
     LD r1, r0, VV_recorre_n
     ADDI r1, -1
@@ -13927,93 +14188,99 @@ vidz297:
 ; if (n == 1) { if (MA[(c + d + d) & 255] > 1) f = 1; }
     LD r1, r0, VV_recorre_n
     SEQI r1, 1
-    JZ r1, vidz301
+    JZ r1, vidz312
     LD r1, r0, VV_recorre_c
     ADD r1, r2
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_MA
     SLTI r1, 2
-    JNZ r1, vidz302
+    JNZ r1, vidz313
     LI r1, 1
     ST r1, r0, VV_recorre_f
-vidz302:
-vidz301:
-; e = PM[b << 7 | h2 << 5 | f];
+vidz313:
+vidz312:
+; e = PM[b << 6 | h2 << 4 | f >> 1] >> ((f & 1) * 16) & 0xFFFF;
     LD r1, r0, VV_recorre_b
-    SHLI r1, 7
+    SHLI r1, 6
     LD r2, r0, VV_recorre_h2
-    SHLI r2, 5
+    SHLI r2, 4
     OR r1, r2
     LD r2, r0, VV_recorre_f
+    SHRI r2, 1
     OR r1, r2
     LD r1, r1, VV_PM
+    LD r2, r0, VV_recorre_f
+    ANDI r2, 1
+    MULI r2, 16
+    SHR r1, r2
+    ANDI r1, 65535
     ST r1, r0, VV_recorre_e
 ; if (e) {
-    JZ r1, vidz303
+    JZ r1, vidz314
 ; if (e == 0x101) c2 = c + d; else if (e == 0x102) c2 = c + d + d; else if (e == 0x10F) c2 = c - d;
     SEQI r1, 257
-    JZ r1, vidz304
+    JZ r1, vidz315
     LD r1, r0, VV_recorre_c
     LD r2, r0, VV_recorre_d
     ADD r1, r2
     ST r1, r0, VV_recorre_c2
-    JMP vidz305
-vidz304:
+    JMP vidz316
+vidz315:
     LD r1, r0, VV_recorre_e
     SEQI r1, 258
-    JZ r1, vidz306
+    JZ r1, vidz317
     LD r1, r0, VV_recorre_c
     LD r2, r0, VV_recorre_d
     ADD r1, r2
     ADD r1, r2
     ST r1, r0, VV_recorre_c2
-    JMP vidz307
-vidz306:
+    JMP vidz318
+vidz317:
     LD r1, r0, VV_recorre_e
     SEQI r1, 271
-    JZ r1, vidz308
+    JZ r1, vidz319
     LD r1, r0, VV_recorre_c
     LD r2, r0, VV_recorre_d
     SUB r1, r2
     ST r1, r0, VV_recorre_c2
-    JMP vidz309
-vidz308:
+    JMP vidz320
+vidz319:
 ; else if (e == 0x3FF) { c2 = MJ[(c + d) & 255]; if (c2 == 0) { if (!NJ) { NJ = p + 1; NJB = b; } continue; } c2--; }
     LD r1, r0, VV_recorre_e
     SEQI r1, 1023
-    JZ r1, vidz310
+    JZ r1, vidz321
     LD r1, r0, VV_recorre_c
     LD r2, r0, VV_recorre_d
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_MJ
     ST r1, r0, VV_recorre_c2
-    JNZ r1, vidz311
+    JNZ r1, vidz322
     LD r1, r0, VV_NJ
-    JNZ r1, vidz312
+    JNZ r1, vidz323
     LD r1, r0, VV_recorre_p
     ADDI r1, 1
     ST r1, r0, VV_NJ
     LD r1, r0, VV_recorre_b
     ST r1, r0, VV_NJB
-vidz312:
-    JMP vidz299
-vidz311:
+vidz323:
+    JMP vidz310
+vidz322:
     LD r1, r0, VV_recorre_c2
     ADDI r1, -1
     ST r1, r0, VV_recorre_c2
-    JMP vidz313
-vidz310:
+    JMP vidz324
+vidz321:
 ; else c2 = c + e;
     LD r1, r0, VV_recorre_c
     LD r2, r0, VV_recorre_e
     ADD r1, r2
     ST r1, r0, VV_recorre_c2
-vidz313:
-vidz309:
-vidz307:
-vidz305:
+vidz324:
+vidz320:
+vidz318:
+vidz316:
 ; c2 = c2 & 255;
     LD r1, r0, VV_recorre_c2
     ANDI r1, 255
@@ -14021,29 +14288,29 @@ vidz305:
 ; if (e != 0x101 && MA[c2] != 1) { if (!NJ && MA[c2] == 0 && e != 0x10F) { NJ = p + 1; NJB = b; } continue; }
     LD r1, r0, VV_recorre_e
     SEQI r1, 257
-    JNZ r1, vidz314
+    JNZ r1, vidz325
     LD r1, r0, VV_recorre_c2
     LD r1, r1, VV_MA
     SEQI r1, 1
-    JNZ r1, vidz314
+    JNZ r1, vidz325
     LD r1, r0, VV_NJ
-    JNZ r1, vidz315
+    JNZ r1, vidz326
     LD r1, r0, VV_recorre_c2
     LD r1, r1, VV_MA
-    JNZ r1, vidz315
+    JNZ r1, vidz326
     LD r1, r0, VV_recorre_e
     SEQI r1, 271
-    JNZ r1, vidz315
+    JNZ r1, vidz326
     LD r1, r0, VV_recorre_p
     ADDI r1, 1
     ST r1, r0, VV_NJ
     LD r1, r0, VV_recorre_b
     ST r1, r0, VV_NJB
-vidz315:
-    JMP vidz299
+vidz326:
+    JMP vidz310
+vidz325:
 vidz314:
-vidz303:
-vidz300:
+vidz311:
 ; n = c2 * 4 + h2;
     LD r1, r0, VV_recorre_c2
     MULI r1, 4
@@ -14052,7 +14319,7 @@ vidz300:
     ST r1, r0, VV_recorre_n
 ; if (DI[n] == 0) { DI[n] = DI[p] + 1; DE[n] = p << 4 | b; CO[NCO] = n; NCO++; }
     LD r1, r1, VV_DI
-    JNZ r1, vidz316
+    JNZ r1, vidz327
     LD r1, r0, VV_recorre_p
     LD r1, r1, VV_DI
     ADDI r1, 1
@@ -14070,30 +14337,30 @@ vidz300:
     LD r1, r0, VV_NCO
     ADDI r1, 1
     ST r1, r0, VV_NCO
-vidz316:
-vidz299:
+vidz327:
+vidz310:
     LD r1, r0, VV_recorre_b
     ADDI r1, 1
     ST r1, r0, VV_recorre_b
-    JMP vidz297
-vidz298:
-    JMP vidz295
-vidz296:
+    JMP vidz308
+vidz309:
+    JMP vidz306
+vidz307:
 ; if (!atr) return;
     LD r1, r0, VV_recorre_atr
-    JNZ r1, vidz317
+    JNZ r1, vidz328
     POP lr
     RET
-vidz317:
+vidz328:
 ; b = NCO;           /* (ya no llega a ningun lado mas: ¿que puede sacar del medio?) */
     LD r1, r0, VV_NCO
     ST r1, r0, VV_recorre_b
 ; while (j < b) {
-vidz318:
+vidz329:
     LD r1, r0, VV_recorre_j
     LD r2, r0, VV_recorre_b
     SLT r1, r2
-    JZ r1, vidz319
+    JZ r1, vidz330
 ; p = CO[j]; j++; c = ((p >> 2) + DR[p & 3]) & 255; n = MA[c];
     LD r1, r0, VV_recorre_j
     LD r1, r1, VV_CO
@@ -14113,14 +14380,14 @@ vidz318:
     ST r1, r0, VV_recorre_n
 ; if (n < 2) continue;
     SLTI r1, 2
-    JNZ r1, vidz318
+    JNZ r1, vidz329
 ; if (n < 17 && QU[n - 1]) { n = c * 4 + (p & 3); if (DI[n] == 0) { DI[n] = DI[p] + 12; DE[n] = p << 4 | 15; CO[NCO] = n; NCO++; } }
     LD r1, r0, VV_recorre_n
     SLTI r1, 17
-    JZ r1, vidz321
+    JZ r1, vidz332
     LD r1, r0, VV_recorre_n
     LD r1, r1, VV_QU-1
-    JZ r1, vidz321
+    JZ r1, vidz332
     LD r1, r0, VV_recorre_c
     MULI r1, 4
     LD r2, r0, VV_recorre_p
@@ -14128,7 +14395,7 @@ vidz318:
     ADD r1, r2
     ST r1, r0, VV_recorre_n
     LD r1, r1, VV_DI
-    JNZ r1, vidz322
+    JNZ r1, vidz333
     LD r1, r0, VV_recorre_p
     LD r1, r1, VV_DI
     ADDI r1, 12
@@ -14144,20 +14411,20 @@ vidz318:
     LD r1, r0, VV_NCO
     ADDI r1, 1
     ST r1, r0, VV_NCO
-vidz322:
-vidz321:
-    JMP vidz318
-vidz319:
+vidz333:
+vidz332:
+    JMP vidz329
+vidz330:
 ; if (b == NCO) return;
     LD r1, r0, VV_recorre_b
     LD r2, r0, VV_NCO
     SEQ r1, r2
-    JZ r1, vidz323
+    JZ r1, vidz334
     POP lr
     RET
-vidz323:
-    JMP vidz293
-vidz294:
+vidz334:
+    JMP vidz304
+vidz305:
     POP lr
     RET
 
@@ -14179,10 +14446,10 @@ vid_tapa:
     ST r0, r0, VV_tapa_n
 ; for (h = 0; h < 4; h++) { a = DR[h]; d = DR[(h + 1) & 3]; if (pasa(c + a)) { n++; if (MA[(c + a) & 255] == 1 && MA[(c + d) & 255] == 1 && MA[(c + a + d) & 255] == 1) n--; } }
     ST r0, r0, VV_tapa_h
-vidz326:
+vidz337:
     LD r1, r0, VV_tapa_h
     SLTI r1, 4
-    JZ r1, vidz327
+    JZ r1, vidz338
     LD r1, r0, VV_tapa_h
     LD r1, r1, VV_DR
     ST r1, r0, VV_tapa_a
@@ -14196,7 +14463,7 @@ vidz326:
     ADD r1, r2
     ST r1, r0, VV_pasa_c
     CALL vid_pasa
-    JZ r1, vidz329
+    JZ r1, vidz340
     LD r1, r0, VV_tapa_n
     ADDI r1, 1
     ST r1, r0, VV_tapa_n
@@ -14206,14 +14473,14 @@ vidz326:
     ANDI r1, 255
     LD r1, r1, VV_MA
     SEQI r1, 1
-    JZ r1, vidz330
+    JZ r1, vidz341
     LD r1, r0, VV_tapa_c
     LD r2, r0, VV_tapa_d
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_MA
     SEQI r1, 1
-    JZ r1, vidz330
+    JZ r1, vidz341
     LD r1, r0, VV_tapa_c
     LD r2, r0, VV_tapa_a
     ADD r1, r2
@@ -14222,18 +14489,18 @@ vidz326:
     ANDI r1, 255
     LD r1, r1, VV_MA
     SEQI r1, 1
-    JZ r1, vidz330
+    JZ r1, vidz341
     LD r1, r0, VV_tapa_n
     ADDI r1, -1
     ST r1, r0, VV_tapa_n
-vidz330:
-vidz329:
-vidz328:
+vidz341:
+vidz340:
+vidz339:
     LD r1, r0, VV_tapa_h
     ADDI r1, 1
     ST r1, r0, VV_tapa_h
-    JMP vidz326
-vidz327:
+    JMP vidz337
+vidz338:
 ; return n > 1;
     LD r1, r0, VV_tapa_n
     SLTI r1, 2
@@ -14247,30 +14514,30 @@ vid_cerca:
 ; W i, p, c, d, n, v;
 ; for (i = 0; i < 18; i++) { NP[i] = 0; DN[i] = 999; }
     ST r0, r0, VV_cerca_i
-vidz332:
+vidz343:
     LD r1, r0, VV_cerca_i
     SLTI r1, 18
-    JZ r1, vidz333
+    JZ r1, vidz344
     LD r2, r0, VV_cerca_i
     ST r0, r2, VV_NP
     LI r1, 999
     ST r1, r2, VV_DN
-vidz334:
+vidz345:
     LD r1, r0, VV_cerca_i
     ADDI r1, 1
     ST r1, r0, VV_cerca_i
-    JMP vidz332
-vidz333:
+    JMP vidz343
+vidz344:
 ; NF = 0; NO = 0;
     ST r0, r0, VV_NF
     ST r0, r0, VV_NO
 ; for (i = 0; i < NCO; i++) {
     ST r0, r0, VV_cerca_i
-vidz335:
+vidz346:
     LD r1, r0, VV_cerca_i
     LD r2, r0, VV_NCO
     SLT r1, r2
-    JZ r1, vidz336
+    JZ r1, vidz347
 ; p = CO[i]; d = DR[p & 3]; c = ((p >> 2) + d) & 255; n = MA[c]; v = n ? n - 1 : 16; if (n == 17) continue;
     LD r1, r0, VV_cerca_i
     LD r1, r1, VV_CO
@@ -14286,23 +14553,23 @@ vidz335:
     ST r1, r0, VV_cerca_c
     LD r1, r1, VV_MA
     ST r1, r0, VV_cerca_n
-    JZ r1, vidz338
+    JZ r1, vidz349
     ADDI r1, -1
-    JMP vidz339
-vidz338:
+    JMP vidz350
+vidz349:
     LI r1, 16
-vidz339:
+vidz350:
     ST r1, r0, VV_cerca_v
     LD r1, r0, VV_cerca_n
     SEQI r1, 17
-    JNZ r1, vidz337
+    JNZ r1, vidz348
 ; if (DI[p] < DN[v]) { DN[v] = DI[p]; NP[v] = p + 1; }
     LD r1, r0, VV_cerca_p
     LD r1, r1, VV_DI
     LD r2, r0, VV_cerca_v
     LD r2, r2, VV_DN
     SLT r1, r2
-    JZ r1, vidz341
+    JZ r1, vidz352
     LD r1, r0, VV_cerca_p
     LD r1, r1, VV_DI
     LD r2, r0, VV_cerca_v
@@ -14310,77 +14577,77 @@ vidz339:
     LD r1, r0, VV_cerca_p
     ADDI r1, 1
     ST r1, r2, VV_NP
-vidz341:
+vidz352:
 ; if (n == 1) {
     LD r1, r0, VV_cerca_n
     SEQI r1, 1
-    JZ r1, vidz342
+    JZ r1, vidz353
 ; if (!NO && !tapa(c)) NO = p + 1;
     LD r1, r0, VV_NO
-    JNZ r1, vidz343
+    JNZ r1, vidz354
     LD r1, r0, VV_cerca_c
     ST r1, r0, VV_tapa_c
     CALL vid_tapa
-    JNZ r1, vidz343
+    JNZ r1, vidz354
     LD r1, r0, VV_cerca_p
     ADDI r1, 1
     ST r1, r0, VV_NO
-vidz343:
+vidz354:
 ; if (!NF || DI[p] < DI[NF - 1]) { while (MA[c] == 1) c = (c + d) & 255; if (MA[c] == 0) NF = p + 1; }
     LD r1, r0, VV_NF
-    JZ r1, vidz345
+    JZ r1, vidz356
     LD r1, r0, VV_cerca_p
     LD r1, r1, VV_DI
     LD r2, r0, VV_NF
     LD r2, r2, VV_DI-1
     SLT r1, r2
-    JZ r1, vidz344
-vidz345:
-vidz346:
+    JZ r1, vidz355
+vidz356:
+vidz357:
     LD r1, r0, VV_cerca_c
     LD r1, r1, VV_MA
     SEQI r1, 1
-    JZ r1, vidz347
+    JZ r1, vidz358
     LD r1, r0, VV_cerca_c
     LD r2, r0, VV_cerca_d
     ADD r1, r2
     ANDI r1, 255
     ST r1, r0, VV_cerca_c
-    JMP vidz346
-vidz347:
+    JMP vidz357
+vidz358:
     LD r1, r0, VV_cerca_c
     LD r1, r1, VV_MA
-    JNZ r1, vidz348
+    JNZ r1, vidz359
     LD r1, r0, VV_cerca_p
     ADDI r1, 1
     ST r1, r0, VV_NF
-vidz348:
-vidz344:
-    JMP vidz349
-vidz342:
+vidz359:
+vidz355:
+    JMP vidz360
+vidz353:
 ; } else if (n == 0 && (!NF || DI[p] < DI[NF - 1])) NF = p + 1;
     LD r1, r0, VV_cerca_n
-    JNZ r1, vidz350
+    JNZ r1, vidz361
     LD r1, r0, VV_NF
-    JZ r1, vidz351
+    JZ r1, vidz362
     LD r1, r0, VV_cerca_p
     LD r1, r1, VV_DI
     LD r2, r0, VV_NF
     LD r2, r2, VV_DI-1
     SLT r1, r2
-    JZ r1, vidz350
-vidz351:
+    JZ r1, vidz361
+vidz362:
     LD r1, r0, VV_cerca_p
     ADDI r1, 1
     ST r1, r0, VV_NF
-vidz350:
-vidz349:
-vidz337:
+vidz361:
+vidz360:
+vidz348:
     LD r1, r0, VV_cerca_i
     ADDI r1, 1
     ST r1, r0, VV_cerca_i
-    JMP vidz335
-vidz336:
+    JMP vidz346
+vidz347:
     POP lr
     RET
 
@@ -14392,11 +14659,11 @@ vid_donde:
     ST r0, r0, VV_donde_r
 ; for (i = 0; i < NCO; i++) {
     ST r0, r0, VV_donde_i
-vidz353:
+vidz364:
     LD r1, r0, VV_donde_i
     LD r2, r0, VV_NCO
     SLT r1, r2
-    JZ r1, vidz354
+    JZ r1, vidz365
 ; p = CO[i]; if (DI[p] >= x) continue;
     LD r1, r0, VV_donde_i
     LD r1, r1, VV_CO
@@ -14404,55 +14671,55 @@ vidz353:
     LD r1, r1, VV_DI
     LD r2, r0, VV_donde_x
     SLT r1, r2
-    JZ r1, vidz355
+    JZ r1, vidz366
 ; c = ((p >> 2) + DR[b ? PG[b * 4 + (p & 3)] : p & 3]) & 255;
     LD r1, r0, VV_donde_p
     SHRI r1, 2
     LD r2, r0, VV_donde_b
-    JZ r2, vidz357
+    JZ r2, vidz368
     MULI r2, 4
     LD r3, r0, VV_donde_p
     ANDI r3, 3
     ADD r2, r3
     LD r2, r2, VV_PG
-    JMP vidz358
-vidz357:
+    JMP vidz369
+vidz368:
     LD r2, r0, VV_donde_p
     ANDI r2, 3
-vidz358:
+vidz369:
     LD r2, r2, VV_DR
     ADD r1, r2
     ANDI r1, 255
     ST r1, r0, VV_donde_c
 ; if (lug ? c == lug - 1 : MA[c] == v + 1) { x = DI[p]; r = p + 1; }
     LD r1, r0, VV_donde_lug
-    JZ r1, vidz360
+    JZ r1, vidz371
     LD r1, r0, VV_donde_c
     LD r2, r0, VV_donde_lug
     ADDI r2, -1
     SEQ r1, r2
-    JMP vidz361
-vidz360:
+    JMP vidz372
+vidz371:
     LD r1, r0, VV_donde_c
     LD r1, r1, VV_MA
     LD r2, r0, VV_donde_v
     ADDI r2, 1
     SEQ r1, r2
-vidz361:
-    JZ r1, vidz359
+vidz372:
+    JZ r1, vidz370
     LD r1, r0, VV_donde_p
     LD r1, r1, VV_DI
     ST r1, r0, VV_donde_x
     LD r1, r0, VV_donde_p
     ADDI r1, 1
     ST r1, r0, VV_donde_r
-vidz359:
-vidz355:
+vidz370:
+vidz366:
     LD r1, r0, VV_donde_i
     ADDI r1, 1
     ST r1, r0, VV_donde_i
-    JMP vidz353
-vidz354:
+    JMP vidz364
+vidz365:
 ; return r;
     LD r1, r0, VV_donde_r
     RET
@@ -14465,25 +14732,25 @@ vid_hasta:
     ST r1, r0, VV_hasta_q
     ST r0, r0, VV_hasta_z
 ; while (DI[q] != 1 && n < 127) { b = DE[q] & 15; if (b == 15) z = (q >> 2) + 1; PA[n] = b; n++; q = DE[q] >> 4; }
-vidz363:
+vidz374:
     LD r1, r0, VV_hasta_q
     LD r1, r1, VV_DI
     SEQI r1, 1
-    JNZ r1, vidz364
+    JNZ r1, vidz375
     LD r1, r0, VV_hasta_n
     SLTI r1, 127
-    JZ r1, vidz364
+    JZ r1, vidz375
     LD r1, r0, VV_hasta_q
     LD r1, r1, VV_DE
     ANDI r1, 15
     ST r1, r0, VV_hasta_b
     SEQI r1, 15
-    JZ r1, vidz365
+    JZ r1, vidz376
     LD r1, r0, VV_hasta_q
     SHRI r1, 2
     ADDI r1, 1
     ST r1, r0, VV_hasta_z
-vidz365:
+vidz376:
     LD r1, r0, VV_hasta_b
     LD r2, r0, VV_hasta_n
     ST r1, r2, VV_PA
@@ -14494,18 +14761,18 @@ vidz365:
     LD r1, r1, VV_DE
     SHRI r1, 4
     ST r1, r0, VV_hasta_q
-    JMP vidz363
-vidz364:
+    JMP vidz374
+vidz375:
 ; for (i = 0; i + i + 1 < n; i++) { b = PA[i]; PA[i] = PA[n - 1 - i]; PA[n - 1 - i] = b; }
     ST r0, r0, VV_hasta_i
-vidz366:
+vidz377:
     LD r1, r0, VV_hasta_i
     LD r2, r0, VV_hasta_i
     ADD r1, r2
     ADDI r1, 1
     LD r2, r0, VV_hasta_n
     SLT r1, r2
-    JZ r1, vidz367
+    JZ r1, vidz378
     LD r1, r0, VV_hasta_i
     LD r1, r1, VV_PA
     ST r1, r0, VV_hasta_b
@@ -14521,12 +14788,12 @@ vidz366:
     LD r3, r0, VV_hasta_i
     SUB r2, r3
     ST r1, r2, VV_PA
-vidz368:
+vidz379:
     LD r1, r0, VV_hasta_i
     ADDI r1, 1
     ST r1, r0, VV_hasta_i
-    JMP vidz366
-vidz367:
+    JMP vidz377
+vidz378:
 ; PL = n; PI = 0;
     LD r1, r0, VV_hasta_n
     ST r1, r0, VV_PL
@@ -14540,18 +14807,18 @@ vid_cuando:
 ; W i, f, r;
 ; for (i = 0; i < NCX; i++) {
     ST r0, r0, VV_cuando_i
-vidz370:
+vidz381:
     LD r1, r0, VV_cuando_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz371
+    JZ r1, vidz382
 ; if ((CX[i] >> 11) != b) continue;
     LD r1, r0, VV_cuando_i
     LD r1, r1, VV_CX
     SHRI r1, 11
     LD r2, r0, VV_cuando_b
     SEQ r1, r2
-    JZ r1, vidz372
+    JZ r1, vidz383
 ; f = (CX[i] >> 5) & 15; r = CR[i];
     LD r1, r0, VV_cuando_i
     LD r1, r1, VV_CX
@@ -14563,44 +14830,44 @@ vidz370:
     ST r1, r0, VV_cuando_r
 ; if (f && (x == 0 || f == x) && (l == 16 || ((CX[i] >> 1) & 15) == l) && ((r >> 10) & 31) == 0 && ((r >> 15) & 15) != f) return f;
     LD r1, r0, VV_cuando_f
-    JZ r1, vidz374
+    JZ r1, vidz385
     LD r1, r0, VV_cuando_x
-    JZ r1, vidz375
+    JZ r1, vidz386
     LD r1, r0, VV_cuando_f
     LD r2, r0, VV_cuando_x
     SEQ r1, r2
-    JZ r1, vidz374
-vidz375:
+    JZ r1, vidz385
+vidz386:
     LD r1, r0, VV_cuando_l
     SEQI r1, 16
-    JNZ r1, vidz376
+    JNZ r1, vidz387
     LD r1, r0, VV_cuando_i
     LD r1, r1, VV_CX
     SHRI r1, 1
     ANDI r1, 15
     LD r2, r0, VV_cuando_l
     SEQ r1, r2
-    JZ r1, vidz374
-vidz376:
+    JZ r1, vidz385
+vidz387:
     LD r1, r0, VV_cuando_r
     SHRI r1, 10
     ANDI r1, 31
-    JNZ r1, vidz374
+    JNZ r1, vidz385
     LD r1, r0, VV_cuando_r
     SHRI r1, 15
     ANDI r1, 15
     LD r2, r0, VV_cuando_f
     SEQ r1, r2
-    JNZ r1, vidz374
+    JNZ r1, vidz385
     LD r1, r0, VV_cuando_f
     RET
-vidz374:
-vidz372:
+vidz385:
+vidz383:
     LD r1, r0, VV_cuando_i
     ADDI r1, 1
     ST r1, r0, VV_cuando_i
-    JMP vidz370
-vidz371:
+    JMP vidz381
+vidz382:
 ; return 0;
     LI r1, 0
     RET
@@ -14614,11 +14881,11 @@ vid_quien:
 ; for (b = 1; b <= NB; b++) {
     LI r1, 1
     ST r1, r0, VV_quien_b
-vidz378:
+vidz389:
     LD r1, r0, VV_NB
     LD r2, r0, VV_quien_b
     SLT r1, r2
-    JNZ r1, vidz379
+    JNZ r1, vidz390
 ; k = b * 6 + a;
     LD r1, r0, VV_quien_b
     MULI r1, 6
@@ -14627,12 +14894,12 @@ vidz378:
     ST r1, r0, VV_quien_k
 ; for (i = 0; i < RN[k]; i++) {
     ST r0, r0, VV_quien_i
-vidz381:
+vidz392:
     LD r1, r0, VV_quien_i
     LD r2, r0, VV_quien_k
     LD r2, r2, VV_RN
     SLT r1, r2
-    JZ r1, vidz382
+    JZ r1, vidz393
 ; w = RG[k * 8 + i]; m = w >> 21; e = w & 0x3FF; f = m & 2 ? (w >> 15) & 15 : 16; l = m & 4 ? (w >> 11) & 15 : 16;
     LD r1, r0, VV_quien_k
     MULI r1, 8
@@ -14647,98 +14914,40 @@ vidz381:
     ST r1, r0, VV_quien_e
     LD r1, r0, VV_quien_m
     ANDI r1, 2
-    JZ r1, vidz384
+    JZ r1, vidz395
     LD r1, r0, VV_quien_w
     SHRI r1, 15
     ANDI r1, 15
-    JMP vidz385
-vidz384:
+    JMP vidz396
+vidz395:
     LI r1, 16
-vidz385:
+vidz396:
     ST r1, r0, VV_quien_f
     LD r1, r0, VV_quien_m
     ANDI r1, 4
-    JZ r1, vidz386
+    JZ r1, vidz397
     LD r1, r0, VV_quien_w
     SHRI r1, 11
     ANDI r1, 15
-    JMP vidz387
-vidz386:
+    JMP vidz398
+vidz397:
     LI r1, 16
-vidz387:
+vidz398:
     ST r1, r0, VV_quien_l
 ; if (a == 3) {
     LD r1, r0, VV_quien_a
     SEQI r1, 3
-    JZ r1, vidz388
+    JZ r1, vidz399
 ; if (que) si = e == 0x200 && (f == 0 || f == 16);
     LD r1, r0, VV_quien_que
-    JZ r1, vidz389
-    LD r1, r0, VV_quien_e
-    SEQI r1, 512
-    JZ r1, vidz390
-    LD r1, r0, VV_quien_f
-    JZ r1, vidz392
-    SEQI r1, 16
-    JZ r1, vidz390
-vidz392:
-    LI r1, 1
-    JMP vidz391
-vidz390:
-    LI r1, 0
-vidz391:
-    ST r1, r0, VV_quien_si
-    JMP vidz393
-vidz389:
-; else { si = e == (0x200 | x) || (e == 0x100 && (f == x || f == 16)); if (e == 0x100) f = x; }
-    LD r1, r0, VV_quien_e
-    LD r2, r0, VV_quien_x
-    ORI r2, 512
-    SEQ r1, r2
-    JNZ r1, vidz396
-    LD r1, r0, VV_quien_e
-    SEQI r1, 256
-    JZ r1, vidz394
-    LD r1, r0, VV_quien_f
-    LD r2, r0, VV_quien_x
-    SEQ r1, r2
-    JNZ r1, vidz397
-    LD r1, r0, VV_quien_f
-    SEQI r1, 16
-    JZ r1, vidz394
-vidz397:
-vidz396:
-    LI r1, 1
-    JMP vidz395
-vidz394:
-    LI r1, 0
-vidz395:
-    ST r1, r0, VV_quien_si
-    LD r1, r0, VV_quien_e
-    SEQI r1, 256
-    JZ r1, vidz398
-    LD r1, r0, VV_quien_x
-    ST r1, r0, VV_quien_f
-vidz398:
-vidz393:
-    JMP vidz399
-vidz388:
-; } else if (a == 2) { si = f == x && (e == 0x200 || (e == 0x100 && l == 0)); if (f == 16 && e == 0x200) { si = cuando(b, l, x) != 0; f = x; } }
-    LD r1, r0, VV_quien_a
-    SEQI r1, 2
     JZ r1, vidz400
-    LD r1, r0, VV_quien_f
-    LD r2, r0, VV_quien_x
-    SEQ r1, r2
-    JZ r1, vidz401
     LD r1, r0, VV_quien_e
     SEQI r1, 512
-    JNZ r1, vidz403
-    LD r1, r0, VV_quien_e
-    SEQI r1, 256
     JZ r1, vidz401
-    LD r1, r0, VV_quien_l
-    JNZ r1, vidz401
+    LD r1, r0, VV_quien_f
+    JZ r1, vidz403
+    SEQI r1, 16
+    JZ r1, vidz401
 vidz403:
     LI r1, 1
     JMP vidz402
@@ -14746,12 +14955,70 @@ vidz401:
     LI r1, 0
 vidz402:
     ST r1, r0, VV_quien_si
+    JMP vidz404
+vidz400:
+; else { si = e == (0x200 | x) || (e == 0x100 && (f == x || f == 16)); if (e == 0x100) f = x; }
+    LD r1, r0, VV_quien_e
+    LD r2, r0, VV_quien_x
+    ORI r2, 512
+    SEQ r1, r2
+    JNZ r1, vidz407
+    LD r1, r0, VV_quien_e
+    SEQI r1, 256
+    JZ r1, vidz405
+    LD r1, r0, VV_quien_f
+    LD r2, r0, VV_quien_x
+    SEQ r1, r2
+    JNZ r1, vidz408
     LD r1, r0, VV_quien_f
     SEQI r1, 16
-    JZ r1, vidz404
+    JZ r1, vidz405
+vidz408:
+vidz407:
+    LI r1, 1
+    JMP vidz406
+vidz405:
+    LI r1, 0
+vidz406:
+    ST r1, r0, VV_quien_si
+    LD r1, r0, VV_quien_e
+    SEQI r1, 256
+    JZ r1, vidz409
+    LD r1, r0, VV_quien_x
+    ST r1, r0, VV_quien_f
+vidz409:
+vidz404:
+    JMP vidz410
+vidz399:
+; } else if (a == 2) { si = f == x && (e == 0x200 || (e == 0x100 && l == 0)); if (f == 16 && e == 0x200) { si = cuando(b, l, x) != 0; f = x; } }
+    LD r1, r0, VV_quien_a
+    SEQI r1, 2
+    JZ r1, vidz411
+    LD r1, r0, VV_quien_f
+    LD r2, r0, VV_quien_x
+    SEQ r1, r2
+    JZ r1, vidz412
     LD r1, r0, VV_quien_e
     SEQI r1, 512
-    JZ r1, vidz404
+    JNZ r1, vidz414
+    LD r1, r0, VV_quien_e
+    SEQI r1, 256
+    JZ r1, vidz412
+    LD r1, r0, VV_quien_l
+    JNZ r1, vidz412
+vidz414:
+    LI r1, 1
+    JMP vidz413
+vidz412:
+    LI r1, 0
+vidz413:
+    ST r1, r0, VV_quien_si
+    LD r1, r0, VV_quien_f
+    SEQI r1, 16
+    JZ r1, vidz415
+    LD r1, r0, VV_quien_e
+    SEQI r1, 512
+    JZ r1, vidz415
     LD r1, r0, VV_quien_b
     ST r1, r0, VV_cuando_b
     LD r1, r0, VV_quien_l
@@ -14764,61 +15031,61 @@ vidz402:
     ST r1, r0, VV_quien_si
     LD r1, r0, VV_quien_x
     ST r1, r0, VV_quien_f
-vidz404:
-    JMP vidz405
-vidz400:
+vidz415:
+    JMP vidz416
+vidz411:
 ; else si = e == 1;
     LD r1, r0, VV_quien_e
     SEQI r1, 1
     ST r1, r0, VV_quien_si
-vidz405:
-vidz399:
+vidz416:
+vidz410:
 ; if (!si) continue;
     LD r1, r0, VV_quien_si
-    JZ r1, vidz383
+    JZ r1, vidz394
 ; c = (f < 16 ? DN[f] : 1) + (l == 16 || l == S[6] ? 0 : l == 0 ? 4 : 15) + 2;
     LD r1, r0, VV_quien_f
     SLTI r1, 16
-    JZ r1, vidz407
+    JZ r1, vidz418
     LD r1, r0, VV_quien_f
     LD r1, r1, VV_DN
-    JMP vidz408
-vidz407:
+    JMP vidz419
+vidz418:
     LI r1, 1
-vidz408:
+vidz419:
     LD r2, r0, VV_quien_l
     SEQI r2, 16
-    JNZ r2, vidz411
+    JNZ r2, vidz422
     LD r2, r0, VV_quien_l
     LD r3, r0, VV_S+6
     SEQ r2, r3
-    JZ r2, vidz409
-vidz411:
+    JZ r2, vidz420
+vidz422:
     LI r2, 0
-    JMP vidz410
-vidz409:
+    JMP vidz421
+vidz420:
     LD r2, r0, VV_quien_l
-    JNZ r2, vidz412
+    JNZ r2, vidz423
     LI r2, 4
-    JMP vidz413
-vidz412:
+    JMP vidz424
+vidz423:
     LI r2, 15
-vidz413:
-vidz410:
+vidz424:
+vidz421:
     ADD r1, r2
     ADDI r1, 2
     ST r1, r0, VV_quien_c
 ; if (c > 999) c = 998;
     SLTI r1, 1000
-    JNZ r1, vidz414
+    JNZ r1, vidz425
     LI r1, 998
     ST r1, r0, VV_quien_c
-vidz414:
+vidz425:
 ; if (c < mejor) { mejor = c; RB = b; RV = f; RW = l; }
     LD r1, r0, VV_quien_c
     LD r2, r0, VV_quien_mejor
     SLT r1, r2
-    JZ r1, vidz415
+    JZ r1, vidz426
     LD r1, r0, VV_quien_c
     ST r1, r0, VV_quien_mejor
     LD r1, r0, VV_quien_b
@@ -14827,42 +15094,42 @@ vidz414:
     ST r1, r0, VV_RV
     LD r1, r0, VV_quien_l
     ST r1, r0, VV_RW
-vidz415:
-vidz383:
+vidz426:
+vidz394:
     LD r1, r0, VV_quien_i
     ADDI r1, 1
     ST r1, r0, VV_quien_i
-    JMP vidz381
-vidz382:
-vidz380:
+    JMP vidz392
+vidz393:
+vidz391:
     LD r1, r0, VV_quien_b
     ADDI r1, 1
     ST r1, r0, VV_quien_b
-    JMP vidz378
-vidz379:
+    JMP vidz389
+vidz390:
 ; if (mejor == 999 && a == 3 && !que) for (i = 0; i < 16; i++) if (OT[i] && (OT[i] & 15) == x) { RB = OT[i] >> 12; RV = (OT[i] >> 8) & 15; RW = (OT[i] >> 4) & 15; return DN[RV] > 980 ? 998 : DN[RV] + 20; }
     LD r1, r0, VV_quien_mejor
     SEQI r1, 999
-    JZ r1, vidz416
+    JZ r1, vidz427
     LD r1, r0, VV_quien_a
     SEQI r1, 3
-    JZ r1, vidz416
+    JZ r1, vidz427
     LD r1, r0, VV_quien_que
-    JNZ r1, vidz416
+    JNZ r1, vidz427
     ST r0, r0, VV_quien_i
-vidz417:
+vidz428:
     LD r1, r0, VV_quien_i
     SLTI r1, 16
-    JZ r1, vidz418
+    JZ r1, vidz429
     LD r1, r0, VV_quien_i
     LD r1, r1, VV_OT
-    JZ r1, vidz420
+    JZ r1, vidz431
     LD r1, r0, VV_quien_i
     LD r1, r1, VV_OT
     ANDI r1, 15
     LD r2, r0, VV_quien_x
     SEQ r1, r2
-    JZ r1, vidz420
+    JZ r1, vidz431
     LD r1, r0, VV_quien_i
     LD r1, r1, VV_OT
     SHRI r1, 12
@@ -14880,24 +15147,24 @@ vidz417:
     LD r1, r0, VV_RV
     LD r1, r1, VV_DN
     SLTI r1, 981
-    JNZ r1, vidz421
+    JNZ r1, vidz432
     LI r1, 998
-    JMP vidz422
-vidz421:
+    JMP vidz433
+vidz432:
     LD r1, r0, VV_RV
     LD r1, r1, VV_DN
     ADDI r1, 20
-vidz422:
+vidz433:
     POP lr
     RET
-vidz420:
-vidz419:
+vidz431:
+vidz430:
     LD r1, r0, VV_quien_i
     ADDI r1, 1
     ST r1, r0, VV_quien_i
-    JMP vidz417
-vidz418:
-vidz416:
+    JMP vidz428
+vidz429:
+vidz427:
 ; return mejor;
     LD r1, r0, VV_quien_mejor
     POP lr
@@ -14912,22 +15179,22 @@ vid_resuelve:
 ; QN = 0;
     ST r0, r0, VV_QN
 ; while (QN < 10) {
-vidz424:
+vidz435:
     LD r1, r0, VV_QN
     SLTI r1, 10
-    JZ r1, vidz425
+    JZ r1, vidz436
 ; QB[QN] = b; QV[QN] = lug ? MA[lug - 1] - 1 : v; QW[QN] = w; QN++;
     LD r1, r0, VV_resuelve_b
     LD r2, r0, VV_QN
     ST r1, r2, VV_QB
     LD r1, r0, VV_resuelve_lug
-    JZ r1, vidz426
+    JZ r1, vidz437
     LD r1, r1, VV_MA-1
     ADDI r1, -1
-    JMP vidz427
-vidz426:
+    JMP vidz438
+vidz437:
     LD r1, r0, VV_resuelve_v
-vidz427:
+vidz438:
     LD r2, r0, VV_QN
     ST r1, r2, VV_QV
     LD r1, r0, VV_resuelve_w
@@ -14944,38 +15211,38 @@ vidz427:
 ; if (v == 16) p = CO[0] + 1;
     LD r1, r0, VV_resuelve_v
     SEQI r1, 16
-    JZ r1, vidz428
+    JZ r1, vidz439
     LD r1, r0, VV_CO
     ADDI r1, 1
     ST r1, r0, VV_resuelve_p
-    JMP vidz429
-vidz428:
+    JMP vidz440
+vidz439:
 ; else if (v == 17) p = NF;
     LD r1, r0, VV_resuelve_v
     SEQI r1, 17
-    JZ r1, vidz430
+    JZ r1, vidz441
     LD r1, r0, VV_NF
     ST r1, r0, VV_resuelve_p
-    JMP vidz431
-vidz430:
+    JMP vidz442
+vidz441:
 ; else if (v == 18) p = NO;
     LD r1, r0, VV_resuelve_v
     SEQI r1, 18
-    JZ r1, vidz432
+    JZ r1, vidz443
     LD r1, r0, VV_NO
     ST r1, r0, VV_resuelve_p
-    JMP vidz433
-vidz432:
+    JMP vidz444
+vidz443:
 ; else if (v == 19) { p = NJ; b = NJB; }
     LD r1, r0, VV_resuelve_v
     SEQI r1, 19
-    JZ r1, vidz434
+    JZ r1, vidz445
     LD r1, r0, VV_NJ
     ST r1, r0, VV_resuelve_p
     LD r1, r0, VV_NJB
     ST r1, r0, VV_resuelve_b
-    JMP vidz435
-vidz434:
+    JMP vidz446
+vidz445:
 ; else p = donde(b, v, lug);
     LD r1, r0, VV_resuelve_b
     ST r1, r0, VV_donde_b
@@ -14985,20 +15252,20 @@ vidz434:
     ST r1, r0, VV_donde_lug
     CALL vid_donde
     ST r1, r0, VV_resuelve_p
-vidz435:
-vidz433:
-vidz431:
-vidz429:
+vidz446:
+vidz444:
+vidz442:
+vidz440:
 ; if (!p) {          /* no llega: ¿y si saca algo del medio? */
     LD r1, r0, VV_resuelve_p
-    JNZ r1, vidz436
+    JNZ r1, vidz447
 ; for (i = 1; i < 16; i++) QU[i] = quien(2, 0, i) < 999 ? 1 : 0;
     LI r1, 1
     ST r1, r0, VV_resuelve_i
-vidz437:
+vidz448:
     LD r1, r0, VV_resuelve_i
     SLTI r1, 16
-    JZ r1, vidz438
+    JZ r1, vidz449
     LI r1, 2
     ST r1, r0, VV_quien_a
     ST r0, r0, VV_quien_que
@@ -15006,20 +15273,20 @@ vidz437:
     ST r1, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz440
+    JZ r1, vidz451
     LI r1, 1
-    JMP vidz441
-vidz440:
+    JMP vidz452
+vidz451:
     LI r1, 0
-vidz441:
+vidz452:
     LD r2, r0, VV_resuelve_i
     ST r1, r2, VV_QU
-vidz439:
+vidz450:
     LD r1, r0, VV_resuelve_i
     ADDI r1, 1
     ST r1, r0, VV_resuelve_i
-    JMP vidz437
-vidz438:
+    JMP vidz448
+vidz449:
 ; recorre(1); cerca();
     LI r1, 1
     ST r1, r0, VV_recorre_atr
@@ -15028,22 +15295,22 @@ vidz438:
 ; p = v == 17 ? NF : v == 18 ? NO : v == 19 ? NJ : donde(b, v, lug); if (v == 19) b = NJB;
     LD r1, r0, VV_resuelve_v
     SEQI r1, 17
-    JZ r1, vidz442
+    JZ r1, vidz453
     LD r1, r0, VV_NF
-    JMP vidz443
-vidz442:
+    JMP vidz454
+vidz453:
     LD r1, r0, VV_resuelve_v
     SEQI r1, 18
-    JZ r1, vidz444
+    JZ r1, vidz455
     LD r1, r0, VV_NO
-    JMP vidz445
-vidz444:
+    JMP vidz456
+vidz455:
     LD r1, r0, VV_resuelve_v
     SEQI r1, 19
-    JZ r1, vidz446
+    JZ r1, vidz457
     LD r1, r0, VV_NJ
-    JMP vidz447
-vidz446:
+    JMP vidz458
+vidz457:
     LD r1, r0, VV_resuelve_b
     ST r1, r0, VV_donde_b
     LD r1, r0, VV_resuelve_v
@@ -15051,23 +15318,23 @@ vidz446:
     LD r1, r0, VV_resuelve_lug
     ST r1, r0, VV_donde_lug
     CALL vid_donde
-vidz447:
-vidz445:
-vidz443:
+vidz458:
+vidz456:
+vidz454:
     ST r1, r0, VV_resuelve_p
     LD r1, r0, VV_resuelve_v
     SEQI r1, 19
-    JZ r1, vidz448
+    JZ r1, vidz459
     LD r1, r0, VV_NJB
     ST r1, r0, VV_resuelve_b
-vidz448:
+vidz459:
 ; if (!p) return 0;
     LD r1, r0, VV_resuelve_p
-    JNZ r1, vidz449
+    JNZ r1, vidz460
     LI r1, 0
     POP lr
     RET
-vidz449:
+vidz460:
 ; o = hasta(p - 1);
     LD r1, r0, VV_resuelve_p
     ADDI r1, -1
@@ -15075,29 +15342,29 @@ vidz449:
     CALL vid_hasta
     ST r1, r0, VV_resuelve_o
 ; if (!o) return 0;
-    JNZ r1, vidz450
+    JNZ r1, vidz461
     LI r1, 0
     POP lr
     RET
-vidz450:
+vidz461:
 ; if (COM[QN] && MA[COM[QN] - 1] > 1 && MA[COM[QN] - 1] < 17) o = COM[QN];
     LD r1, r0, VV_QN
     LD r1, r1, VV_COM
-    JZ r1, vidz451
+    JZ r1, vidz462
     LD r1, r0, VV_QN
     LD r1, r1, VV_COM
     LD r1, r1, VV_MA-1
     SLTI r1, 2
-    JNZ r1, vidz451
+    JNZ r1, vidz462
     LD r1, r0, VV_QN
     LD r1, r1, VV_COM
     LD r1, r1, VV_MA-1
     SLTI r1, 17
-    JZ r1, vidz451
+    JZ r1, vidz462
     LD r1, r0, VV_QN
     LD r1, r1, VV_COM
     ST r1, r0, VV_resuelve_o
-vidz451:
+vidz462:
 ; COM[QN] = o;
     LD r1, r0, VV_resuelve_o
     LD r2, r0, VV_QN
@@ -15115,23 +15382,23 @@ vidz451:
     ST r1, r0, VV_quien_x
     CALL vid_quien
     SEQI r1, 999
-    JZ r1, vidz452
+    JZ r1, vidz463
     LI r1, 0
     POP lr
     RET
-vidz452:
+vidz463:
 ; if (QN > 1 && lug == o) return 0;
     LD r1, r0, VV_QN
     SLTI r1, 2
-    JNZ r1, vidz453
+    JNZ r1, vidz464
     LD r1, r0, VV_resuelve_lug
     LD r2, r0, VV_resuelve_o
     SEQ r1, r2
-    JZ r1, vidz453
+    JZ r1, vidz464
     LI r1, 0
     POP lr
     RET
-vidz453:
+vidz464:
 ; b = RB; lug = o; v = i; w = RW; extra = extra + 12; continue;
     LD r1, r0, VV_RB
     ST r1, r0, VV_resuelve_b
@@ -15144,19 +15411,19 @@ vidz453:
     LD r1, r0, VV_resuelve_extra
     ADDI r1, 12
     ST r1, r0, VV_resuelve_extra
-    JMP vidz424
-vidz436:
+    JMP vidz435
+vidz447:
 ; if (w < 16 && w != S[6]) {
     LD r1, r0, VV_resuelve_w
     SLTI r1, 16
-    JZ r1, vidz454
+    JZ r1, vidz465
     LD r1, r0, VV_resuelve_w
     LD r2, r0, VV_S+6
     SEQ r1, r2
-    JNZ r1, vidz454
+    JNZ r1, vidz465
 ; if (w == 0) {          /* soltar lo que lleva */
     LD r1, r0, VV_resuelve_w
-    JNZ r1, vidz455
+    JNZ r1, vidz466
 ; if (quien(3, 1, 0) == 999) return 0;
     LI r1, 3
     ST r1, r0, VV_quien_a
@@ -15165,11 +15432,11 @@ vidz436:
     ST r0, r0, VV_quien_x
     CALL vid_quien
     SEQI r1, 999
-    JZ r1, vidz456
+    JZ r1, vidz467
     LI r1, 0
     POP lr
     RET
-vidz456:
+vidz467:
 ; QB[QN] = RB; QV[QN] = 0; QW[QN] = S[6]; QN++;
     LD r1, r0, VV_RB
     LD r2, r0, VV_QN
@@ -15182,17 +15449,17 @@ vidz456:
     ST r1, r0, VV_QN
 ; if (!NO) NO = NP[0];
     LD r1, r0, VV_NO
-    JNZ r1, vidz457
+    JNZ r1, vidz468
     LD r1, r0, VV_NP
     ST r1, r0, VV_NO
-vidz457:
+vidz468:
 ; if (!NO) return 0;
     LD r1, r0, VV_NO
-    JNZ r1, vidz458
+    JNZ r1, vidz469
     LI r1, 0
     POP lr
     RET
-vidz458:
+vidz469:
 ; hasta(NO - 1); PB = RB; return PL + 1 + extra + 6;
     LD r1, r0, VV_NO
     ADDI r1, -1
@@ -15207,7 +15474,7 @@ vidz458:
     ADDI r1, 6
     POP lr
     RET
-vidz455:
+vidz466:
 ; if (quien(3, 0, w) == 999) return 0;
     LI r1, 3
     ST r1, r0, VV_quien_a
@@ -15216,11 +15483,11 @@ vidz455:
     ST r1, r0, VV_quien_x
     CALL vid_quien
     SEQI r1, 999
-    JZ r1, vidz459
+    JZ r1, vidz470
     LI r1, 0
     POP lr
     RET
-vidz459:
+vidz470:
 ; b = RB; v = RV; w = RW; lug = 0; extra = extra + 12; continue;
     LD r1, r0, VV_RB
     ST r1, r0, VV_resuelve_b
@@ -15232,8 +15499,8 @@ vidz459:
     LD r1, r0, VV_resuelve_extra
     ADDI r1, 12
     ST r1, r0, VV_resuelve_extra
-    JMP vidz424
-vidz454:
+    JMP vidz435
+vidz465:
 ; hasta(p - 1); PB = b; return PL + 1 + extra;
     LD r1, r0, VV_resuelve_p
     ADDI r1, -1
@@ -15247,8 +15514,7 @@ vidz454:
     ADD r1, r2
     POP lr
     RET
-    JMP vidz424
-vidz425:
+vidz436:
 ; return 0;
     LI r1, 0
     POP lr
@@ -15277,33 +15543,33 @@ vid_balance:
 ; W b, v, w, i, k, r, m, f, l, a, e;
 ; for (i = 0; i < 16; i++) { SV[i] = 0; SW[i] = 0; FV[i] = 0; FW[i] = 0; TV[i] = 0; }
     ST r0, r0, VV_balance_i
-vidz462:
+vidz473:
     LD r1, r0, VV_balance_i
     SLTI r1, 16
-    JZ r1, vidz463
+    JZ r1, vidz474
     LD r2, r0, VV_balance_i
     ST r0, r2, VV_SV
     ST r0, r2, VV_SW
     ST r0, r2, VV_FV
     ST r0, r2, VV_FW
     ST r0, r2, VV_TV
-vidz464:
+vidz475:
     LD r1, r0, VV_balance_i
     ADDI r1, 1
     ST r1, r0, VV_balance_i
-    JMP vidz462
-vidz463:
+    JMP vidz473
+vidz474:
 ; for (i = 0; i < NCX; i++) if (efecto(i)) TV[(CX[i] >> 5) & 15] |= 1 << ((CX[i] >> 1) & 15);
     ST r0, r0, VV_balance_i
-vidz465:
+vidz476:
     LD r1, r0, VV_balance_i
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz466
+    JZ r1, vidz477
     LD r1, r0, VV_balance_i
     ST r1, r0, VV_efecto_i
     CALL vid_efecto
-    JZ r1, vidz468
+    JZ r1, vidz479
     LD r1, r0, VV_balance_i
     LD r1, r1, VV_CX
     SHRI r1, 5
@@ -15321,29 +15587,29 @@ vidz465:
     SHRI r2, 5
     ANDI r2, 15
     ST r1, r2, VV_TV
-vidz468:
-vidz467:
+vidz479:
+vidz478:
     LD r1, r0, VV_balance_i
     ADDI r1, 1
     ST r1, r0, VV_balance_i
-    JMP vidz465
-vidz466:
+    JMP vidz476
+vidz477:
 ; for (b = 1; b <= NB; b++) {
     LI r1, 1
     ST r1, r0, VV_balance_b
-vidz469:
+vidz480:
     LD r1, r0, VV_NB
     LD r2, r0, VV_balance_b
     SLT r1, r2
-    JNZ r1, vidz470
+    JNZ r1, vidz481
 ; FB[b] = 0;
     ST r0, r2, VV_FB
 ; for (v = 0; v < 16; v++) { r = PR[b * 8 + (v >> 1)] >> ((v & 1) * 16) & 0xFFFF; w = 0; while (r) { if (r & 1) { FV[v]++; if (v) { FW[w]++; FB[b]++; } } r = r >> 1; w++; } }
     ST r0, r0, VV_balance_v
-vidz472:
+vidz483:
     LD r1, r0, VV_balance_v
     SLTI r1, 16
-    JZ r1, vidz473
+    JZ r1, vidz484
     LD r1, r0, VV_balance_b
     MULI r1, 8
     LD r2, r0, VV_balance_v
@@ -15357,18 +15623,18 @@ vidz472:
     ANDI r1, 65535
     ST r1, r0, VV_balance_r
     ST r0, r0, VV_balance_w
-vidz475:
+vidz486:
     LD r1, r0, VV_balance_r
-    JZ r1, vidz476
+    JZ r1, vidz487
     ANDI r1, 1
-    JZ r1, vidz477
+    JZ r1, vidz488
     LD r1, r0, VV_balance_v
     LD r1, r1, VV_FV
     ADDI r1, 1
     LD r2, r0, VV_balance_v
     ST r1, r2, VV_FV
     LD r1, r0, VV_balance_v
-    JZ r1, vidz478
+    JZ r1, vidz489
     LD r1, r0, VV_balance_w
     LD r1, r1, VV_FW
     ADDI r1, 1
@@ -15379,28 +15645,28 @@ vidz475:
     ADDI r1, 1
     LD r2, r0, VV_balance_b
     ST r1, r2, VV_FB
-vidz478:
-vidz477:
+vidz489:
+vidz488:
     LD r1, r0, VV_balance_r
     SHRI r1, 1
     ST r1, r0, VV_balance_r
     LD r1, r0, VV_balance_w
     ADDI r1, 1
     ST r1, r0, VV_balance_w
-    JMP vidz475
-vidz476:
-vidz474:
+    JMP vidz486
+vidz487:
+vidz485:
     LD r1, r0, VV_balance_v
     ADDI r1, 1
     ST r1, r0, VV_balance_v
-    JMP vidz472
-vidz473:
+    JMP vidz483
+vidz484:
 ; for (a = 0; a < 6; a++) {
     ST r0, r0, VV_balance_a
-vidz479:
+vidz490:
     LD r1, r0, VV_balance_a
     SLTI r1, 6
-    JZ r1, vidz480
+    JZ r1, vidz491
 ; k = b * 6 + a;
     LD r1, r0, VV_balance_b
     MULI r1, 6
@@ -15409,12 +15675,12 @@ vidz479:
     ST r1, r0, VV_balance_k
 ; for (i = 0; i < RN[k]; i++) {
     ST r0, r0, VV_balance_i
-vidz482:
+vidz493:
     LD r1, r0, VV_balance_i
     LD r2, r0, VV_balance_k
     LD r2, r2, VV_RN
     SLT r1, r2
-    JZ r1, vidz483
+    JZ r1, vidz494
 ; r = RG[k * 8 + i]; m = r >> 21; e = r & 0x3FF; f = (r >> 15) & 15; l = (r >> 11) & 15;
     LD r1, r0, VV_balance_k
     MULI r1, 8
@@ -15438,50 +15704,50 @@ vidz482:
 ; if (a == 1 || (a == 0 && e == 0x10F)) continue;
     LD r1, r0, VV_balance_a
     SEQI r1, 1
-    JNZ r1, vidz484
+    JNZ r1, vidz495
     LD r1, r0, VV_balance_a
-    JNZ r1, vidz486
+    JNZ r1, vidz497
     LD r1, r0, VV_balance_e
     SEQI r1, 271
-    JNZ r1, vidz484
-vidz486:
+    JNZ r1, vidz495
+vidz497:
 ; if ((m & 2) && f) { SV[f] = 1; if ((m & 4) && a) SW[l] = 1; }
     LD r1, r0, VV_balance_m
     ANDI r1, 2
-    JZ r1, vidz487
+    JZ r1, vidz498
     LD r1, r0, VV_balance_f
-    JZ r1, vidz487
+    JZ r1, vidz498
     LI r1, 1
     LD r2, r0, VV_balance_f
     ST r1, r2, VV_SV
     LD r1, r0, VV_balance_m
     ANDI r1, 4
-    JZ r1, vidz488
+    JZ r1, vidz499
     LD r1, r0, VV_balance_a
-    JZ r1, vidz488
+    JZ r1, vidz499
     LI r1, 1
     LD r2, r0, VV_balance_l
     ST r1, r2, VV_SW
-vidz488:
-vidz487:
-vidz484:
+vidz499:
+vidz498:
+vidz495:
     LD r1, r0, VV_balance_i
     ADDI r1, 1
     ST r1, r0, VV_balance_i
-    JMP vidz482
-vidz483:
-vidz481:
+    JMP vidz493
+vidz494:
+vidz492:
     LD r1, r0, VV_balance_a
     ADDI r1, 1
     ST r1, r0, VV_balance_a
-    JMP vidz479
-vidz480:
-vidz471:
+    JMP vidz490
+vidz491:
+vidz482:
     LD r1, r0, VV_balance_b
     ADDI r1, 1
     ST r1, r0, VV_balance_b
-    JMP vidz469
-vidz470:
+    JMP vidz480
+vidz481:
     POP lr
     RET
 
@@ -15492,42 +15758,42 @@ vid_interes:
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN
-    JNZ r1, vidz492
+    JNZ r1, vidz503
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+1
-    JZ r1, vidz490
-vidz492:
+    JZ r1, vidz501
+vidz503:
     LI r1, 1
-    JMP vidz491
-vidz490:
+    JMP vidz502
+vidz501:
     LI r1, 0
-vidz491:
+vidz502:
     ST r1, r0, VV_interes_mov
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+2
-    JNZ r1, vidz495
+    JNZ r1, vidz506
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+3
-    JNZ r1, vidz495
+    JNZ r1, vidz506
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+4
-    JNZ r1, vidz495
+    JNZ r1, vidz506
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+5
-    JZ r1, vidz493
-vidz495:
+    JZ r1, vidz504
+vidz506:
     LI r1, 1
-    JMP vidz494
-vidz493:
+    JMP vidz505
+vidz504:
     LI r1, 0
-vidz494:
+vidz505:
     ST r1, r0, VV_interes_hace
-; if (probado(b, v, w)) return 0;
+; if (probado(b, v, w) || (CUE && b < 4 && (b > 1 || v == 0))) return 0;
     LD r1, r0, VV_interes_b
     ST r1, r0, VV_probado_b
     LD r1, r0, VV_interes_v
@@ -15535,88 +15801,100 @@ vidz494:
     LD r1, r0, VV_interes_w
     ST r1, r0, VV_probado_w
     CALL vid_probado
-    JZ r1, vidz496
+    JNZ r1, vidz508
+    LD r1, r0, VV_CUE
+    JZ r1, vidz507
+    LD r1, r0, VV_interes_b
+    SLTI r1, 4
+    JZ r1, vidz507
+    LD r1, r0, VV_interes_b
+    SLTI r1, 2
+    JZ r1, vidz509
+    LD r1, r0, VV_interes_v
+    JNZ r1, vidz507
+vidz509:
+vidz508:
     LI r1, 0
     POP lr
     RET
-vidz496:
+vidz507:
 ; if (RN[b * 6 + 1] && !RN[b * 6] && !hace && US[b] > 3) return 0;      /* (solo gira) */
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN+1
-    JZ r1, vidz497
+    JZ r1, vidz510
     LD r1, r0, VV_interes_b
     MULI r1, 6
     LD r1, r1, VV_RN
-    JNZ r1, vidz497
+    JNZ r1, vidz510
     LD r1, r0, VV_interes_hace
-    JNZ r1, vidz497
+    JNZ r1, vidz510
     LD r1, r0, VV_interes_b
     LD r1, r1, VV_US
     SLTI r1, 4
-    JNZ r1, vidz497
+    JNZ r1, vidz510
     LI r1, 0
     POP lr
     RET
-vidz497:
+vidz510:
 ; if (v == 0) return w == 0 ? 16 : mov ? 0 : hace ? 3 : 8;
     LD r1, r0, VV_interes_v
-    JNZ r1, vidz498
+    JNZ r1, vidz511
     LD r1, r0, VV_interes_w
-    JNZ r1, vidz499
+    JNZ r1, vidz512
     LI r1, 16
-    JMP vidz500
-vidz499:
+    JMP vidz513
+vidz512:
     LD r1, r0, VV_interes_mov
-    JZ r1, vidz501
+    JZ r1, vidz514
     LI r1, 0
-    JMP vidz502
-vidz501:
+    JMP vidz515
+vidz514:
     LD r1, r0, VV_interes_hace
-    JZ r1, vidz503
+    JZ r1, vidz516
     LI r1, 3
-    JMP vidz504
-vidz503:
+    JMP vidz517
+vidz516:
     LI r1, 8
-vidz504:
-vidz502:
-vidz500:
+vidz517:
+vidz515:
+vidz513:
     POP lr
     RET
-vidz498:
+vidz511:
 ; x = SV[v] ? 0 : 24 / (2 + FV[v]);
     LD r1, r0, VV_interes_v
     LD r1, r1, VV_SV
-    JZ r1, vidz505
+    JZ r1, vidz518
     LI r1, 0
-    JMP vidz506
-vidz505:
+    JMP vidz519
+vidz518:
     LI r1, 24
     LD r2, r0, VV_interes_v
     LD r2, r2, VV_FV
     ADDI r2, 2
     DIV r1, r2
-vidz506:
+vidz519:
     ST r1, r0, VV_interes_x
 ; y = w == 0 ? 2 : SW[w] ? 0 : 24 / (2 + FW[w]);
     LD r1, r0, VV_interes_w
-    JNZ r1, vidz507
+    JNZ r1, vidz520
     LI r1, 2
-    JMP vidz508
-vidz507:
+    JMP vidz521
+vidz520:
     LD r1, r0, VV_interes_w
     LD r1, r1, VV_SW
-    JZ r1, vidz509
+    JZ r1, vidz522
     LI r1, 0
-    JMP vidz510
-vidz509:
+    JMP vidz523
+vidz522:
     LI r1, 24
     LD r2, r0, VV_interes_w
     LD r2, r2, VV_FW
     ADDI r2, 2
     DIV r1, r2
-vidz510:
-vidz508:
+vidz523:
+vidz521:
     ST r1, r0, VV_interes_y
 ; n = (x + 2) * (y + 2) / 4;
     LD r1, r0, VV_interes_x
@@ -15638,16 +15916,16 @@ vidz508:
     MULI r2, 16
     SHR r1, r2
     ANDI r1, 65535
-    JNZ r1, vidz511
+    JNZ r1, vidz524
     LD r1, r0, VV_interes_n
     ADDI r1, 4
     ST r1, r0, VV_interes_n
-vidz511:
+vidz524:
 ; if (!mov && !hace) n = n + 12 / (2 + FB[b]);
     LD r1, r0, VV_interes_mov
-    JNZ r1, vidz512
+    JNZ r1, vidz525
     LD r1, r0, VV_interes_hace
-    JNZ r1, vidz512
+    JNZ r1, vidz525
     LD r1, r0, VV_interes_n
     LI r2, 12
     LD r3, r0, VV_interes_b
@@ -15656,25 +15934,25 @@ vidz511:
     DIV r2, r3
     ADD r1, r2
     ST r1, r0, VV_interes_n
-vidz512:
+vidz525:
 ; if (mov && w) n = n / 3;
     LD r1, r0, VV_interes_mov
-    JZ r1, vidz513
+    JZ r1, vidz526
     LD r1, r0, VV_interes_w
-    JZ r1, vidz513
+    JZ r1, vidz526
     LD r1, r0, VV_interes_n
     DIVI r1, 3
     ST r1, r0, VV_interes_n
-vidz513:
+vidz526:
 ; if (v == w) n = n / 2;
     LD r1, r0, VV_interes_v
     LD r2, r0, VV_interes_w
     SEQ r1, r2
-    JZ r1, vidz514
+    JZ r1, vidz527
     LD r1, r0, VV_interes_n
     DIVI r1, 2
     ST r1, r0, VV_interes_n
-vidz514:
+vidz527:
 ; if ((HV[v] & ~TV[v]) >> w & 1) n = n + 20;       /* (antes eso hacia algo, con un boton que cambio) */
     LD r1, r0, VV_interes_v
     LD r1, r1, VV_HV
@@ -15686,18 +15964,18 @@ vidz514:
     LD r2, r0, VV_interes_w
     SHR r1, r2
     ANDI r1, 1
-    JZ r1, vidz515
+    JZ r1, vidz528
     LD r1, r0, VV_interes_n
     ADDI r1, 20
     ST r1, r0, VV_interes_n
-vidz515:
+vidz528:
 ; return n ? n : 1;
     LD r1, r0, VV_interes_n
-    JZ r1, vidz516
-    JMP vidz517
-vidz516:
+    JZ r1, vidz529
+    JMP vidz530
+vidz529:
     LI r1, 1
-vidz517:
+vidz530:
     POP lr
     RET
 
@@ -15716,23 +15994,23 @@ vid_vetado:
 vid_veta:
     LD r1, r0, VV_veta_m
     SEQI r1, 2
-    JZ r1, vidz520
+    JZ r1, vidz533
     LD r1, r0, VV_veta_v
     SEQI r1, 19
-    JZ r1, vidz522
+    JZ r1, vidz535
     LI r1, 3
-    JMP vidz523
-vidz522:
+    JMP vidz536
+vidz535:
     LI r1, 1
-vidz523:
-    JMP vidz521
-vidz520:
+vidz536:
+    JMP vidz534
+vidz533:
     LD r1, r0, VV_veta_m
     SEQI r1, 5
-    JZ r1, vidz524
+    JZ r1, vidz537
     LI r1, 2
-    JMP vidz525
-vidz524:
+    JMP vidz538
+vidz537:
     LD r1, r0, VV_veta_b
     SHLI r1, 8
     LD r2, r0, VV_veta_v
@@ -15740,8 +16018,8 @@ vidz524:
     OR r1, r2
     LD r2, r0, VV_veta_w
     OR r1, r2
-vidz525:
-vidz521:
+vidz538:
+vidz534:
     ST r1, r0, VV_veta_z
     SHRI r1, 5
     LD r1, r1, VV_VE
@@ -15762,15 +16040,15 @@ vid_elige:
 ; for (b = 1; b <= NB; b++) if (US[b] < 2) { GB = b; GV = 16; GW = 16; GM = 1; return 1; }
     LI r1, 1
     ST r1, r0, VV_elige_b
-vidz527:
+vidz540:
     LD r1, r0, VV_NB
     LD r2, r0, VV_elige_b
     SLT r1, r2
-    JNZ r1, vidz528
+    JNZ r1, vidz541
     LD r1, r0, VV_elige_b
     LD r1, r1, VV_US
     SLTI r1, 2
-    JZ r1, vidz530
+    JZ r1, vidz543
     LD r1, r0, VV_elige_b
     ST r1, r0, VV_GB
     LI r1, 16
@@ -15782,69 +16060,69 @@ vidz527:
     LI r1, 1
     POP lr
     RET
-vidz530:
-vidz529:
+vidz543:
+vidz542:
     LD r1, r0, VV_elige_b
     ADDI r1, 1
     ST r1, r0, VV_elige_b
-    JMP vidz527
-vidz528:
+    JMP vidz540
+vidz541:
 ; if (VN != NSA || NAC > VT) { for (z = 0; z < 72; z++) VE[z] = 0; VN = NSA; VT = NAC + 60; }
     LD r1, r0, VV_VN
     LD r2, r0, VV_NSA
     SEQ r1, r2
-    JZ r1, vidz532
+    JZ r1, vidz545
     LD r1, r0, VV_VT
     LD r2, r0, VV_NAC
     SLT r1, r2
-    JZ r1, vidz531
-vidz532:
+    JZ r1, vidz544
+vidz545:
     ST r0, r0, VV_elige_z
-vidz533:
+vidz546:
     LD r1, r0, VV_elige_z
     SLTI r1, 72
-    JZ r1, vidz534
+    JZ r1, vidz547
     LD r2, r0, VV_elige_z
     ST r0, r2, VV_VE
-vidz535:
+vidz548:
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_elige_z
-    JMP vidz533
-vidz534:
+    JMP vidz546
+vidz547:
     LD r1, r0, VV_NSA
     ST r1, r0, VV_VN
     LD r1, r0, VV_NAC
     ADDI r1, 60
     ST r1, r0, VV_VT
-vidz531:
+vidz544:
 ; for (z = 0; z < 17; z++) CN[z] = 0;
     ST r0, r0, VV_elige_z
-vidz536:
+vidz549:
     LD r1, r0, VV_elige_z
     SLTI r1, 17
-    JZ r1, vidz537
+    JZ r1, vidz550
     LD r2, r0, VV_elige_z
     ST r0, r2, VV_CN
-vidz538:
+vidz551:
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_elige_z
-    JMP vidz536
-vidz537:
+    JMP vidz549
+vidz550:
 ; for (z = 0; z < 256; z++) if (MA[z] && MA[z] < 17) CN[MA[z] - 1]++;
     ST r0, r0, VV_elige_z
-vidz539:
+vidz552:
     LD r1, r0, VV_elige_z
     SLTI r1, 256
-    JZ r1, vidz540
+    JZ r1, vidz553
     LD r1, r0, VV_elige_z
     LD r1, r1, VV_MA
-    JZ r1, vidz542
+    JZ r1, vidz555
     LD r1, r0, VV_elige_z
     LD r1, r1, VV_MA
     SLTI r1, 17
-    JZ r1, vidz542
+    JZ r1, vidz555
     LD r1, r0, VV_elige_z
     LD r1, r1, VV_MA
     LD r1, r1, VV_CN-1
@@ -15852,39 +16130,39 @@ vidz539:
     LD r2, r0, VV_elige_z
     LD r2, r2, VV_MA
     ST r1, r2, VV_CN-1
-vidz542:
-vidz541:
+vidz555:
+vidz554:
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_elige_z
-    JMP vidz539
-vidz540:
+    JMP vidz552
+vidz553:
 ; PAR = 2;
     LI r1, 2
     ST r1, r0, VV_PAR
 ; for (z = 1; z < 16; z++) if (CN[z] > CN[PAR - 1]) PAR = z + 1;
     LI r1, 1
     ST r1, r0, VV_elige_z
-vidz543:
+vidz556:
     LD r1, r0, VV_elige_z
     SLTI r1, 16
-    JZ r1, vidz544
+    JZ r1, vidz557
     LD r1, r0, VV_PAR
     LD r1, r1, VV_CN-1
     LD r2, r0, VV_elige_z
     LD r2, r2, VV_CN
     SLT r1, r2
-    JZ r1, vidz546
+    JZ r1, vidz559
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_PAR
-vidz546:
-vidz545:
+vidz559:
+vidz558:
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_elige_z
-    JMP vidz543
-vidz544:
+    JMP vidz556
+vidz557:
 ; balance();
     CALL vid_balance
 ; mejor = 99999;
@@ -15892,19 +16170,19 @@ vidz544:
     ST r1, r0, VV_elige_mejor
 ; for (atr = 0; atr < 2; atr++) {
     ST r0, r0, VV_elige_atr
-vidz547:
+vidz560:
     LD r1, r0, VV_elige_atr
     SLTI r1, 2
-    JZ r1, vidz548
+    JZ r1, vidz561
 ; if (atr) { for (z = 1; z < 16; z++) QU[z] = quien(2, 0, z) < 999 ? 1 : 0; }
     LD r1, r0, VV_elige_atr
-    JZ r1, vidz550
+    JZ r1, vidz563
     LI r1, 1
     ST r1, r0, VV_elige_z
-vidz551:
+vidz564:
     LD r1, r0, VV_elige_z
     SLTI r1, 16
-    JZ r1, vidz552
+    JZ r1, vidz565
     LI r1, 2
     ST r1, r0, VV_quien_a
     ST r0, r0, VV_quien_que
@@ -15912,21 +16190,21 @@ vidz551:
     ST r1, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz554
+    JZ r1, vidz567
     LI r1, 1
-    JMP vidz555
-vidz554:
+    JMP vidz568
+vidz567:
     LI r1, 0
-vidz555:
+vidz568:
     LD r2, r0, VV_elige_z
     ST r1, r2, VV_QU
-vidz553:
+vidz566:
     LD r1, r0, VV_elige_z
     ADDI r1, 1
     ST r1, r0, VV_elige_z
-    JMP vidz551
-vidz552:
-vidz550:
+    JMP vidz564
+vidz565:
+vidz563:
 ; recorre(atr); cerca();
     LD r1, r0, VV_elige_atr
     ST r1, r0, VV_recorre_atr
@@ -15934,19 +16212,19 @@ vidz550:
     CALL vid_cerca
 ; for (w = 0; w < 16; w++) CW[w] = w == S[6] ? 0 : w == 0 ? (quien(3, 1, 0) < 999 ? 4 : 999) : quien(3, 0, w);
     ST r0, r0, VV_elige_w
-vidz556:
+vidz569:
     LD r1, r0, VV_elige_w
     SLTI r1, 16
-    JZ r1, vidz557
+    JZ r1, vidz570
     LD r1, r0, VV_elige_w
     LD r2, r0, VV_S+6
     SEQ r1, r2
-    JZ r1, vidz559
+    JZ r1, vidz572
     LI r1, 0
-    JMP vidz560
-vidz559:
+    JMP vidz573
+vidz572:
     LD r1, r0, VV_elige_w
-    JNZ r1, vidz561
+    JNZ r1, vidz574
     LI r1, 3
     ST r1, r0, VV_quien_a
     LI r1, 1
@@ -15954,74 +16232,74 @@ vidz559:
     ST r0, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz563
+    JZ r1, vidz576
     LI r1, 4
-    JMP vidz564
-vidz563:
+    JMP vidz577
+vidz576:
     LI r1, 999
-vidz564:
-    JMP vidz562
-vidz561:
+vidz577:
+    JMP vidz575
+vidz574:
     LI r1, 3
     ST r1, r0, VV_quien_a
     ST r0, r0, VV_quien_que
     LD r1, r0, VV_elige_w
     ST r1, r0, VV_quien_x
     CALL vid_quien
-vidz562:
-vidz560:
+vidz575:
+vidz573:
     LD r2, r0, VV_elige_w
     ST r1, r2, VV_CW
-vidz558:
+vidz571:
     LD r1, r0, VV_elige_w
     ADDI r1, 1
     ST r1, r0, VV_elige_w
-    JMP vidz556
-vidz557:
+    JMP vidz569
+vidz570:
 ; for (b = 1; b <= NB; b++) for (v = 0; v < 16; v++) {
     LI r1, 1
     ST r1, r0, VV_elige_b
-vidz565:
+vidz578:
     LD r1, r0, VV_NB
     LD r2, r0, VV_elige_b
     SLT r1, r2
-    JNZ r1, vidz566
+    JNZ r1, vidz579
     ST r0, r0, VV_elige_v
-vidz568:
+vidz581:
     LD r1, r0, VV_elige_v
     SLTI r1, 16
-    JZ r1, vidz569
+    JZ r1, vidz582
 ; if (DN[v] == 999) continue;
     LD r1, r0, VV_elige_v
     LD r1, r1, VV_DN
     SEQI r1, 999
-    JNZ r1, vidz570
+    JNZ r1, vidz583
 ; for (w = 0; w < 16; w++) {
     ST r0, r0, VV_elige_w
-vidz572:
+vidz585:
     LD r1, r0, VV_elige_w
     SLTI r1, 16
-    JZ r1, vidz573
+    JZ r1, vidz586
 ; if (CW[w] >= 999) continue;
     LD r1, r0, VV_elige_w
     LD r1, r1, VV_CW
     SLTI r1, 999
-    JZ r1, vidz574
+    JZ r1, vidz587
 ; if (w == v && w && w != S[6] && CN[v] < 2) continue;
     LD r1, r0, VV_elige_w
     LD r2, r0, VV_elige_v
     SEQ r1, r2
-    JZ r1, vidz577
+    JZ r1, vidz590
     LD r1, r0, VV_elige_w
-    JZ r1, vidz577
+    JZ r1, vidz590
     LD r2, r0, VV_S+6
     SEQ r1, r2
-    JNZ r1, vidz577
+    JNZ r1, vidz590
     LD r1, r0, VV_elige_v
     LD r1, r1, VV_CN
     SLTI r1, 2
-    JNZ r1, vidz574
-vidz577:
+    JNZ r1, vidz587
+vidz590:
 ; n = interes(b, v, w);
     LD r1, r0, VV_elige_b
     ST r1, r0, VV_interes_b
@@ -16032,7 +16310,7 @@ vidz577:
     CALL vid_interes
     ST r1, r0, VV_elige_n
 ; if (n == 0) continue;
-    JZ r1, vidz574
+    JZ r1, vidz587
 ; if (vetado(b << 8 | v << 4 | w)) continue;
     LD r1, r0, VV_elige_b
     SHLI r1, 8
@@ -16043,7 +16321,7 @@ vidz577:
     OR r1, r2
     ST r1, r0, VV_vetado_k
     CALL vid_vetado
-    JNZ r1, vidz574
+    JNZ r1, vidz587
 ; t = (DN[v] + CW[w] + 6) * 64 / n;
     LD r1, r0, VV_elige_v
     LD r1, r1, VV_DN
@@ -16058,7 +16336,7 @@ vidz577:
 ; if (t < mejor) { mejor = t; GB = b; GV = v; GW = w; GM = 3; }
     LD r2, r0, VV_elige_mejor
     SLT r1, r2
-    JZ r1, vidz580
+    JZ r1, vidz593
     LD r1, r0, VV_elige_t
     ST r1, r0, VV_elige_mejor
     LD r1, r0, VV_elige_b
@@ -16069,49 +16347,49 @@ vidz577:
     ST r1, r0, VV_GW
     LI r1, 3
     ST r1, r0, VV_GM
-vidz580:
-vidz574:
+vidz593:
+vidz587:
     LD r1, r0, VV_elige_w
     ADDI r1, 1
     ST r1, r0, VV_elige_w
-    JMP vidz572
-vidz573:
-vidz570:
+    JMP vidz585
+vidz586:
+vidz583:
     LD r1, r0, VV_elige_v
     ADDI r1, 1
     ST r1, r0, VV_elige_v
-    JMP vidz568
-vidz569:
-vidz567:
+    JMP vidz581
+vidz582:
+vidz580:
     LD r1, r0, VV_elige_b
     ADDI r1, 1
     ST r1, r0, VV_elige_b
-    JMP vidz565
-vidz566:
+    JMP vidz578
+vidz579:
 ; if (NF && !vetado(1)) { t = (DI[NF - 1] + 6) * 64 / (atr ? IFX : IFR); if (t <= mejor) { mejor = t; GB = 0; GV = 17; GW = 16; GM = 2; } }
     LD r1, r0, VV_NF
-    JZ r1, vidz581
+    JZ r1, vidz594
     LI r1, 1
     ST r1, r0, VV_vetado_k
     CALL vid_vetado
-    JNZ r1, vidz581
+    JNZ r1, vidz594
     LD r1, r0, VV_NF
     LD r1, r1, VV_DI-1
     ADDI r1, 6
     MULI r1, 64
     LD r2, r0, VV_elige_atr
-    JZ r2, vidz582
+    JZ r2, vidz595
     LI r2, 20
-    JMP vidz583
-vidz582:
+    JMP vidz596
+vidz595:
     LI r2, 8
-vidz583:
+vidz596:
     DIV r1, r2
     ST r1, r0, VV_elige_t
     LD r1, r0, VV_elige_mejor
     LD r2, r0, VV_elige_t
     SLT r1, r2
-    JNZ r1, vidz584
+    JNZ r1, vidz597
     LD r1, r0, VV_elige_t
     ST r1, r0, VV_elige_mejor
     ST r0, r0, VV_GB
@@ -16121,15 +16399,15 @@ vidz583:
     ST r1, r0, VV_GW
     LI r1, 2
     ST r1, r0, VV_GM
-vidz584:
-vidz581:
+vidz597:
+vidz594:
 ; if (NJ && !vetado(3)) { t = (DI[NJ - 1] + 6) * 64 / IFR; if (t <= mejor) { mejor = t; GB = NJB; GV = 19; GW = 16; GM = 2; } }
     LD r1, r0, VV_NJ
-    JZ r1, vidz585
+    JZ r1, vidz598
     LI r1, 3
     ST r1, r0, VV_vetado_k
     CALL vid_vetado
-    JNZ r1, vidz585
+    JNZ r1, vidz598
     LD r1, r0, VV_NJ
     LD r1, r1, VV_DI-1
     ADDI r1, 6
@@ -16139,7 +16417,7 @@ vidz581:
     LD r1, r0, VV_elige_mejor
     LD r2, r0, VV_elige_t
     SLT r1, r2
-    JNZ r1, vidz586
+    JNZ r1, vidz599
     LD r1, r0, VV_elige_t
     ST r1, r0, VV_elige_mejor
     LD r1, r0, VV_NJB
@@ -16150,28 +16428,28 @@ vidz581:
     ST r1, r0, VV_GW
     LI r1, 2
     ST r1, r0, VV_GM
-vidz586:
-vidz585:
+vidz599:
+vidz598:
 ; if (!vetado(2) && quien(5, 0, 0) < 999) { z = DN[RV < 16 ? RV : 0]; t = (z + 12) * 64 / ISA; if (z < 999 && t <= mejor) { mejor = t; GB = RB; GV = RV; GW = RW; GM = 5; } }
     LI r1, 2
     ST r1, r0, VV_vetado_k
     CALL vid_vetado
-    JNZ r1, vidz587
+    JNZ r1, vidz600
     LI r1, 5
     ST r1, r0, VV_quien_a
     ST r0, r0, VV_quien_que
     ST r0, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz587
+    JZ r1, vidz600
     LD r1, r0, VV_RV
     SLTI r1, 16
-    JZ r1, vidz588
+    JZ r1, vidz601
     LD r1, r0, VV_RV
-    JMP vidz589
-vidz588:
+    JMP vidz602
+vidz601:
     LI r1, 0
-vidz589:
+vidz602:
     LD r1, r1, VV_DN
     ST r1, r0, VV_elige_z
     ADDI r1, 12
@@ -16180,11 +16458,11 @@ vidz589:
     ST r1, r0, VV_elige_t
     LD r1, r0, VV_elige_z
     SLTI r1, 999
-    JZ r1, vidz590
+    JZ r1, vidz603
     LD r1, r0, VV_elige_mejor
     LD r2, r0, VV_elige_t
     SLT r1, r2
-    JNZ r1, vidz590
+    JNZ r1, vidz603
     LD r1, r0, VV_elige_t
     ST r1, r0, VV_elige_mejor
     LD r1, r0, VV_RB
@@ -16195,18 +16473,18 @@ vidz589:
     ST r1, r0, VV_GW
     LI r1, 5
     ST r1, r0, VV_GM
-vidz590:
-vidz587:
+vidz603:
+vidz600:
 ; if (mejor < UMB) break;
     LD r1, r0, VV_elige_mejor
     SLTI r1, 150
-    JNZ r1, vidz548
-vidz549:
+    JNZ r1, vidz561
+vidz562:
     LD r1, r0, VV_elige_atr
     ADDI r1, 1
     ST r1, r0, VV_elige_atr
-    JMP vidz547
-vidz548:
+    JMP vidz560
+vidz561:
 ; return mejor < 99999;
     LD r1, r0, VV_elige_mejor
     LIW r2, 99999
@@ -16222,25 +16500,25 @@ vid_hambre:
     ST r1, r0, VV_hambre_x
 ; if (!MUERE || S[5] > 87) return 0;
     LD r1, r0, VV_MUERE
-    JZ r1, vidz594
+    JZ r1, vidz607
     LD r1, r0, VV_S+5
     SLTI r1, 88
-    JNZ r1, vidz593
-vidz594:
+    JNZ r1, vidz606
+vidz607:
     LI r1, 0
     POP lr
     RET
-vidz593:
+vidz606:
 ; if (NAC > NSB + 250) return 0;    /* (trabado: que se acabe, y que le acomoden la casa) */
     LD r1, r0, VV_NSB
     ADDI r1, 250
     LD r2, r0, VV_NAC
     SLT r1, r2
-    JZ r1, vidz595
+    JZ r1, vidz608
     LI r1, 0
     POP lr
     RET
-vidz595:
+vidz608:
 ; recorre(0); cerca();
     ST r0, r0, VV_recorre_atr
     CALL vid_recorre
@@ -16252,31 +16530,31 @@ vidz595:
     ST r0, r0, VV_quien_x
     CALL vid_quien
     SEQI r1, 999
-    JZ r1, vidz596
+    JZ r1, vidz609
     LI r1, 0
     POP lr
     RET
-vidz596:
+vidz609:
 ; d = RV < 16 ? DN[RV] : 1;
     LD r1, r0, VV_RV
     SLTI r1, 16
-    JZ r1, vidz597
+    JZ r1, vidz610
     LD r1, r0, VV_RV
     LD r1, r1, VV_DN
-    JMP vidz598
-vidz597:
+    JMP vidz611
+vidz610:
     LI r1, 1
-vidz598:
+vidz611:
     ST r1, r0, VV_hambre_d
 ; if (d > 900) { for (z = 1; z < 16; z++) QU[z] = quien(2, 0, z) < 999 ? 1 : 0; recorre(1); cerca(); quien(4, 0, 0); d = RV < 16 ? DN[RV] : 1; }
     SLTI r1, 901
-    JNZ r1, vidz599
+    JNZ r1, vidz612
     LI r1, 1
     ST r1, r0, VV_hambre_z
-vidz600:
+vidz613:
     LD r1, r0, VV_hambre_z
     SLTI r1, 16
-    JZ r1, vidz601
+    JZ r1, vidz614
     LI r1, 2
     ST r1, r0, VV_quien_a
     ST r0, r0, VV_quien_que
@@ -16284,20 +16562,20 @@ vidz600:
     ST r1, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz603
+    JZ r1, vidz616
     LI r1, 1
-    JMP vidz604
-vidz603:
+    JMP vidz617
+vidz616:
     LI r1, 0
-vidz604:
+vidz617:
     LD r2, r0, VV_hambre_z
     ST r1, r2, VV_QU
-vidz602:
+vidz615:
     LD r1, r0, VV_hambre_z
     ADDI r1, 1
     ST r1, r0, VV_hambre_z
-    JMP vidz600
-vidz601:
+    JMP vidz613
+vidz614:
     LI r1, 1
     ST r1, r0, VV_recorre_atr
     CALL vid_recorre
@@ -16309,19 +16587,19 @@ vidz601:
     CALL vid_quien
     LD r1, r0, VV_RV
     SLTI r1, 16
-    JZ r1, vidz605
+    JZ r1, vidz618
     LD r1, r0, VV_RV
     LD r1, r1, VV_DN
-    JMP vidz606
-vidz605:
+    JMP vidz619
+vidz618:
     LI r1, 1
-vidz606:
+vidz619:
     ST r1, r0, VV_hambre_d
-vidz599:
+vidz612:
 ; if (d > 900 || S[5] >= 2 * x + d + 12) return 0;
     LD r1, r0, VV_hambre_d
     SLTI r1, 901
-    JZ r1, vidz608
+    JZ r1, vidz621
     LD r1, r0, VV_S+5
     LD r2, r0, VV_hambre_x
     MULI r2, 2
@@ -16329,12 +16607,12 @@ vidz599:
     ADD r2, r3
     ADDI r2, 12
     SLT r1, r2
-    JNZ r1, vidz607
-vidz608:
+    JNZ r1, vidz620
+vidz621:
     LI r1, 0
     POP lr
     RET
-vidz607:
+vidz620:
 ; b = RB; v = RV; w = RW;
     LD r1, r0, VV_RB
     ST r1, r0, VV_hambre_b
@@ -16370,47 +16648,47 @@ vid_repasa:
     LD r2, r0, VV_NSA
     SUB r1, r2
     SLTI r1, 151
-    JNZ r1, vidz610
+    JNZ r1, vidz623
     ST r0, r0, VV_repasa_i
-vidz611:
+vidz624:
     LD r1, r0, VV_repasa_i
     SLTI r1, 72
-    JZ r1, vidz612
+    JZ r1, vidz625
     LD r2, r0, VV_repasa_i
     ST r0, r2, VV_PR
-vidz613:
+vidz626:
     LD r1, r0, VV_repasa_i
     ADDI r1, 1
     ST r1, r0, VV_repasa_i
-    JMP vidz611
-vidz612:
+    JMP vidz624
+vidz625:
     LD r1, r0, VV_NAC
     ST r1, r0, VV_NSA
     ST r0, r0, VV_repasa_i
-vidz614:
+vidz627:
     LD r1, r0, VV_repasa_i
     SLTI r1, 16
-    JZ r1, vidz615
+    JZ r1, vidz628
     LD r2, r0, VV_repasa_i
     ST r0, r2, VV_FV
     ST r0, r2, VV_FW
-vidz616:
+vidz629:
     LD r1, r0, VV_repasa_i
     ADDI r1, 1
     ST r1, r0, VV_repasa_i
-    JMP vidz614
-vidz615:
-vidz610:
+    JMP vidz627
+vidz628:
+vidz623:
 ; recorre(0);
     ST r0, r0, VV_recorre_atr
     CALL vid_recorre
 ; for (i = 0; i < NCO; i++) { n = ((CO[i] >> 2) + DR[CO[i] & 3]) & 255; if (MA[n] > 1 && NAC - MT[n] > v) { v = NAC - MT[n]; c = CO[i] + 1; } }
     ST r0, r0, VV_repasa_i
-vidz617:
+vidz630:
     LD r1, r0, VV_repasa_i
     LD r2, r0, VV_NCO
     SLT r1, r2
-    JZ r1, vidz618
+    JZ r1, vidz631
     LD r1, r0, VV_repasa_i
     LD r1, r1, VV_CO
     SHRI r1, 2
@@ -16423,14 +16701,14 @@ vidz617:
     ST r1, r0, VV_repasa_n
     LD r1, r1, VV_MA
     SLTI r1, 2
-    JNZ r1, vidz620
+    JNZ r1, vidz633
     LD r1, r0, VV_repasa_v
     LD r2, r0, VV_NAC
     LD r3, r0, VV_repasa_n
     LD r3, r3, VV_MT
     SUB r2, r3
     SLT r1, r2
-    JZ r1, vidz620
+    JZ r1, vidz633
     LD r1, r0, VV_NAC
     LD r2, r0, VV_repasa_n
     LD r2, r2, VV_MT
@@ -16440,24 +16718,24 @@ vidz617:
     LD r1, r1, VV_CO
     ADDI r1, 1
     ST r1, r0, VV_repasa_c
-vidz620:
-vidz619:
+vidz633:
+vidz632:
     LD r1, r0, VV_repasa_i
     ADDI r1, 1
     ST r1, r0, VV_repasa_i
-    JMP vidz617
-vidz618:
+    JMP vidz630
+vidz631:
 ; if (v > 40 && c) { hasta(c - 1); if (PL) { PL--; PB = PA[PL]; return 1; } }
     LD r1, r0, VV_repasa_v
     SLTI r1, 41
-    JNZ r1, vidz621
+    JNZ r1, vidz634
     LD r1, r0, VV_repasa_c
-    JZ r1, vidz621
+    JZ r1, vidz634
     ADDI r1, -1
     ST r1, r0, VV_hasta_p
     CALL vid_hasta
     LD r1, r0, VV_PL
-    JZ r1, vidz622
+    JZ r1, vidz635
     ADDI r1, -1
     ST r1, r0, VV_PL
     LD r1, r1, VV_PA
@@ -16465,8 +16743,8 @@ vidz618:
     LI r1, 1
     POP lr
     RET
-vidz622:
-vidz621:
+vidz635:
+vidz634:
 ; MOT = 7; PL = 0; PI = 0; PB = azar(NB) + 1; return 1;
     LI r1, 7
     ST r1, r0, VV_MOT
@@ -16484,10 +16762,10 @@ vidz621:
 ; W decide() {               /* -> que boton apretar ahora */
 vid_decide:
     PUSH lr
-; W b, c, i;
+; W b, c, i, u;
 ; if (S[5] == 0) { PL = 0; PB = 0; PI = 0; GA = 0; return 1; }
     LD r1, r0, VV_S+5
-    JNZ r1, vidz624
+    JNZ r1, vidz637
     ST r0, r0, VV_PL
     ST r0, r0, VV_PB
     ST r0, r0, VV_PI
@@ -16495,26 +16773,26 @@ vid_decide:
     LI r1, 1
     POP lr
     RET
-vidz624:
+vidz637:
 ; if (REI) { b = REI; REI = 0; return b; }
     LD r1, r0, VV_REI
-    JZ r1, vidz625
+    JZ r1, vidz638
     ST r1, r0, VV_decide_b
     ST r0, r0, VV_REI
     POP lr
     RET
-vidz625:
+vidz638:
 ; for (i = 0; i < 12; i++) {
     ST r0, r0, VV_decide_i
-vidz626:
+vidz639:
     LD r1, r0, VV_decide_i
     SLTI r1, 12
-    JZ r1, vidz627
+    JZ r1, vidz640
 ; if (PI < PL) { b = PA[PI]; PI++; return b; }
     LD r1, r0, VV_PI
     LD r2, r0, VV_PL
     SLT r1, r2
-    JZ r1, vidz629
+    JZ r1, vidz642
     LD r1, r0, VV_PI
     LD r1, r1, VV_PA
     ST r1, r0, VV_decide_b
@@ -16524,59 +16802,59 @@ vidz626:
     LD r1, r0, VV_decide_b
     POP lr
     RET
-vidz629:
+vidz642:
 ; if (PB) { b = PB; PB = 0; if (QN < 2 && MOT == GM) GA = 0; else ETA = 1; return b; }
     LD r1, r0, VV_PB
-    JZ r1, vidz630
+    JZ r1, vidz643
     ST r1, r0, VV_decide_b
     ST r0, r0, VV_PB
     LD r1, r0, VV_QN
     SLTI r1, 2
-    JZ r1, vidz631
+    JZ r1, vidz644
     LD r1, r0, VV_MOT
     LD r2, r0, VV_GM
     SEQ r1, r2
-    JZ r1, vidz631
+    JZ r1, vidz644
     ST r0, r0, VV_GA
-    JMP vidz632
-vidz631:
+    JMP vidz645
+vidz644:
     LI r1, 1
     ST r1, r0, VV_ETA
-vidz632:
+vidz645:
     LD r1, r0, VV_decide_b
     POP lr
     RET
-vidz630:
+vidz643:
 ; PL = 0; PI = 0;
     ST r0, r0, VV_PL
     ST r0, r0, VV_PI
 ; if (GA && GV == 17 && MOT == 2 && QN < 2 && GT & 0x80000000) GA = 0;      /* (ya miro) */
     LD r1, r0, VV_GA
-    JZ r1, vidz633
+    JZ r1, vidz646
     LD r1, r0, VV_GV
     SEQI r1, 17
-    JZ r1, vidz633
+    JZ r1, vidz646
     LD r1, r0, VV_MOT
     SEQI r1, 2
-    JZ r1, vidz633
+    JZ r1, vidz646
     LD r1, r0, VV_QN
     SLTI r1, 2
-    JZ r1, vidz633
+    JZ r1, vidz646
     LD r1, r0, VV_GT
     LIW r2, 2147483648
     AND r1, r2
-    JZ r1, vidz633
+    JZ r1, vidz646
     ST r0, r0, VV_GA
-vidz633:
+vidz646:
 ; if (GA && NAC > (GT & 0x7FFFFFFF)) { veta(GM, GB, GV, GW); GA = 0; }
     LD r1, r0, VV_GA
-    JZ r1, vidz634
+    JZ r1, vidz647
     LD r1, r0, VV_GT
     LIW r2, 2147483647
     AND r1, r2
     LD r2, r0, VV_NAC
     SLT r1, r2
-    JZ r1, vidz634
+    JZ r1, vidz647
     LD r1, r0, VV_GM
     ST r1, r0, VV_veta_m
     LD r1, r0, VV_GB
@@ -16587,34 +16865,34 @@ vidz633:
     ST r1, r0, VV_veta_w
     CALL vid_veta
     ST r0, r0, VV_GA
-vidz634:
+vidz647:
 ; if (!GA) {
     LD r1, r0, VV_GA
-    JNZ r1, vidz635
+    JNZ r1, vidz648
 ; if (!elige()) { repasa(); continue; }
     CALL vid_elige
-    JNZ r1, vidz636
+    JNZ r1, vidz649
     CALL vid_repasa
-    JMP vidz628
-vidz636:
+    JMP vidz641
+vidz649:
 ; GA = 1; GT = 0; for (c = 0; c < 12; c++) COM[c] = 0;
     LI r1, 1
     ST r1, r0, VV_GA
     ST r0, r0, VV_GT
     ST r0, r0, VV_decide_c
-vidz637:
+vidz650:
     LD r1, r0, VV_decide_c
     SLTI r1, 12
-    JZ r1, vidz638
+    JZ r1, vidz651
     LD r2, r0, VV_decide_c
     ST r0, r2, VV_COM
-vidz639:
+vidz652:
     LD r1, r0, VV_decide_c
     ADDI r1, 1
     ST r1, r0, VV_decide_c
-    JMP vidz637
-vidz638:
-vidz635:
+    JMP vidz650
+vidz651:
+vidz648:
 ; c = resuelve(GB, GV, GW); MOT = GM;
     LD r1, r0, VV_GB
     ST r1, r0, VV_resuelve_b
@@ -16626,9 +16904,61 @@ vidz635:
     ST r1, r0, VV_decide_c
     LD r1, r0, VV_GM
     ST r1, r0, VV_MOT
+; if (CUE && GV == 17 && c && NF) {          /* ¿cuantas veces quiso mirar ese lugar, y no pudo? (sus pasos pueden ser muy largos): que mire otra cosa */
+    LD r1, r0, VV_CUE
+    JZ r1, vidz653
+    LD r1, r0, VV_GV
+    SEQI r1, 17
+    JZ r1, vidz653
+    LD r1, r0, VV_decide_c
+    JZ r1, vidz653
+    LD r1, r0, VV_NF
+    JZ r1, vidz653
+; b = DR[(NF - 1) & 3]; u = ((NF - 1 >> 2) + b) & 255; while (MA[u] == 1) u = (u + b) & 255;
+    ADDI r1, -1
+    ANDI r1, 3
+    LD r1, r1, VV_DR
+    ST r1, r0, VV_decide_b
+    LD r1, r0, VV_NF
+    ADDI r1, -1
+    SHRI r1, 2
+    LD r2, r0, VV_decide_b
+    ADD r1, r2
+    ANDI r1, 255
+    ST r1, r0, VV_decide_u
+vidz654:
+    LD r1, r0, VV_decide_u
+    LD r1, r1, VV_MA
+    SEQI r1, 1
+    JZ r1, vidz655
+    LD r1, r0, VV_decide_u
+    LD r2, r0, VV_decide_b
+    ADD r1, r2
+    ANDI r1, 255
+    ST r1, r0, VV_decide_u
+    JMP vidz654
+vidz655:
+; if (MA[u] == 0) { MT[u]++; if (MT[u] > 8) MA[u] = 17; }
+    LD r1, r0, VV_decide_u
+    LD r1, r1, VV_MA
+    JNZ r1, vidz656
+    LD r1, r0, VV_decide_u
+    LD r1, r1, VV_MT
+    ADDI r1, 1
+    LD r2, r0, VV_decide_u
+    ST r1, r2, VV_MT
+    LD r1, r0, VV_decide_u
+    LD r1, r1, VV_MT
+    SLTI r1, 9
+    JNZ r1, vidz657
+    LI r1, 17
+    ST r1, r2, VV_MA
+vidz657:
+vidz656:
+vidz653:
 ; if (!c) { veta(GM, GB, GV, GW); GA = 0; PL = 0; PB = 0; continue; }
     LD r1, r0, VV_decide_c
-    JNZ r1, vidz640
+    JNZ r1, vidz658
     LD r1, r0, VV_GM
     ST r1, r0, VV_veta_m
     LD r1, r0, VV_GB
@@ -16641,29 +16971,29 @@ vidz635:
     ST r0, r0, VV_GA
     ST r0, r0, VV_PL
     ST r0, r0, VV_PB
-    JMP vidz628
-vidz640:
+    JMP vidz641
+vidz658:
 ; if (!GT) GT = NAC + 4 * c + 30;
     LD r1, r0, VV_GT
-    JNZ r1, vidz641
+    JNZ r1, vidz659
     LD r1, r0, VV_NAC
     LD r2, r0, VV_decide_c
     MULI r2, 4
     ADD r1, r2
     ADDI r1, 30
     ST r1, r0, VV_GT
-vidz641:
+vidz659:
 ; if (hambre()) { MOT = 4; continue; }
     CALL vid_hambre
-    JZ r1, vidz642
+    JZ r1, vidz660
     LI r1, 4
     ST r1, r0, VV_MOT
-    JMP vidz628
-vidz642:
+    JMP vidz641
+vidz660:
 ; if (MOT != 4) { resuelve(GB, GV, GW); if (GM == 2 && QN < 2) { GT = GT | 0x80000000; if (PL == 0) { GA = 0; veta(2, 0, 17, 16); } } }
     LD r1, r0, VV_MOT
     SEQI r1, 4
-    JNZ r1, vidz643
+    JNZ r1, vidz661
     LD r1, r0, VV_GB
     ST r1, r0, VV_resuelve_b
     LD r1, r0, VV_GV
@@ -16673,16 +17003,16 @@ vidz642:
     CALL vid_resuelve
     LD r1, r0, VV_GM
     SEQI r1, 2
-    JZ r1, vidz644
+    JZ r1, vidz662
     LD r1, r0, VV_QN
     SLTI r1, 2
-    JZ r1, vidz644
+    JZ r1, vidz662
     LD r1, r0, VV_GT
     LIW r2, 2147483648
     OR r1, r2
     ST r1, r0, VV_GT
     LD r1, r0, VV_PL
-    JNZ r1, vidz645
+    JNZ r1, vidz663
     ST r0, r0, VV_GA
     LI r1, 2
     ST r1, r0, VV_veta_m
@@ -16692,15 +17022,15 @@ vidz642:
     LI r1, 16
     ST r1, r0, VV_veta_w
     CALL vid_veta
-vidz645:
-vidz644:
-vidz643:
-vidz628:
+vidz663:
+vidz662:
+vidz661:
+vidz641:
     LD r1, r0, VV_decide_i
     ADDI r1, 1
     ST r1, r0, VV_decide_i
-    JMP vidz626
-vidz627:
+    JMP vidz639
+vidz640:
 ; MOT = 7; PL = 0; PB = 0; QN = 0;
     LI r1, 7
     ST r1, r0, VV_MOT
@@ -16722,65 +17052,65 @@ vid_siguio:
     LD r1, r0, VV_S
     LD r2, r0, VV_A0
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+1
     LD r2, r0, VV_A0+1
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+2
     LD r2, r0, VV_A0+2
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+3
     LD r2, r0, VV_A0+3
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+4
     LD r2, r0, VV_A0+4
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+6
     LD r2, r0, VV_A0+6
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_S+7
     LD r2, r0, VV_A0+7
     SEQ r1, r2
-    JZ r1, vidz647
+    JZ r1, vidz665
     LD r1, r0, VV_A0+5
     LD r2, r0, VV_S+5
     SLT r1, r2
-    JNZ r1, vidz647
+    JNZ r1, vidz665
     LI r1, 1
-    JMP vidz648
-vidz647:
+    JMP vidz666
+vidz665:
     LI r1, 0
-vidz648:
+vidz666:
     ST r1, r0, VV_siguio_nada
 ; if (S[7] != A0[7] || NVI != NV0) { NSB = NAC; NV0 = NVI; }
     LD r1, r0, VV_S+7
     LD r2, r0, VV_A0+7
     SEQ r1, r2
-    JZ r1, vidz650
+    JZ r1, vidz668
     LD r1, r0, VV_NVI
     LD r2, r0, VV_NV0
     SEQ r1, r2
-    JNZ r1, vidz649
-vidz650:
+    JNZ r1, vidz667
+vidz668:
     LD r1, r0, VV_NAC
     ST r1, r0, VV_NSB
     LD r1, r0, VV_NVI
     ST r1, r0, VV_NV0
-vidz649:
+vidz667:
 ; if (ETA && nada && !REI) { if (GA) veta(GM, GB, GV, GW); GA = 0; }
     LD r1, r0, VV_ETA
-    JZ r1, vidz651
+    JZ r1, vidz669
     LD r1, r0, VV_siguio_nada
-    JZ r1, vidz651
+    JZ r1, vidz669
     LD r1, r0, VV_REI
-    JNZ r1, vidz651
+    JNZ r1, vidz669
     LD r1, r0, VV_GA
-    JZ r1, vidz652
+    JZ r1, vidz670
     LD r1, r0, VV_GM
     ST r1, r0, VV_veta_m
     LD r1, r0, VV_GB
@@ -16790,18 +17120,18 @@ vidz649:
     LD r1, r0, VV_GW
     ST r1, r0, VV_veta_w
     CALL vid_veta
-vidz652:
+vidz670:
     ST r0, r0, VV_GA
-vidz651:
+vidz669:
 ; ETA = 0;
     ST r0, r0, VV_ETA
 ; if (!bien) { PL = 0; PI = 0; PB = 0; }
     LD r1, r0, VV_siguio_bien
-    JNZ r1, vidz653
+    JNZ r1, vidz671
     ST r0, r0, VV_PL
     ST r0, r0, VV_PI
     ST r0, r0, VV_PB
-vidz653:
+vidz671:
     POP lr
     RET
 
@@ -16823,10 +17153,10 @@ vid_w_mezcla:
     PUSH lr
     LD r1, r0, VV_w_mezcla_n
     ST r1, r0, VV_w_mezcla_i
-vidz656:
+vidz674:
     LD r1, r0, VV_w_mezcla_i
     SLTI r1, 2
-    JNZ r1, vidz657
+    JNZ r1, vidz675
     LD r1, r0, VV_w_mezcla_i
     ST r1, r0, VV_wa_n
     CALL vid_wa
@@ -16842,25 +17172,25 @@ vidz656:
     LD r1, r0, VV_w_mezcla_t
     LD r2, r0, VV_w_mezcla_j
     ST r1, r2, VV_WB
-vidz658:
+vidz676:
     LD r1, r0, VV_w_mezcla_i
     ADDI r1, -1
     ST r1, r0, VV_w_mezcla_i
-    JMP vidz656
-vidz657:
+    JMP vidz674
+vidz675:
     POP lr
     RET
 
-; W w_lugar(W a, W b) {      /* un lugar libre entre esas columnas, que no tape un paso ; 0: no hay */
+; W w_lugar(W a, W b) {      /* un lugar libre entre esas columnas, que no tape un paso, ni a una maquina, ni quede al lado de un portal (entre dos cerrarian un rincon) ; 0: no hay */
 vid_w_lugar:
     PUSH lr
 ; W n, c, h, k, x;
 ; for (n = 0; n < 200; n++) {
     ST r0, r0, VV_w_lugar_n
-vidz660:
+vidz678:
     LD r1, r0, VV_w_lugar_n
     SLTI r1, 200
-    JZ r1, vidz661
+    JZ r1, vidz679
 ; x = a + wa(b - a + 1); c = (1 + wa(9)) * 16 + x;
     LD r1, r0, VV_w_lugar_a
     PUSH r1
@@ -16884,76 +17214,101 @@ vidz660:
     ST r1, r0, VV_w_lugar_c
 ; if (WM[c]) continue;
     LD r1, r1, VV_WM
-    JNZ r1, vidz662
+    JNZ r1, vidz680
 ; k = 0;
     ST r0, r0, VV_w_lugar_k
-; for (h = 0; h < 4; h++) if (WM[c + DR[h] & 255] == 0) k++;
+; for (h = 0; h < 4; h++) { x = WM[(c + DR[h]) & 255]; if (x == 0) k++; if (x > 10 || WM[(c + DR[h] + DR[(h + 1) & 3]) & 255] == 11) k = 20; }
     ST r0, r0, VV_w_lugar_h
-vidz664:
+vidz682:
     LD r1, r0, VV_w_lugar_h
     SLTI r1, 4
-    JZ r1, vidz665
+    JZ r1, vidz683
     LD r1, r0, VV_w_lugar_c
     LD r2, r0, VV_w_lugar_h
     LD r2, r2, VV_DR
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_WM
-    JNZ r1, vidz667
+    ST r1, r0, VV_w_lugar_x
+    JNZ r1, vidz685
     LD r1, r0, VV_w_lugar_k
     ADDI r1, 1
     ST r1, r0, VV_w_lugar_k
-vidz667:
-vidz666:
+vidz685:
+    LD r1, r0, VV_w_lugar_x
+    SLTI r1, 11
+    JZ r1, vidz687
+    LD r1, r0, VV_w_lugar_c
+    LD r2, r0, VV_w_lugar_h
+    LD r2, r2, VV_DR
+    ADD r1, r2
+    LD r2, r0, VV_w_lugar_h
+    ADDI r2, 1
+    ANDI r2, 3
+    LD r2, r2, VV_DR
+    ADD r1, r2
+    ANDI r1, 255
+    LD r1, r1, VV_WM
+    SEQI r1, 11
+    JZ r1, vidz686
+vidz687:
+    LI r1, 20
+    ST r1, r0, VV_w_lugar_k
+vidz686:
+vidz684:
     LD r1, r0, VV_w_lugar_h
     ADDI r1, 1
     ST r1, r0, VV_w_lugar_h
-    JMP vidz664
-vidz665:
+    JMP vidz682
+vidz683:
+; if (k > 19) continue;
+    LD r1, r0, VV_w_lugar_k
+    SLTI r1, 20
+    JZ r1, vidz680
 ; for (h = 0; h < 6; h++) if (CC[h] && (CC[h] == c - 1 || CC[h] == c + 1)) k = 0;
     ST r0, r0, VV_w_lugar_h
-vidz668:
+vidz689:
     LD r1, r0, VV_w_lugar_h
     SLTI r1, 6
-    JZ r1, vidz669
+    JZ r1, vidz690
     LD r1, r0, VV_w_lugar_h
     LD r1, r1, VV_CC
-    JZ r1, vidz671
+    JZ r1, vidz692
     LD r1, r0, VV_w_lugar_h
     LD r1, r1, VV_CC
     LD r2, r0, VV_w_lugar_c
     ADDI r2, -1
     SEQ r1, r2
-    JNZ r1, vidz672
+    JNZ r1, vidz693
     LD r1, r0, VV_w_lugar_h
     LD r1, r1, VV_CC
     LD r2, r0, VV_w_lugar_c
     ADDI r2, 1
     SEQ r1, r2
-    JZ r1, vidz671
-vidz672:
+    JZ r1, vidz692
+vidz693:
     ST r0, r0, VV_w_lugar_k
-vidz671:
-vidz670:
+vidz692:
+vidz691:
     LD r1, r0, VV_w_lugar_h
     ADDI r1, 1
     ST r1, r0, VV_w_lugar_h
-    JMP vidz668
-vidz669:
+    JMP vidz689
+vidz690:
 ; if (k > 2) return c;
     LD r1, r0, VV_w_lugar_k
     SLTI r1, 3
-    JNZ r1, vidz673
+    JNZ r1, vidz694
     LD r1, r0, VV_w_lugar_c
     POP lr
     RET
-vidz673:
-vidz662:
+vidz694:
+vidz680:
     LD r1, r0, VV_w_lugar_n
     ADDI r1, 1
     ST r1, r0, VV_w_lugar_n
-    JMP vidz660
-vidz661:
+    JMP vidz678
+vidz679:
 ; return 0;
     LI r1, 0
     POP lr
@@ -16965,10 +17320,10 @@ vid_w_enpared:
 ; W n, c, x;
 ; for (n = 0; n < 200; n++) {
     ST r0, r0, VV_w_enpared_n
-vidz675:
+vidz696:
     LD r1, r0, VV_w_enpared_n
     SLTI r1, 200
-    JZ r1, vidz676
+    JZ r1, vidz697
 ; x = a + wa(b - a + 1);
     LD r1, r0, VV_w_enpared_a
     PUSH r1
@@ -16985,26 +17340,26 @@ vidz675:
 ; if (a == 1 && wa(3) == 0) c = (1 + wa(9)) * 16; else if (b == 14 && wa(3) == 0) c = (1 + wa(9)) * 16 + 15;
     LD r1, r0, VV_w_enpared_a
     SEQI r1, 1
-    JZ r1, vidz678
+    JZ r1, vidz699
     LI r1, 3
     ST r1, r0, VV_wa_n
     CALL vid_wa
-    JNZ r1, vidz678
+    JNZ r1, vidz699
     LI r1, 9
     ST r1, r0, VV_wa_n
     CALL vid_wa
     ADDI r1, 1
     MULI r1, 16
     ST r1, r0, VV_w_enpared_c
-    JMP vidz679
-vidz678:
+    JMP vidz700
+vidz699:
     LD r1, r0, VV_w_enpared_b
     SEQI r1, 14
-    JZ r1, vidz680
+    JZ r1, vidz701
     LI r1, 3
     ST r1, r0, VV_wa_n
     CALL vid_wa
-    JNZ r1, vidz680
+    JNZ r1, vidz701
     LI r1, 9
     ST r1, r0, VV_wa_n
     CALL vid_wa
@@ -17012,8 +17367,8 @@ vidz678:
     MULI r1, 16
     ADDI r1, 15
     ST r1, r0, VV_w_enpared_c
-    JMP vidz681
-vidz680:
+    JMP vidz702
+vidz701:
 ; else c = x + wa(2) * 160;
     LD r1, r0, VV_w_enpared_x
     PUSH r1
@@ -17025,54 +17380,54 @@ vidz680:
     POP r1
     ADD r1, r2
     ST r1, r0, VV_w_enpared_c
-vidz681:
-vidz679:
+vidz702:
+vidz700:
 ; x = c < 16 ? c + 16 : c >= 160 ? c - 16 : (c & 15) ? c - 1 : c + 1;
     LD r1, r0, VV_w_enpared_c
     SLTI r1, 16
-    JZ r1, vidz682
+    JZ r1, vidz703
     LD r1, r0, VV_w_enpared_c
     ADDI r1, 16
-    JMP vidz683
-vidz682:
+    JMP vidz704
+vidz703:
     LD r1, r0, VV_w_enpared_c
     SLTI r1, 160
-    JNZ r1, vidz684
+    JNZ r1, vidz705
     LD r1, r0, VV_w_enpared_c
     ADDI r1, -16
-    JMP vidz685
-vidz684:
+    JMP vidz706
+vidz705:
     LD r1, r0, VV_w_enpared_c
     ANDI r1, 15
-    JZ r1, vidz686
+    JZ r1, vidz707
     LD r1, r0, VV_w_enpared_c
     ADDI r1, -1
-    JMP vidz687
-vidz686:
+    JMP vidz708
+vidz707:
     LD r1, r0, VV_w_enpared_c
     ADDI r1, 1
-vidz687:
-vidz685:
-vidz683:
+vidz708:
+vidz706:
+vidz704:
     ST r1, r0, VV_w_enpared_x
 ; if (WM[c] == 1 && WM[x] == 0) return c;
     LD r1, r0, VV_w_enpared_c
     LD r1, r1, VV_WM
     SEQI r1, 1
-    JZ r1, vidz688
+    JZ r1, vidz709
     LD r1, r0, VV_w_enpared_x
     LD r1, r1, VV_WM
-    JNZ r1, vidz688
+    JNZ r1, vidz709
     LD r1, r0, VV_w_enpared_c
     POP lr
     RET
-vidz688:
-vidz677:
+vidz709:
+vidz698:
     LD r1, r0, VV_w_enpared_n
     ADDI r1, 1
     ST r1, r0, VV_w_enpared_n
-    JMP vidz675
-vidz676:
+    JMP vidz696
+vidz697:
 ; return 0;
     LI r1, 0
     POP lr
@@ -17087,73 +17442,73 @@ vid_w_casa:
     ST r0, r0, VV_w_casa_sal
 ; for (i = 0; i < 256; i++) WM[i] = i < 16 || (i >= 160 && i < 176) || (i < 176 && ((i & 15) == 0 || (i & 15) == 15)) ? 1 : 0;
     ST r0, r0, VV_w_casa_i
-vidz690:
+vidz711:
     LD r1, r0, VV_w_casa_i
     SLTI r1, 256
-    JZ r1, vidz691
+    JZ r1, vidz712
     LD r1, r0, VV_w_casa_i
     SLTI r1, 16
-    JNZ r1, vidz695
+    JNZ r1, vidz716
     LD r1, r0, VV_w_casa_i
     SLTI r1, 160
-    JNZ r1, vidz696
+    JNZ r1, vidz717
     LD r1, r0, VV_w_casa_i
     SLTI r1, 176
-    JNZ r1, vidz695
-vidz696:
+    JNZ r1, vidz716
+vidz717:
     LD r1, r0, VV_w_casa_i
     SLTI r1, 176
-    JZ r1, vidz693
+    JZ r1, vidz714
     LD r1, r0, VV_w_casa_i
     ANDI r1, 15
-    JZ r1, vidz697
+    JZ r1, vidz718
     LD r1, r0, VV_w_casa_i
     ANDI r1, 15
     SEQI r1, 15
-    JZ r1, vidz693
-vidz697:
-vidz695:
+    JZ r1, vidz714
+vidz718:
+vidz716:
     LI r1, 1
-    JMP vidz694
-vidz693:
+    JMP vidz715
+vidz714:
     LI r1, 0
-vidz694:
+vidz715:
     LD r2, r0, VV_w_casa_i
     ST r1, r2, VV_WM
-vidz692:
+vidz713:
     LD r1, r0, VV_w_casa_i
     ADDI r1, 1
     ST r1, r0, VV_w_casa_i
-    JMP vidz690
-vidz691:
+    JMP vidz711
+vidz712:
 ; for (i = 0; i < 6; i++) CC[i] = 0;
     ST r0, r0, VV_w_casa_i
-vidz698:
+vidz719:
     LD r1, r0, VV_w_casa_i
     SLTI r1, 6
-    JZ r1, vidz699
+    JZ r1, vidz720
     LD r2, r0, VV_w_casa_i
     ST r0, r2, VV_CC
-vidz700:
+vidz721:
     LD r1, r0, VV_w_casa_i
     ADDI r1, 1
     ST r1, r0, VV_w_casa_i
-    JMP vidz698
-vidz699:
+    JMP vidz719
+vidz720:
 ; for (i = 0; i < 4; i++) WP[i] = 0;
     ST r0, r0, VV_w_casa_i
-vidz701:
+vidz722:
     LD r1, r0, VV_w_casa_i
     SLTI r1, 4
-    JZ r1, vidz702
+    JZ r1, vidz723
     LD r2, r0, VV_w_casa_i
     ST r0, r2, VV_WP
-vidz703:
+vidz724:
     LD r1, r0, VV_w_casa_i
     ADDI r1, 1
     ST r1, r0, VV_w_casa_i
-    JMP vidz701
-vidz702:
+    JMP vidz722
+vidz723:
 ; n = 2 + (WN > 1) + (WN > 4); lado = wa(2);       /* cuantas piezas ; empieza a la izquierda o a la derecha */
     LD r1, r0, VV_WN
     SLTI r1, 2
@@ -17171,11 +17526,11 @@ vidz702:
 ; for (k = 1; k < n; k++) { c = k * 15 / n + wa(2); y = 1 + wa(9); for (i = 1; i < 10; i++) WM[i * 16 + c] = 1; WM[y * 16 + c] = 0; CC[k] = y * 16 + c; }
     LI r1, 1
     ST r1, r0, VV_w_casa_k
-vidz704:
+vidz725:
     LD r1, r0, VV_w_casa_k
     LD r2, r0, VV_w_casa_n
     SLT r1, r2
-    JZ r1, vidz705
+    JZ r1, vidz726
     LD r1, r0, VV_w_casa_k
     MULI r1, 15
     DIV r1, r2
@@ -17194,22 +17549,22 @@ vidz704:
     ST r1, r0, VV_w_casa_y
     LI r1, 1
     ST r1, r0, VV_w_casa_i
-vidz707:
+vidz728:
     LD r1, r0, VV_w_casa_i
     SLTI r1, 10
-    JZ r1, vidz708
+    JZ r1, vidz729
     LI r1, 1
     LD r2, r0, VV_w_casa_i
     MULI r2, 16
     LD r3, r0, VV_w_casa_c
     ADD r2, r3
     ST r1, r2, VV_WM
-vidz709:
+vidz730:
     LD r1, r0, VV_w_casa_i
     ADDI r1, 1
     ST r1, r0, VV_w_casa_i
-    JMP vidz707
-vidz708:
+    JMP vidz728
+vidz729:
     LD r2, r0, VV_w_casa_y
     MULI r2, 16
     LD r3, r0, VV_w_casa_c
@@ -17221,77 +17576,77 @@ vidz708:
     ADD r1, r2
     LD r2, r0, VV_w_casa_k
     ST r1, r2, VV_CC
-vidz706:
+vidz727:
     LD r1, r0, VV_w_casa_k
     ADDI r1, 1
     ST r1, r0, VV_w_casa_k
-    JMP vidz704
-vidz705:
+    JMP vidz725
+vidz726:
 ; for (k = 1; k < n; k++) {
     LI r1, 1
     ST r1, r0, VV_w_casa_k
-vidz710:
+vidz731:
     LD r1, r0, VV_w_casa_k
     LD r2, r0, VV_w_casa_n
     SLT r1, r2
-    JZ r1, vidz711
+    JZ r1, vidz732
 ; i = lado ? n - k : k; c = CC[i];             /* la pared que sigue ; las piezas de antes van de a a b */
     LD r1, r0, VV_w_casa_lado
-    JZ r1, vidz713
+    JZ r1, vidz734
     LD r1, r0, VV_w_casa_n
     LD r2, r0, VV_w_casa_k
     SUB r1, r2
-    JMP vidz714
-vidz713:
+    JMP vidz735
+vidz734:
     LD r1, r0, VV_w_casa_k
-vidz714:
+vidz735:
     ST r1, r0, VV_w_casa_i
     LD r1, r1, VV_CC
     ST r1, r0, VV_w_casa_c
 ; if (lado) { a = (c & 15) + 1; b = 14; } else { a = 1; b = (c & 15) - 1; }
     LD r1, r0, VV_w_casa_lado
-    JZ r1, vidz715
+    JZ r1, vidz736
     LD r1, r0, VV_w_casa_c
     ANDI r1, 15
     ADDI r1, 1
     ST r1, r0, VV_w_casa_a
     LI r1, 14
     ST r1, r0, VV_w_casa_b
-    JMP vidz716
-vidz715:
+    JMP vidz737
+vidz736:
     LI r1, 1
     ST r1, r0, VV_w_casa_a
     LD r1, r0, VV_w_casa_c
     ANDI r1, 15
     ADDI r1, -1
     ST r1, r0, VV_w_casa_b
-vidz716:
+vidz737:
 ; t = k == 1 && WN < 7 ? WT[WN - 1] : WT[wa(WN < 6 ? WN : 6)];
     LD r1, r0, VV_w_casa_k
     SEQI r1, 1
-    JZ r1, vidz717
+    JZ r1, vidz738
     LD r1, r0, VV_WN
     SLTI r1, 7
-    JZ r1, vidz717
+    JZ r1, vidz738
     LD r1, r0, VV_WN
     LD r1, r1, VV_WT-1
-    JMP vidz718
-vidz717:
+    JMP vidz739
+vidz738:
     LD r1, r0, VV_WN
     SLTI r1, 6
-    JZ r1, vidz719
+    JZ r1, vidz740
     LD r1, r0, VV_WN
-    JMP vidz720
-vidz719:
+    JMP vidz741
+vidz740:
     LI r1, 6
-vidz720:
+vidz741:
     ST r1, r0, VV_wa_n
     CALL vid_wa
     LD r1, r1, VV_WT
-vidz718:
+vidz739:
     ST r1, r0, VV_w_casa_t
 ; if (t == 0) { WM[c] = 4; y = w_lugar(a, b); WM[y] = 5; }
-    JNZ r1, vidz721
+    JNZ r1, vidz742
     LI r1, 4
     LD r2, r0, VV_w_casa_c
     ST r1, r2, VV_WM
@@ -17304,12 +17659,12 @@ vidz718:
     LI r1, 5
     LD r2, r0, VV_w_casa_y
     ST r1, r2, VV_WM
-    JMP vidz722
-vidz721:
+    JMP vidz743
+vidz742:
 ; else if (t == 1) { WM[c] = 6; y = w_lugar(a, b); WM[y] = 7; }
     LD r1, r0, VV_w_casa_t
     SEQI r1, 1
-    JZ r1, vidz723
+    JZ r1, vidz744
     LI r1, 6
     LD r2, r0, VV_w_casa_c
     ST r1, r2, VV_WM
@@ -17322,12 +17677,12 @@ vidz721:
     LI r1, 7
     LD r2, r0, VV_w_casa_y
     ST r1, r2, VV_WM
-    JMP vidz724
-vidz723:
+    JMP vidz745
+vidz744:
 ; else if (t == 2) { WM[c] = 8; y = w_lugar(a, b); WM[y] = 9; }
     LD r1, r0, VV_w_casa_t
     SEQI r1, 2
-    JZ r1, vidz725
+    JZ r1, vidz746
     LI r1, 8
     LD r2, r0, VV_w_casa_c
     ST r1, r2, VV_WM
@@ -17340,24 +17695,24 @@ vidz723:
     LI r1, 9
     LD r2, r0, VV_w_casa_y
     ST r1, r2, VV_WM
-    JMP vidz726
-vidz725:
+    JMP vidz747
+vidz746:
 ; else if (t == 3) { WM[c] = 10; y = 1; }
     LD r1, r0, VV_w_casa_t
     SEQI r1, 3
-    JZ r1, vidz727
+    JZ r1, vidz748
     LI r1, 10
     LD r2, r0, VV_w_casa_c
     ST r1, r2, VV_WM
     LI r1, 1
     ST r1, r0, VV_w_casa_y
-    JMP vidz728
-vidz727:
+    JMP vidz749
+vidz748:
 ; else if (t == 4) {
     LD r1, r0, VV_w_casa_t
     SEQI r1, 4
-    JZ r1, vidz729
-; WM[c] = 1; y = w_lugar(a, b); WM[y] = 11; i = WP[0] ? 2 : 0; WP[i] = y;
+    JZ r1, vidz750
+; WM[c] = 1; y = w_lugar(a, b); WM[y] = 11; i = WP[0] ? 2 : 0; if (WP[2]) ok = 0; WP[i] = y;
     LI r1, 1
     LD r2, r0, VV_w_casa_c
     ST r1, r2, VV_WM
@@ -17371,75 +17726,70 @@ vidz727:
     LD r2, r0, VV_w_casa_y
     ST r1, r2, VV_WM
     LD r1, r0, VV_WP
-    JZ r1, vidz730
+    JZ r1, vidz751
     LI r1, 2
-    JMP vidz731
-vidz730:
+    JMP vidz752
+vidz751:
     LI r1, 0
-vidz731:
+vidz752:
     ST r1, r0, VV_w_casa_i
+    LD r1, r0, VV_WP+2
+    JZ r1, vidz753
+    ST r0, r0, VV_w_casa_ok
+vidz753:
     LD r1, r0, VV_w_casa_y
     LD r2, r0, VV_w_casa_i
     ST r1, r2, VV_WP
-; if (lado) { t = 1; while (i < 99 && WM[(c & 240) + (c & 15) - t] == 0) t++; b = (c & 15) - 1; a = (c & 15) + 1 - t; } else { t = 1; while (WM[c + t] == 0) t++; a = (c & 15) + 1; b = (c & 15) + t - 1; }
+; t = lado ? n - k - 1 : k + 1;        /* la pared que sigue: el otro portal va en la pieza de al lado, no mas alla */
     LD r1, r0, VV_w_casa_lado
-    JZ r1, vidz732
-    LI r1, 1
-    ST r1, r0, VV_w_casa_t
-vidz733:
-    LD r1, r0, VV_w_casa_i
-    SLTI r1, 99
-    JZ r1, vidz734
-    LD r1, r0, VV_w_casa_c
-    ANDI r1, 240
-    LD r2, r0, VV_w_casa_c
-    ANDI r2, 15
-    ADD r1, r2
-    LD r2, r0, VV_w_casa_t
+    JZ r1, vidz754
+    LD r1, r0, VV_w_casa_n
+    LD r2, r0, VV_w_casa_k
     SUB r1, r2
-    LD r1, r1, VV_WM
-    JNZ r1, vidz734
-    LD r1, r0, VV_w_casa_t
+    ADDI r1, -1
+    JMP vidz755
+vidz754:
+    LD r1, r0, VV_w_casa_k
     ADDI r1, 1
+vidz755:
     ST r1, r0, VV_w_casa_t
-    JMP vidz733
-vidz734:
+; if (lado) { b = (c & 15) - 1; a = t ? (CC[t] & 15) + 1 : 1; } else { a = (c & 15) + 1; b = t < n ? (CC[t] & 15) - 1 : 14; }
+    LD r1, r0, VV_w_casa_lado
+    JZ r1, vidz756
     LD r1, r0, VV_w_casa_c
     ANDI r1, 15
     ADDI r1, -1
     ST r1, r0, VV_w_casa_b
-    LD r1, r0, VV_w_casa_c
-    ANDI r1, 15
-    ADDI r1, 1
-    LD r2, r0, VV_w_casa_t
-    SUB r1, r2
-    ST r1, r0, VV_w_casa_a
-    JMP vidz735
-vidz732:
-    LI r1, 1
-    ST r1, r0, VV_w_casa_t
-vidz736:
-    LD r1, r0, VV_w_casa_c
-    LD r2, r0, VV_w_casa_t
-    ADD r1, r2
-    LD r1, r1, VV_WM
-    JNZ r1, vidz737
     LD r1, r0, VV_w_casa_t
+    JZ r1, vidz757
+    LD r1, r1, VV_CC
+    ANDI r1, 15
     ADDI r1, 1
-    ST r1, r0, VV_w_casa_t
-    JMP vidz736
-vidz737:
+    JMP vidz758
+vidz757:
+    LI r1, 1
+vidz758:
+    ST r1, r0, VV_w_casa_a
+    JMP vidz759
+vidz756:
     LD r1, r0, VV_w_casa_c
     ANDI r1, 15
     ADDI r1, 1
     ST r1, r0, VV_w_casa_a
-    LD r1, r0, VV_w_casa_c
+    LD r1, r0, VV_w_casa_t
+    LD r2, r0, VV_w_casa_n
+    SLT r1, r2
+    JZ r1, vidz760
+    LD r1, r0, VV_w_casa_t
+    LD r1, r1, VV_CC
     ANDI r1, 15
-    LD r2, r0, VV_w_casa_t
-    ADD r1, r2
     ADDI r1, -1
+    JMP vidz761
+vidz760:
+    LI r1, 14
+vidz761:
     ST r1, r0, VV_w_casa_b
-vidz735:
+vidz759:
 ; i = w_lugar(a, b); WM[i] = 11; if (WP[2]) WP[3] = i; else WP[1] = i; if (!i) ok = 0;
     LD r1, r0, VV_w_casa_a
     ST r1, r0, VV_w_lugar_a
@@ -17451,20 +17801,20 @@ vidz735:
     LD r2, r0, VV_w_casa_i
     ST r1, r2, VV_WM
     LD r1, r0, VV_WP+2
-    JZ r1, vidz738
+    JZ r1, vidz762
     LD r1, r0, VV_w_casa_i
     ST r1, r0, VV_WP+3
-    JMP vidz739
-vidz738:
+    JMP vidz763
+vidz762:
     LD r1, r0, VV_w_casa_i
     ST r1, r0, VV_WP+1
-vidz739:
+vidz763:
     LD r1, r0, VV_w_casa_i
-    JNZ r1, vidz740
+    JNZ r1, vidz764
     ST r0, r0, VV_w_casa_ok
-vidz740:
-    JMP vidz741
-vidz729:
+vidz764:
+    JMP vidz765
+vidz750:
 ; } else { WM[c] = 8; y = w_lugar(a, b); WM[y] = 13; i = w_enpared(a, b); WM[i] = 12; if (!i) ok = 0; }
     LI r1, 8
     LD r2, r0, VV_w_casa_c
@@ -17488,28 +17838,28 @@ vidz729:
     LD r2, r0, VV_w_casa_i
     ST r1, r2, VV_WM
     LD r1, r0, VV_w_casa_i
-    JNZ r1, vidz742
+    JNZ r1, vidz766
     ST r0, r0, VV_w_casa_ok
-vidz742:
-vidz741:
-vidz728:
-vidz726:
-vidz724:
-vidz722:
+vidz766:
+vidz765:
+vidz749:
+vidz747:
+vidz745:
+vidz743:
 ; if (!y) ok = 0;
     LD r1, r0, VV_w_casa_y
-    JNZ r1, vidz743
+    JNZ r1, vidz767
     ST r0, r0, VV_w_casa_ok
-vidz743:
-vidz712:
+vidz767:
+vidz733:
     LD r1, r0, VV_w_casa_k
     ADDI r1, 1
     ST r1, r0, VV_w_casa_k
-    JMP vidz710
-vidz711:
+    JMP vidz731
+vidz732:
 ; if (lado) { a = (CC[n - 1] & 15) + 1; b = 14; } else { a = 1; b = (CC[1] & 15) - 1; }
     LD r1, r0, VV_w_casa_lado
-    JZ r1, vidz744
+    JZ r1, vidz768
     LD r1, r0, VV_w_casa_n
     LD r1, r1, VV_CC-1
     ANDI r1, 15
@@ -17517,15 +17867,15 @@ vidz711:
     ST r1, r0, VV_w_casa_a
     LI r1, 14
     ST r1, r0, VV_w_casa_b
-    JMP vidz745
-vidz744:
+    JMP vidz769
+vidz768:
     LI r1, 1
     ST r1, r0, VV_w_casa_a
     LD r1, r0, VV_CC+1
     ANDI r1, 15
     ADDI r1, -1
     ST r1, r0, VV_w_casa_b
-vidz745:
+vidz769:
 ; i = w_enpared(a, b); WM[i] = 2; WZ = w_lugar(a, b); WZH = wa(4); if (!i || !WZ) ok = 0;
     LD r1, r0, VV_w_casa_a
     ST r1, r0, VV_w_enpared_a
@@ -17547,23 +17897,23 @@ vidz745:
     CALL vid_wa
     ST r1, r0, VV_WZH
     LD r1, r0, VV_w_casa_i
-    JZ r1, vidz747
+    JZ r1, vidz771
     LD r1, r0, VV_WZ
-    JNZ r1, vidz746
-vidz747:
+    JNZ r1, vidz770
+vidz771:
     ST r0, r0, VV_w_casa_ok
-vidz746:
+vidz770:
 ; if (lado) { a = 1; b = (CC[1] & 15) - 1; } else { a = (CC[n - 1] & 15) + 1; b = 14; }
     LD r1, r0, VV_w_casa_lado
-    JZ r1, vidz748
+    JZ r1, vidz772
     LI r1, 1
     ST r1, r0, VV_w_casa_a
     LD r1, r0, VV_CC+1
     ANDI r1, 15
     ADDI r1, -1
     ST r1, r0, VV_w_casa_b
-    JMP vidz749
-vidz748:
+    JMP vidz773
+vidz772:
     LD r1, r0, VV_w_casa_n
     LD r1, r1, VV_CC-1
     ANDI r1, 15
@@ -17571,7 +17921,7 @@ vidz748:
     ST r1, r0, VV_w_casa_a
     LI r1, 14
     ST r1, r0, VV_w_casa_b
-vidz749:
+vidz773:
 ; sal = w_enpared(a, b); WM[sal] = 3; if (!sal) ok = 0;
     LD r1, r0, VV_w_casa_a
     ST r1, r0, VV_w_enpared_a
@@ -17583,9 +17933,9 @@ vidz749:
     LD r2, r0, VV_w_casa_sal
     ST r1, r2, VV_WM
     LD r1, r0, VV_w_casa_sal
-    JNZ r1, vidz750
+    JNZ r1, vidz774
     ST r0, r0, VV_w_casa_ok
-vidz750:
+vidz774:
 ; WM[0] = 1;
     LI r1, 1
     ST r1, r0, VV_WM
@@ -17611,26 +17961,26 @@ vid_w_nueva:
     LD r1, r0, VV_WN
     ADDI r1, 1
     ST r1, r0, VV_WN
-vidz753:
+vidz777:
     CALL vid_w_casa
-    JNZ r1, vidz754
-    JMP vidz753
-vidz754:
+    JNZ r1, vidz778
+    JMP vidz777
+vidz778:
     ST r0, r0, VV_w_nueva_i
-vidz755:
+vidz779:
     LD r1, r0, VV_w_nueva_i
     SLTI r1, 256
-    JZ r1, vidz756
+    JZ r1, vidz780
     LD r1, r0, VV_w_nueva_i
     LD r1, r1, VV_WM
     LD r2, r0, VV_w_nueva_i
     ST r1, r2, VV_WO
-vidz757:
+vidz781:
     LD r1, r0, VV_w_nueva_i
     ADDI r1, 1
     ST r1, r0, VV_w_nueva_i
-    JMP vidz755
-vidz756:
+    JMP vidz779
+vidz780:
     CALL vid_w_empieza
     LD r1, r0, VV_NAC
     LD r2, r0, VV_DES0
@@ -17640,11 +17990,11 @@ vidz756:
     ST r1, r2, VV_PH
     LD r1, r0, VV_WN
     SLTI r1, 2
-    JNZ r1, vidz758
+    JNZ r1, vidz782
     LD r1, r0, VV_NPH
     ADDI r1, 1
     ST r1, r0, VV_NPH
-vidz758:
+vidz782:
     LD r1, r0, VV_NAC
     ST r1, r0, VV_DES0
     POP lr
@@ -17667,26 +18017,26 @@ vid_w_nace:
     CALL vid_wa
 ; for (i = 0; i < 16; i++) WC[i] = i;
     ST r0, r0, VV_w_nace_i
-vidz760:
+vidz784:
     LD r1, r0, VV_w_nace_i
     SLTI r1, 16
-    JZ r1, vidz761
+    JZ r1, vidz785
     LD r1, r0, VV_w_nace_i
     LD r2, r0, VV_w_nace_i
     ST r1, r2, VV_WC
-vidz762:
+vidz786:
     LD r1, r0, VV_w_nace_i
     ADDI r1, 1
     ST r1, r0, VV_w_nace_i
-    JMP vidz760
-vidz761:
+    JMP vidz784
+vidz785:
 ; for (i = 15; i > 1; i--) { j = wa(i) + 1; t = WC[i]; WC[i] = WC[j]; WC[j] = t; }
     LI r1, 15
     ST r1, r0, VV_w_nace_i
-vidz763:
+vidz787:
     LD r1, r0, VV_w_nace_i
     SLTI r1, 2
-    JNZ r1, vidz764
+    JNZ r1, vidz788
     LD r1, r0, VV_w_nace_i
     ST r1, r0, VV_wa_n
     CALL vid_wa
@@ -17702,28 +18052,28 @@ vidz763:
     LD r1, r0, VV_w_nace_t
     LD r2, r0, VV_w_nace_j
     ST r1, r2, VV_WC
-vidz765:
+vidz789:
     LD r1, r0, VV_w_nace_i
     ADDI r1, -1
     ST r1, r0, VV_w_nace_i
-    JMP vidz763
-vidz764:
+    JMP vidz787
+vidz788:
 ; for (i = 0; i < 16; i++) WI[WC[i]] = i;
     ST r0, r0, VV_w_nace_i
-vidz766:
+vidz790:
     LD r1, r0, VV_w_nace_i
     SLTI r1, 16
-    JZ r1, vidz767
+    JZ r1, vidz791
     LD r1, r0, VV_w_nace_i
     LD r2, r0, VV_w_nace_i
     LD r2, r2, VV_WC
     ST r1, r2, VV_WI
-vidz768:
+vidz792:
     LD r1, r0, VV_w_nace_i
     ADDI r1, 1
     ST r1, r0, VV_w_nace_i
-    JMP vidz766
-vidz767:
+    JMP vidz790
+vidz791:
 ; NB = 0; i = wa(3);
     ST r0, r0, VV_NB
     LI r1, 3
@@ -17744,14 +18094,14 @@ vidz767:
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
     LD r1, r0, VV_w_nace_i
-    JZ r1, vidz769
+    JZ r1, vidz793
     LD r1, r0, VV_NB
     ADDI r1, 1
     ST r1, r0, VV_NB
     LI r1, 3
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
-vidz769:
+vidz793:
 ; NB++; WB[NB] = 6; if (wa(3)) { NB++; WB[NB] = 4; NB++; WB[NB] = 5; } else { NB++; WB[NB] = 10; }
     LD r1, r0, VV_NB
     ADDI r1, 1
@@ -17762,7 +18112,7 @@ vidz769:
     LI r1, 3
     ST r1, r0, VV_wa_n
     CALL vid_wa
-    JZ r1, vidz770
+    JZ r1, vidz794
     LD r1, r0, VV_NB
     ADDI r1, 1
     ST r1, r0, VV_NB
@@ -17775,15 +18125,15 @@ vidz769:
     LI r1, 5
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
-    JMP vidz771
-vidz770:
+    JMP vidz795
+vidz794:
     LD r1, r0, VV_NB
     ADDI r1, 1
     ST r1, r0, VV_NB
     LI r1, 10
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
-vidz771:
+vidz795:
 ; NB++; WB[NB] = 8; if (NB < 8 && wa(2)) { NB++; WB[NB] = 7; } if (NB < 8 && wa(3) == 0) { NB++; WB[NB] = 9; }
     LD r1, r0, VV_NB
     ADDI r1, 1
@@ -17793,58 +18143,58 @@ vidz771:
     ST r1, r2, VV_WB
     LD r1, r0, VV_NB
     SLTI r1, 8
-    JZ r1, vidz772
+    JZ r1, vidz796
     LI r1, 2
     ST r1, r0, VV_wa_n
     CALL vid_wa
-    JZ r1, vidz772
+    JZ r1, vidz796
     LD r1, r0, VV_NB
     ADDI r1, 1
     ST r1, r0, VV_NB
     LI r1, 7
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
-vidz772:
+vidz796:
     LD r1, r0, VV_NB
     SLTI r1, 8
-    JZ r1, vidz773
+    JZ r1, vidz797
     LI r1, 3
     ST r1, r0, VV_wa_n
     CALL vid_wa
-    JNZ r1, vidz773
+    JNZ r1, vidz797
     LD r1, r0, VV_NB
     ADDI r1, 1
     ST r1, r0, VV_NB
     LI r1, 9
     LD r2, r0, VV_NB
     ST r1, r2, VV_WB
-vidz773:
+vidz797:
 ; w_mezcla(NB);
     LD r1, r0, VV_NB
     ST r1, r0, VV_w_mezcla_n
     CALL vid_w_mezcla
 ; for (i = 0; i < 6; i++) WT[i] = i;
     ST r0, r0, VV_w_nace_i
-vidz774:
+vidz798:
     LD r1, r0, VV_w_nace_i
     SLTI r1, 6
-    JZ r1, vidz775
+    JZ r1, vidz799
     LD r1, r0, VV_w_nace_i
     LD r2, r0, VV_w_nace_i
     ST r1, r2, VV_WT
-vidz776:
+vidz800:
     LD r1, r0, VV_w_nace_i
     ADDI r1, 1
     ST r1, r0, VV_w_nace_i
-    JMP vidz774
-vidz775:
+    JMP vidz798
+vidz799:
 ; for (i = 5; i > 0; i--) { j = wa(i + 1); t = WT[i]; WT[i] = WT[j]; WT[j] = t; }
     LI r1, 5
     ST r1, r0, VV_w_nace_i
-vidz777:
+vidz801:
     LD r1, r0, VV_w_nace_i
     SLTI r1, 1
-    JNZ r1, vidz778
+    JNZ r1, vidz802
     LD r1, r0, VV_w_nace_i
     ADDI r1, 1
     ST r1, r0, VV_wa_n
@@ -17860,12 +18210,12 @@ vidz777:
     LD r1, r0, VV_w_nace_t
     LD r2, r0, VV_w_nace_j
     ST r1, r2, VV_WT
-vidz779:
+vidz803:
     LD r1, r0, VV_w_nace_i
     ADDI r1, -1
     ST r1, r0, VV_w_nace_i
-    JMP vidz777
-vidz778:
+    JMP vidz801
+vidz802:
 ; WG = wa(2); WN = 0; WQ = 0; NPH = 0; DES0 = 0; NAC = 0; w_nueva();
     LI r1, 2
     ST r1, r0, VV_wa_n
@@ -17887,7 +18237,7 @@ vid_w_siente:
     ST r1, r0, VV_w_siente_c
     ST r0, r0, VV_w_siente_d
 ; while (1) { c = (c + DR[WH]) & 255; d++; if (WM[c]) break; }
-vidz781:
+vidz805:
     LD r1, r0, VV_w_siente_c
     LD r2, r0, VV_WH
     LD r2, r2, VV_DR
@@ -17899,10 +18249,10 @@ vidz781:
     ST r1, r0, VV_w_siente_d
     LD r1, r0, VV_w_siente_c
     LD r1, r1, VV_WM
-    JNZ r1, vidz782
-    JMP vidz781
-vidz782:
-; S[0] = WX & 15; S[1] = WX >> 4; S[2] = WH; S[3] = d; S[4] = WC[WM[c]]; S[5] = WE; S[6] = WC[WL]; S[7] = WN & 127;
+    JNZ r1, vidz806
+    JMP vidz805
+vidz806:
+; S[0] = WX & 15; S[1] = WX >> 4; S[2] = WH; S[3] = d; S[4] = WC[WM[c]]; S[5] = WE; S[6] = WC[WL]; S[7] = WN;
     LD r1, r0, VV_WX
     ANDI r1, 15
     ST r1, r0, VV_S
@@ -17923,7 +18273,6 @@ vidz782:
     LD r1, r1, VV_WC
     ST r1, r0, VV_S+6
     LD r1, r0, VV_WN
-    ANDI r1, 127
     ST r1, r0, VV_S+7
     RET
 
@@ -17936,68 +18285,68 @@ vid_w_usa:
     ST r1, r0, VV_w_usa_t
 ; if (t == 2) WE = 100;
     SEQI r1, 2
-    JZ r1, vidz785
+    JZ r1, vidz809
     LI r1, 100
     ST r1, r0, VV_WE
-    JMP vidz786
-vidz785:
+    JMP vidz810
+vidz809:
 ; else if (t == 3) { w_nueva(); WE = 100; }
     LD r1, r0, VV_w_usa_t
     SEQI r1, 3
-    JZ r1, vidz787
+    JZ r1, vidz811
     CALL vid_w_nueva
     LI r1, 100
     ST r1, r0, VV_WE
-    JMP vidz788
-vidz787:
+    JMP vidz812
+vidz811:
 ; else if ((t == 4 && WL == 5) || (t == 6 && WL == 7)) { WM[c] = 0; if (WG) WL = 0; }
     LD r1, r0, VV_w_usa_t
     SEQI r1, 4
-    JZ r1, vidz791
+    JZ r1, vidz815
     LD r1, r0, VV_WL
     SEQI r1, 5
-    JNZ r1, vidz790
-vidz791:
+    JNZ r1, vidz814
+vidz815:
     LD r1, r0, VV_w_usa_t
     SEQI r1, 6
-    JZ r1, vidz789
+    JZ r1, vidz813
     LD r1, r0, VV_WL
     SEQI r1, 7
-    JZ r1, vidz789
-vidz790:
+    JZ r1, vidz813
+vidz814:
     LD r2, r0, VV_w_usa_c
     ST r0, r2, VV_WM
     LD r1, r0, VV_WG
-    JZ r1, vidz792
+    JZ r1, vidz816
     ST r0, r0, VV_WL
-vidz792:
-    JMP vidz793
-vidz789:
+vidz816:
+    JMP vidz817
+vidz813:
 ; else if (t == 8 && WL == 9) WM[c] = 0;
     LD r1, r0, VV_w_usa_t
     SEQI r1, 8
-    JZ r1, vidz794
+    JZ r1, vidz818
     LD r1, r0, VV_WL
     SEQI r1, 9
-    JZ r1, vidz794
+    JZ r1, vidz818
     LD r2, r0, VV_w_usa_c
     ST r0, r2, VV_WM
-    JMP vidz795
-vidz794:
+    JMP vidz819
+vidz818:
 ; else if (t == 12 && WL == 13) WL = 9;
     LD r1, r0, VV_w_usa_t
     SEQI r1, 12
-    JZ r1, vidz796
+    JZ r1, vidz820
     LD r1, r0, VV_WL
     SEQI r1, 13
-    JZ r1, vidz796
+    JZ r1, vidz820
     LI r1, 9
     ST r1, r0, VV_WL
-vidz796:
-vidz795:
-vidz793:
-vidz788:
-vidz786:
+vidz820:
+vidz819:
+vidz817:
+vidz812:
+vidz810:
     POP lr
     RET
 
@@ -18007,37 +18356,37 @@ vid_w_hace:
 ; W t, c, d, i, h;
 ; if (WE == 0) {         /* sin bateria nada anda ; a la quinta alguien lo levanta, lo carga y acomoda la casa */
     LD r1, r0, VV_WE
-    JNZ r1, vidz798
+    JNZ r1, vidz822
 ; WQ++;
     LD r1, r0, VV_WQ
     ADDI r1, 1
     ST r1, r0, VV_WQ
 ; if (WQ >= 5) { WQ = 0; for (i = 0; i < 256; i++) WM[i] = WO[i]; w_empieza(); }
     SLTI r1, 5
-    JNZ r1, vidz799
+    JNZ r1, vidz823
     ST r0, r0, VV_WQ
     ST r0, r0, VV_w_hace_i
-vidz800:
+vidz824:
     LD r1, r0, VV_w_hace_i
     SLTI r1, 256
-    JZ r1, vidz801
+    JZ r1, vidz825
     LD r1, r0, VV_w_hace_i
     LD r1, r1, VV_WO
     LD r2, r0, VV_w_hace_i
     ST r1, r2, VV_WM
-vidz802:
+vidz826:
     LD r1, r0, VV_w_hace_i
     ADDI r1, 1
     ST r1, r0, VV_w_hace_i
-    JMP vidz800
-vidz801:
+    JMP vidz824
+vidz825:
     CALL vid_w_empieza
-vidz799:
+vidz823:
 ; w_siente(); return;
     CALL vid_w_siente
     POP lr
     RET
-vidz798:
+vidz822:
 ; t = WB[b]; d = DR[WH]; c = (WX + d) & 255;
     LD r1, r0, VV_w_hace_b
     LD r1, r1, VV_WB
@@ -18053,156 +18402,156 @@ vidz798:
 ; if (t == 1) {
     LD r1, r0, VV_w_hace_t
     SEQI r1, 1
-    JZ r1, vidz803
+    JZ r1, vidz827
 ; if (WM[c] == 0) WX = c;
     LD r1, r0, VV_w_hace_c
     LD r1, r1, VV_WM
-    JNZ r1, vidz804
+    JNZ r1, vidz828
     LD r1, r0, VV_w_hace_c
     ST r1, r0, VV_WX
-    JMP vidz805
-vidz804:
+    JMP vidz829
+vidz828:
 ; else if (WM[c] == 11) {
     LD r1, r0, VV_w_hace_c
     LD r1, r1, VV_WM
     SEQI r1, 11
-    JZ r1, vidz806
+    JZ r1, vidz830
 ; for (i = 0; i < 4; i++) if (WP[i] == c) { c = WP[i ^ 1]; break; }
     ST r0, r0, VV_w_hace_i
-vidz807:
+vidz831:
     LD r1, r0, VV_w_hace_i
     SLTI r1, 4
-    JZ r1, vidz808
+    JZ r1, vidz832
     LD r1, r0, VV_w_hace_i
     LD r1, r1, VV_WP
     LD r2, r0, VV_w_hace_c
     SEQ r1, r2
-    JZ r1, vidz810
+    JZ r1, vidz834
     LD r1, r0, VV_w_hace_i
     XORI r1, 1
     LD r1, r1, VV_WP
     ST r1, r0, VV_w_hace_c
-    JMP vidz808
-vidz810:
-vidz809:
+    JMP vidz832
+vidz834:
+vidz833:
     LD r1, r0, VV_w_hace_i
     ADDI r1, 1
     ST r1, r0, VV_w_hace_i
-    JMP vidz807
-vidz808:
+    JMP vidz831
+vidz832:
 ; for (h = 0; h < 4; h++) if (WM[(c + DR[h]) & 255] == 0) { WX = (c + DR[h]) & 255; break; }
     ST r0, r0, VV_w_hace_h
-vidz811:
+vidz835:
     LD r1, r0, VV_w_hace_h
     SLTI r1, 4
-    JZ r1, vidz812
+    JZ r1, vidz836
     LD r1, r0, VV_w_hace_c
     LD r2, r0, VV_w_hace_h
     LD r2, r2, VV_DR
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_WM
-    JNZ r1, vidz814
+    JNZ r1, vidz838
     LD r1, r0, VV_w_hace_c
     LD r2, r0, VV_w_hace_h
     LD r2, r2, VV_DR
     ADD r1, r2
     ANDI r1, 255
     ST r1, r0, VV_WX
-    JMP vidz812
-vidz814:
-vidz813:
+    JMP vidz836
+vidz838:
+vidz837:
     LD r1, r0, VV_w_hace_h
     ADDI r1, 1
     ST r1, r0, VV_w_hace_h
-    JMP vidz811
-vidz812:
-vidz806:
-vidz805:
-    JMP vidz815
-vidz803:
+    JMP vidz835
+vidz836:
+vidz830:
+vidz829:
+    JMP vidz839
+vidz827:
 ; } else if (t == 2) WH = (WH + 1) & 3;
     LD r1, r0, VV_w_hace_t
     SEQI r1, 2
-    JZ r1, vidz816
+    JZ r1, vidz840
     LD r1, r0, VV_WH
     ADDI r1, 1
     ANDI r1, 3
     ST r1, r0, VV_WH
-    JMP vidz817
-vidz816:
+    JMP vidz841
+vidz840:
 ; else if (t == 3) WH = (WH + 3) & 3;
     LD r1, r0, VV_w_hace_t
     SEQI r1, 3
-    JZ r1, vidz818
+    JZ r1, vidz842
     LD r1, r0, VV_WH
     ADDI r1, 3
     ANDI r1, 3
     ST r1, r0, VV_WH
-    JMP vidz819
-vidz818:
+    JMP vidz843
+vidz842:
 ; else if (t == 8) { if ((WM[c] == 0 || WM[c] == 10) && WM[(c + d) & 255] == 0) WX = (c + d) & 255; }
     LD r1, r0, VV_w_hace_t
     SEQI r1, 8
-    JZ r1, vidz820
+    JZ r1, vidz844
     LD r1, r0, VV_w_hace_c
     LD r1, r1, VV_WM
-    JZ r1, vidz822
+    JZ r1, vidz846
     LD r1, r0, VV_w_hace_c
     LD r1, r1, VV_WM
     SEQI r1, 10
-    JZ r1, vidz821
-vidz822:
+    JZ r1, vidz845
+vidz846:
     LD r1, r0, VV_w_hace_c
     LD r2, r0, VV_w_hace_d
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_WM
-    JNZ r1, vidz821
+    JNZ r1, vidz845
     LD r1, r0, VV_w_hace_c
     ADD r1, r2
     ANDI r1, 255
     ST r1, r0, VV_WX
-vidz821:
-    JMP vidz823
-vidz820:
+vidz845:
+    JMP vidz847
+vidz844:
 ; else if (t == 9) { if (WM[(WX - d) & 255] == 0) WX = (WX - d) & 255; }
     LD r1, r0, VV_w_hace_t
     SEQI r1, 9
-    JZ r1, vidz824
+    JZ r1, vidz848
     LD r1, r0, VV_WX
     LD r2, r0, VV_w_hace_d
     SUB r1, r2
     ANDI r1, 255
     LD r1, r1, VV_WM
-    JNZ r1, vidz825
+    JNZ r1, vidz849
     LD r1, r0, VV_WX
     SUB r1, r2
     ANDI r1, 255
     ST r1, r0, VV_WX
-vidz825:
-    JMP vidz826
-vidz824:
+vidz849:
+    JMP vidz850
+vidz848:
 ; else if (t == 6) w_usa(c);
     LD r1, r0, VV_w_hace_t
     SEQI r1, 6
-    JZ r1, vidz827
+    JZ r1, vidz851
     LD r1, r0, VV_w_hace_c
     ST r1, r0, VV_w_usa_c
     CALL vid_w_usa
-    JMP vidz828
-vidz827:
+    JMP vidz852
+vidz851:
 ; else if (t == 4 || t == 5 || t == 10) {
     LD r1, r0, VV_w_hace_t
     SEQI r1, 4
-    JNZ r1, vidz830
+    JNZ r1, vidz854
     LD r1, r0, VV_w_hace_t
     SEQI r1, 5
-    JNZ r1, vidz830
+    JNZ r1, vidz854
     LD r1, r0, VV_w_hace_t
     SEQI r1, 10
-    JZ r1, vidz829
-vidz830:
+    JZ r1, vidz853
+vidz854:
 ; i = WM[c];
     LD r1, r0, VV_w_hace_c
     LD r1, r1, VV_WM
@@ -18210,57 +18559,707 @@ vidz830:
 ; if (t != 5 && WL == 0 && (i == 5 || i == 7 || i == 9 || i == 13)) { WL = i; WM[c] = 0; }
     LD r1, r0, VV_w_hace_t
     SEQI r1, 5
-    JNZ r1, vidz831
+    JNZ r1, vidz855
     LD r1, r0, VV_WL
-    JNZ r1, vidz831
+    JNZ r1, vidz855
     LD r1, r0, VV_w_hace_i
     SEQI r1, 5
-    JNZ r1, vidz832
+    JNZ r1, vidz856
     LD r1, r0, VV_w_hace_i
     SEQI r1, 7
-    JNZ r1, vidz832
+    JNZ r1, vidz856
     LD r1, r0, VV_w_hace_i
     SEQI r1, 9
-    JNZ r1, vidz832
+    JNZ r1, vidz856
     LD r1, r0, VV_w_hace_i
     SEQI r1, 13
-    JZ r1, vidz831
-vidz832:
+    JZ r1, vidz855
+vidz856:
     LD r1, r0, VV_w_hace_i
     ST r1, r0, VV_WL
     LD r2, r0, VV_w_hace_c
     ST r0, r2, VV_WM
-    JMP vidz833
-vidz831:
+    JMP vidz857
+vidz855:
 ; else if (t != 4 && WL && i == 0) { WM[c] = WL; WL = 0; }
     LD r1, r0, VV_w_hace_t
     SEQI r1, 4
-    JNZ r1, vidz834
+    JNZ r1, vidz858
     LD r1, r0, VV_WL
-    JZ r1, vidz834
+    JZ r1, vidz858
     LD r1, r0, VV_w_hace_i
-    JNZ r1, vidz834
+    JNZ r1, vidz858
     LD r1, r0, VV_WL
     LD r2, r0, VV_w_hace_c
     ST r1, r2, VV_WM
     ST r0, r0, VV_WL
-vidz834:
-vidz833:
-vidz829:
-vidz828:
-vidz826:
-vidz823:
-vidz819:
-vidz817:
-vidz815:
+vidz858:
+vidz857:
+vidz853:
+vidz852:
+vidz850:
+vidz847:
+vidz843:
+vidz841:
+vidz839:
 ; if (WE) WE--;
     LD r1, r0, VV_WE
-    JZ r1, vidz835
+    JZ r1, vidz859
     ADDI r1, -1
     ST r1, r0, VV_WE
-vidz835:
+vidz859:
 ; w_siente();
     CALL vid_w_siente
+    POP lr
+    RET
+
+; W seno(W g) {              /* de 0 a 359 grados, por 1024 ; el signo en NEG */
+vid_seno:
+; W n = 0, a;
+    ST r0, r0, VV_seno_n
+; g = g % 360; if (g >= 180) { g = g - 180; n = 1; } if (g > 90) g = 180 - g;
+    LD r1, r0, VV_seno_g
+    MODI r1, 360
+    ST r1, r0, VV_seno_g
+    SLTI r1, 180
+    JNZ r1, vidz861
+    LD r1, r0, VV_seno_g
+    ADDI r1, -180
+    ST r1, r0, VV_seno_g
+    LI r1, 1
+    ST r1, r0, VV_seno_n
+vidz861:
+    LD r1, r0, VV_seno_g
+    SLTI r1, 91
+    JNZ r1, vidz862
+    LI r1, 180
+    LD r2, r0, VV_seno_g
+    SUB r1, r2
+    ST r1, r0, VV_seno_g
+vidz862:
+; a = g / 10; NEG = n;
+    LD r1, r0, VV_seno_g
+    DIVI r1, 10
+    ST r1, r0, VV_seno_a
+    LD r1, r0, VV_seno_n
+    ST r1, r0, VV_NEG
+; return g == 90 ? 1024 : SEN[a] + (SEN[a + 1] - SEN[a]) * (g % 10) / 10;
+    LD r1, r0, VV_seno_g
+    SEQI r1, 90
+    JZ r1, vidz863
+    LI r1, 1024
+    JMP vidz864
+vidz863:
+    LD r1, r0, VV_seno_a
+    LD r1, r1, VV_SEN
+    LD r2, r0, VV_seno_a
+    LD r2, r2, VV_SEN+1
+    LD r3, r0, VV_seno_a
+    LD r3, r3, VV_SEN
+    SUB r2, r3
+    LD r3, r0, VV_seno_g
+    MODI r3, 10
+    MUL r2, r3
+    DIVI r2, 10
+    ADD r1, r2
+vidz864:
+    RET
+
+; void w_centra() { PX = (WX & 15) * 640 + 320; PY = (WX >> 4) * 640 + 320; }
+vid_w_centra:
+    LD r1, r0, VV_WX
+    ANDI r1, 15
+    MULI r1, 640
+    ADDI r1, 320
+    ST r1, r0, VV_PX
+    LD r1, r0, VV_WX
+    SHRI r1, 4
+    MULI r1, 640
+    ADDI r1, 320
+    ST r1, r0, VV_PY
+    RET
+
+; void w_motores(W n) {      /* el cuerpo de un mundo con motores */
+vid_w_motores:
+    PUSH lr
+; W b, t;
+; SEN[0] = 0; SEN[1] = 178; SEN[2] = 350; SEN[3] = 512; SEN[4] = 658; SEN[5] = 784; SEN[6] = 887; SEN[7] = 962; SEN[8] = 1008; SEN[9] = 1024;
+    ST r0, r0, VV_SEN
+    LI r1, 178
+    ST r1, r0, VV_SEN+1
+    LI r1, 350
+    ST r1, r0, VV_SEN+2
+    LI r1, 512
+    ST r1, r0, VV_SEN+3
+    LI r1, 658
+    ST r1, r0, VV_SEN+4
+    LI r1, 784
+    ST r1, r0, VV_SEN+5
+    LI r1, 887
+    ST r1, r0, VV_SEN+6
+    LI r1, 962
+    ST r1, r0, VV_SEN+7
+    LI r1, 1008
+    ST r1, r0, VV_SEN+8
+    LI r1, 1024
+    ST r1, r0, VV_SEN+9
+; NR = NB; t = wa(3); WF = t == 0 ? 60 : t == 1 ? 100 : 255;
+    LD r1, r0, VV_NB
+    ST r1, r0, VV_NR
+    LI r1, 3
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    ST r1, r0, VV_w_motores_t
+    JNZ r1, vidz867
+    LI r1, 60
+    JMP vidz868
+vidz867:
+    LD r1, r0, VV_w_motores_t
+    SEQI r1, 1
+    JZ r1, vidz869
+    LI r1, 100
+    JMP vidz870
+vidz869:
+    LI r1, 255
+vidz870:
+vidz868:
+    ST r1, r0, VV_WF
+; for (b = 1; b <= NR; b++) { t = WB[b]; if (t == 8) WB[b] = 7; WA[b] = WF / 24 + wa(WF / 8); WV[b] = t == 2 || t == 3 ? 180 + wa(150) : 50 + wa(60); WU[b] = wa(4); }
+    LI r1, 1
+    ST r1, r0, VV_w_motores_b
+vidz871:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_w_motores_b
+    SLT r1, r2
+    JNZ r1, vidz872
+    LD r1, r0, VV_w_motores_b
+    LD r1, r1, VV_WB
+    ST r1, r0, VV_w_motores_t
+    SEQI r1, 8
+    JZ r1, vidz874
+    LI r1, 7
+    ST r1, r2, VV_WB
+vidz874:
+    LD r1, r0, VV_WF
+    DIVI r1, 24
+    PUSH r1
+    LD r1, r0, VV_WF
+    DIVI r1, 8
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    MOV r2, r1
+    POP r1
+    ADD r1, r2
+    LD r2, r0, VV_w_motores_b
+    ST r1, r2, VV_WA
+    LD r1, r0, VV_w_motores_t
+    SEQI r1, 2
+    JNZ r1, vidz877
+    LD r1, r0, VV_w_motores_t
+    SEQI r1, 3
+    JZ r1, vidz875
+vidz877:
+    LI r1, 150
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    ADDI r1, 180
+    JMP vidz876
+vidz875:
+    LI r1, 60
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    ADDI r1, 50
+vidz876:
+    LD r2, r0, VV_w_motores_b
+    ST r1, r2, VV_WV
+    LI r1, 4
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    LD r2, r0, VV_w_motores_b
+    ST r1, r2, VV_WU
+vidz873:
+    LD r1, r0, VV_w_motores_b
+    ADDI r1, 1
+    ST r1, r0, VV_w_motores_b
+    JMP vidz871
+vidz872:
+; for (b = 0; b < 6; b++) if (WT[b] == 3) WT[b] = 2;      /* (no salta: no hay agua) */
+    ST r0, r0, VV_w_motores_b
+vidz878:
+    LD r1, r0, VV_w_motores_b
+    SLTI r1, 6
+    JZ r1, vidz879
+    LD r1, r0, VV_w_motores_b
+    LD r1, r1, VV_WT
+    SEQI r1, 3
+    JZ r1, vidz881
+    LI r1, 2
+    LD r2, r0, VV_w_motores_b
+    ST r1, r2, VV_WT
+vidz881:
+vidz880:
+    LD r1, r0, VV_w_motores_b
+    ADDI r1, 1
+    ST r1, r0, VV_w_motores_b
+    JMP vidz878
+vidz879:
+; WN = 0; w_nueva();
+    ST r0, r0, VV_WN
+    CALL vid_w_nueva
+; RESB = 0; FMX = WF; w_centra(); ANG = WH * 90;
+    ST r0, r0, VV_RESB
+    LD r1, r0, VV_WF
+    ST r1, r0, VV_FMX
+    CALL vid_w_centra
+    LD r1, r0, VV_WH
+    MULI r1, 90
+    ST r1, r0, VV_ANG
+    POP lr
+    RET
+
+; void w_toma() {            /* los ocho numeros, en centimetros y grados */
+vid_w_toma:
+    PUSH lr
+; W h, p, c, d = 0;
+    ST r0, r0, VV_w_toma_d
+; WH = (ANG + 45) / 90 & 3; WX = PY / 640 * 16 + PX / 640; c = WX; w_siente();
+    LD r1, r0, VV_ANG
+    ADDI r1, 45
+    DIVI r1, 90
+    ANDI r1, 3
+    ST r1, r0, VV_WH
+    LD r1, r0, VV_PY
+    DIVI r1, 640
+    MULI r1, 16
+    LD r2, r0, VV_PX
+    DIVI r2, 640
+    ADD r1, r2
+    ST r1, r0, VV_WX
+    ST r1, r0, VV_w_toma_c
+    CALL vid_w_siente
+; h = WH; p = (h & 1 ? PX : PY) / 64; c = h & 1 ? c & 15 : c >> 4;
+    LD r1, r0, VV_WH
+    ST r1, r0, VV_w_toma_h
+    ANDI r1, 1
+    JZ r1, vidz883
+    LD r1, r0, VV_PX
+    JMP vidz884
+vidz883:
+    LD r1, r0, VV_PY
+vidz884:
+    DIVI r1, 64
+    ST r1, r0, VV_w_toma_p
+    LD r1, r0, VV_w_toma_h
+    ANDI r1, 1
+    JZ r1, vidz885
+    LD r1, r0, VV_w_toma_c
+    ANDI r1, 15
+    JMP vidz886
+vidz885:
+    LD r1, r0, VV_w_toma_c
+    SHRI r1, 4
+vidz886:
+    ST r1, r0, VV_w_toma_c
+; d = h == 1 || h == 2 ? (c + S[3]) * 10 - p : p - (c - S[3]) * 10 - 10;
+    LD r1, r0, VV_w_toma_h
+    SEQI r1, 1
+    JNZ r1, vidz889
+    LD r1, r0, VV_w_toma_h
+    SEQI r1, 2
+    JZ r1, vidz887
+vidz889:
+    LD r1, r0, VV_w_toma_c
+    LD r2, r0, VV_S+3
+    ADD r1, r2
+    MULI r1, 10
+    LD r2, r0, VV_w_toma_p
+    SUB r1, r2
+    JMP vidz888
+vidz887:
+    LD r1, r0, VV_w_toma_p
+    LD r2, r0, VV_w_toma_c
+    LD r3, r0, VV_S+3
+    SUB r2, r3
+    MULI r2, 10
+    SUB r1, r2
+    ADDI r1, -10
+vidz888:
+    ST r1, r0, VV_w_toma_d
+; R[0] = PX / 64; R[1] = PY / 64; R[2] = ANG; R[3] = d; R[4] = S[4]; R[5] = S[5]; R[6] = S[6]; R[7] = S[7];
+    LD r1, r0, VV_PX
+    DIVI r1, 64
+    ST r1, r0, VV_R
+    LD r1, r0, VV_PY
+    DIVI r1, 64
+    ST r1, r0, VV_R+1
+    LD r1, r0, VV_ANG
+    ST r1, r0, VV_R+2
+    LD r1, r0, VV_w_toma_d
+    ST r1, r0, VV_R+3
+    LD r1, r0, VV_S+4
+    ST r1, r0, VV_R+4
+    LD r1, r0, VV_S+5
+    ST r1, r0, VV_R+5
+    LD r1, r0, VV_S+6
+    ST r1, r0, VV_R+6
+    LD r1, r0, VV_S+7
+    ST r1, r0, VV_R+7
+    POP lr
+    RET
+
+; void w_fuerza(W b, W f) {  /* aprieta ese boton, con esa fuerza */
+vid_w_fuerza:
+    PUSH lr
+; W t = WB[b], v, u, i, c, x, y, sx, sy, nx, ny, k = WX, h = WH, w = WN;
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WB
+    ST r1, r0, VV_w_fuerza_t
+    LD r1, r0, VV_WX
+    ST r1, r0, VV_w_fuerza_k
+    LD r1, r0, VV_WH
+    ST r1, r0, VV_w_fuerza_h
+    LD r1, r0, VV_WN
+    ST r1, r0, VV_w_fuerza_w
+; if (WE == 0 || (t != 1 && t != 2 && t != 3 && t != 9)) {
+    LD r1, r0, VV_WE
+    JZ r1, vidz892
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JNZ r1, vidz891
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 2
+    JNZ r1, vidz891
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 3
+    JNZ r1, vidz891
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 9
+    JNZ r1, vidz891
+vidz892:
+; v = (ANG + 45) % 90;
+    LD r1, r0, VV_ANG
+    ADDI r1, 45
+    MODI r1, 90
+    ST r1, r0, VV_w_fuerza_v
+; if (WE && (v < 25 || v > 65)) { WE--; w_toma(); return; }      /* (torcido: no le pega a nada) */
+    LD r1, r0, VV_WE
+    JZ r1, vidz893
+    LD r1, r0, VV_w_fuerza_v
+    SLTI r1, 25
+    JNZ r1, vidz894
+    LD r1, r0, VV_w_fuerza_v
+    SLTI r1, 66
+    JNZ r1, vidz893
+vidz894:
+    LD r1, r0, VV_WE
+    ADDI r1, -1
+    ST r1, r0, VV_WE
+    CALL vid_w_toma
+    POP lr
+    RET
+vidz893:
+; w_hace(b);
+    LD r1, r0, VV_w_fuerza_b
+    ST r1, r0, VV_w_hace_b
+    CALL vid_w_hace
+; if (WX != k || WH != h || WN != w) { w_centra(); ANG = WH * 90; }
+    LD r1, r0, VV_WX
+    LD r2, r0, VV_w_fuerza_k
+    SEQ r1, r2
+    JZ r1, vidz896
+    LD r1, r0, VV_WH
+    LD r2, r0, VV_w_fuerza_h
+    SEQ r1, r2
+    JZ r1, vidz896
+    LD r1, r0, VV_WN
+    LD r2, r0, VV_w_fuerza_w
+    SEQ r1, r2
+    JNZ r1, vidz895
+vidz896:
+    CALL vid_w_centra
+    LD r1, r0, VV_WH
+    MULI r1, 90
+    ST r1, r0, VV_ANG
+vidz895:
+; w_toma(); return;
+    CALL vid_w_toma
+    POP lr
+    RET
+vidz891:
+; v = 0;
+    ST r0, r0, VV_w_fuerza_v
+; if (f > WA[b]) {
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WA
+    LD r2, r0, VV_w_fuerza_f
+    SLT r1, r2
+    JZ r1, vidz897
+; u = (f - WA[b]) * 1000 / (WF - WA[b]);
+    LD r1, r0, VV_w_fuerza_f
+    LD r2, r0, VV_w_fuerza_b
+    LD r2, r2, VV_WA
+    SUB r1, r2
+    MULI r1, 1000
+    LD r2, r0, VV_WF
+    LD r3, r0, VV_w_fuerza_b
+    LD r3, r3, VV_WA
+    SUB r2, r3
+    DIV r1, r2
+    ST r1, r0, VV_w_fuerza_u
+; if (WU[b] == 3) u = u * (2000 - u) / 1000;
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WU
+    SEQI r1, 3
+    JZ r1, vidz898
+    LD r1, r0, VV_w_fuerza_u
+    LI r2, 2000
+    LD r3, r0, VV_w_fuerza_u
+    SUB r2, r3
+    MUL r1, r2
+    DIVI r1, 1000
+    ST r1, r0, VV_w_fuerza_u
+vidz898:
+; v = WV[b] * u / 1000; if (WU[b] == 2) v = (v + 1) / 3 * 3;
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WV
+    LD r2, r0, VV_w_fuerza_u
+    MUL r1, r2
+    DIVI r1, 1000
+    ST r1, r0, VV_w_fuerza_v
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WU
+    SEQI r1, 2
+    JZ r1, vidz899
+    LD r1, r0, VV_w_fuerza_v
+    ADDI r1, 1
+    DIVI r1, 3
+    MULI r1, 3
+    ST r1, r0, VV_w_fuerza_v
+vidz899:
+; if (v) v = v + wa(t == 1 || t == 9 ? 3 : 5); if (v) v = v > 2 ? v - (t == 1 || t == 9 ? 1 : 2) : v;
+    LD r1, r0, VV_w_fuerza_v
+    JZ r1, vidz900
+    PUSH r1
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JNZ r1, vidz903
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 9
+    JZ r1, vidz901
+vidz903:
+    LI r1, 3
+    JMP vidz902
+vidz901:
+    LI r1, 5
+vidz902:
+    ST r1, r0, VV_wa_n
+    CALL vid_wa
+    MOV r2, r1
+    POP r1
+    ADD r1, r2
+    ST r1, r0, VV_w_fuerza_v
+vidz900:
+    LD r1, r0, VV_w_fuerza_v
+    JZ r1, vidz904
+    SLTI r1, 3
+    JNZ r1, vidz905
+    LD r1, r0, VV_w_fuerza_v
+    LD r2, r0, VV_w_fuerza_t
+    SEQI r2, 1
+    JNZ r2, vidz909
+    LD r2, r0, VV_w_fuerza_t
+    SEQI r2, 9
+    JZ r2, vidz907
+vidz909:
+    LI r2, 1
+    JMP vidz908
+vidz907:
+    LI r2, 2
+vidz908:
+    SUB r1, r2
+    JMP vidz906
+vidz905:
+    LD r1, r0, VV_w_fuerza_v
+vidz906:
+    ST r1, r0, VV_w_fuerza_v
+vidz904:
+vidz897:
+; if (RESB && (t == 1 || t == 9)) v = v * 13 / 20;
+    LD r1, r0, VV_RESB
+    JZ r1, vidz910
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JNZ r1, vidz911
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 9
+    JZ r1, vidz910
+vidz911:
+    LD r1, r0, VV_w_fuerza_v
+    MULI r1, 13
+    DIVI r1, 20
+    ST r1, r0, VV_w_fuerza_v
+vidz910:
+; if (t == 2) ANG = (ANG + v) % 360;
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 2
+    JZ r1, vidz912
+    LD r1, r0, VV_ANG
+    LD r2, r0, VV_w_fuerza_v
+    ADD r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_ANG
+    JMP vidz913
+vidz912:
+; else if (t == 3) ANG = (ANG + 360 - v) % 360;
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 3
+    JZ r1, vidz914
+    LD r1, r0, VV_ANG
+    ADDI r1, 360
+    LD r2, r0, VV_w_fuerza_v
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_ANG
+    JMP vidz915
+vidz914:
+; else {
+; x = seno(t == 1 ? ANG : ANG + 180) / 16; sx = NEG; y = seno(t == 1 ? ANG + 270 : ANG + 90) / 16; sy = NEG;      /* (y crece para el sur) */
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JZ r1, vidz916
+    LD r1, r0, VV_ANG
+    JMP vidz917
+vidz916:
+    LD r1, r0, VV_ANG
+    ADDI r1, 180
+vidz917:
+    ST r1, r0, VV_seno_g
+    CALL vid_seno
+    DIVI r1, 16
+    ST r1, r0, VV_w_fuerza_x
+    LD r1, r0, VV_NEG
+    ST r1, r0, VV_w_fuerza_sx
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JZ r1, vidz918
+    LD r1, r0, VV_ANG
+    ADDI r1, 270
+    JMP vidz919
+vidz918:
+    LD r1, r0, VV_ANG
+    ADDI r1, 90
+vidz919:
+    ST r1, r0, VV_seno_g
+    CALL vid_seno
+    DIVI r1, 16
+    ST r1, r0, VV_w_fuerza_y
+    LD r1, r0, VV_NEG
+    ST r1, r0, VV_w_fuerza_sy
+; for (i = 0; i < v; i++) {
+    ST r0, r0, VV_w_fuerza_i
+vidz920:
+    LD r1, r0, VV_w_fuerza_i
+    LD r2, r0, VV_w_fuerza_v
+    SLT r1, r2
+    JZ r1, vidz921
+; nx = sx ? PX - x : PX + x; ny = sy ? PY - y : PY + y; c = ny / 640 * 16 + nx / 640;
+    LD r1, r0, VV_w_fuerza_sx
+    JZ r1, vidz923
+    LD r1, r0, VV_PX
+    LD r2, r0, VV_w_fuerza_x
+    SUB r1, r2
+    JMP vidz924
+vidz923:
+    LD r1, r0, VV_PX
+    LD r2, r0, VV_w_fuerza_x
+    ADD r1, r2
+vidz924:
+    ST r1, r0, VV_w_fuerza_nx
+    LD r1, r0, VV_w_fuerza_sy
+    JZ r1, vidz925
+    LD r1, r0, VV_PY
+    LD r2, r0, VV_w_fuerza_y
+    SUB r1, r2
+    JMP vidz926
+vidz925:
+    LD r1, r0, VV_PY
+    LD r2, r0, VV_w_fuerza_y
+    ADD r1, r2
+vidz926:
+    ST r1, r0, VV_w_fuerza_ny
+    DIVI r1, 640
+    MULI r1, 16
+    LD r2, r0, VV_w_fuerza_nx
+    DIVI r2, 640
+    ADD r1, r2
+    ST r1, r0, VV_w_fuerza_c
+; if (c != WX && WM[c]) {
+    LD r2, r0, VV_WX
+    SEQ r1, r2
+    JNZ r1, vidz927
+    LD r1, r0, VV_w_fuerza_c
+    LD r1, r1, VV_WM
+    JZ r1, vidz927
+; if (t == 1 && WM[c] == 11) { k = WB[b]; WB[b] = 1; h = WH; c = WX; WE++; w_hace(b); WB[b] = k; if (WX != c) w_centra(); }
+    LD r1, r0, VV_w_fuerza_t
+    SEQI r1, 1
+    JZ r1, vidz928
+    LD r1, r0, VV_w_fuerza_c
+    LD r1, r1, VV_WM
+    SEQI r1, 11
+    JZ r1, vidz928
+    LD r1, r0, VV_w_fuerza_b
+    LD r1, r1, VV_WB
+    ST r1, r0, VV_w_fuerza_k
+    LI r1, 1
+    LD r2, r0, VV_w_fuerza_b
+    ST r1, r2, VV_WB
+    LD r1, r0, VV_WH
+    ST r1, r0, VV_w_fuerza_h
+    LD r1, r0, VV_WX
+    ST r1, r0, VV_w_fuerza_c
+    LD r1, r0, VV_WE
+    ADDI r1, 1
+    ST r1, r0, VV_WE
+    LD r1, r0, VV_w_fuerza_b
+    ST r1, r0, VV_w_hace_b
+    CALL vid_w_hace
+    LD r1, r0, VV_w_fuerza_k
+    LD r2, r0, VV_w_fuerza_b
+    ST r1, r2, VV_WB
+    LD r1, r0, VV_WX
+    LD r2, r0, VV_w_fuerza_c
+    SEQ r1, r2
+    JNZ r1, vidz929
+    CALL vid_w_centra
+vidz929:
+vidz928:
+; break;
+    JMP vidz921
+vidz927:
+; PX = nx; PY = ny; WX = c;
+    LD r1, r0, VV_w_fuerza_nx
+    ST r1, r0, VV_PX
+    LD r1, r0, VV_w_fuerza_ny
+    ST r1, r0, VV_PY
+    LD r1, r0, VV_w_fuerza_c
+    ST r1, r0, VV_WX
+vidz922:
+    LD r1, r0, VV_w_fuerza_i
+    ADDI r1, 1
+    ST r1, r0, VV_w_fuerza_i
+    JMP vidz920
+vidz921:
+vidz915:
+vidz913:
+; if (WE) WE--;
+    LD r1, r0, VV_WE
+    JZ r1, vidz930
+    ADDI r1, -1
+    ST r1, r0, VV_WE
+vidz930:
+; w_toma();
+    CALL vid_w_toma
     POP lr
     RET
 
@@ -18268,34 +19267,42 @@ vidz835:
 vid_w_molesta:
     PUSH lr
 ; W i, j, c, k;
-; if (t == 'b') { i = wa(NB) + 1; j = wa(NB) + 1; while (WB[i] == WB[j]) j = wa(NB) + 1; k = WB[i]; WB[i] = WB[j]; WB[j] = k; }
+; if (t == 'b') {
     LD r1, r0, VV_w_molesta_t
     SEQI r1, 98
-    JZ r1, vidz837
+    JZ r1, vidz932
+; k = CUE ? NR : NB; i = wa(k) + 1; j = wa(k) + 1; while (WB[i] == WB[j]) j = wa(k) + 1; k = WB[i]; WB[i] = WB[j]; WB[j] = k;
+    LD r1, r0, VV_CUE
+    JZ r1, vidz933
+    LD r1, r0, VV_NR
+    JMP vidz934
+vidz933:
     LD r1, r0, VV_NB
+vidz934:
+    ST r1, r0, VV_w_molesta_k
     ST r1, r0, VV_wa_n
     CALL vid_wa
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_i
-    LD r1, r0, VV_NB
+    LD r1, r0, VV_w_molesta_k
     ST r1, r0, VV_wa_n
     CALL vid_wa
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_j
-vidz838:
+vidz935:
     LD r1, r0, VV_w_molesta_i
     LD r1, r1, VV_WB
     LD r2, r0, VV_w_molesta_j
     LD r2, r2, VV_WB
     SEQ r1, r2
-    JZ r1, vidz839
-    LD r1, r0, VV_NB
+    JZ r1, vidz936
+    LD r1, r0, VV_w_molesta_k
     ST r1, r0, VV_wa_n
     CALL vid_wa
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_j
-    JMP vidz838
-vidz839:
+    JMP vidz935
+vidz936:
     LD r1, r0, VV_w_molesta_i
     LD r1, r1, VV_WB
     ST r1, r0, VV_w_molesta_k
@@ -18306,20 +19313,74 @@ vidz839:
     LD r1, r0, VV_w_molesta_k
     LD r2, r0, VV_w_molesta_j
     ST r1, r2, VV_WB
-    JMP vidz840
-vidz837:
-; else if (t == 'n') { w_nueva(); w_siente(); }
+; if (CUE) { k = WA[i]; WA[i] = WA[j]; WA[j] = k; k = WV[i]; WV[i] = WV[j]; WV[j] = k; k = WU[i]; WU[i] = WU[j]; WU[j] = k; }
+    LD r1, r0, VV_CUE
+    JZ r1, vidz937
+    LD r1, r0, VV_w_molesta_i
+    LD r1, r1, VV_WA
+    ST r1, r0, VV_w_molesta_k
+    LD r1, r0, VV_w_molesta_j
+    LD r1, r1, VV_WA
+    LD r2, r0, VV_w_molesta_i
+    ST r1, r2, VV_WA
+    LD r1, r0, VV_w_molesta_k
+    LD r2, r0, VV_w_molesta_j
+    ST r1, r2, VV_WA
+    LD r1, r0, VV_w_molesta_i
+    LD r1, r1, VV_WV
+    ST r1, r0, VV_w_molesta_k
+    LD r1, r0, VV_w_molesta_j
+    LD r1, r1, VV_WV
+    LD r2, r0, VV_w_molesta_i
+    ST r1, r2, VV_WV
+    LD r1, r0, VV_w_molesta_k
+    LD r2, r0, VV_w_molesta_j
+    ST r1, r2, VV_WV
+    LD r1, r0, VV_w_molesta_i
+    LD r1, r1, VV_WU
+    ST r1, r0, VV_w_molesta_k
+    LD r1, r0, VV_w_molesta_j
+    LD r1, r1, VV_WU
+    LD r2, r0, VV_w_molesta_i
+    ST r1, r2, VV_WU
+    LD r1, r0, VV_w_molesta_k
+    LD r2, r0, VV_w_molesta_j
+    ST r1, r2, VV_WU
+vidz937:
+    JMP vidz938
+vidz932:
+; else if (t == 'n') { w_nueva(); w_siente(); if (CUE) { w_centra(); ANG = WH * 90; w_toma(); } }
     LD r1, r0, VV_w_molesta_t
     SEQI r1, 110
-    JZ r1, vidz841
+    JZ r1, vidz939
     CALL vid_w_nueva
     CALL vid_w_siente
-    JMP vidz842
-vidz841:
+    LD r1, r0, VV_CUE
+    JZ r1, vidz940
+    CALL vid_w_centra
+    LD r1, r0, VV_WH
+    MULI r1, 90
+    ST r1, r0, VV_ANG
+    CALL vid_w_toma
+vidz940:
+    JMP vidz941
+vidz939:
+; else if (t == 'f' && CUE) RESB = 1 - RESB;
+    LD r1, r0, VV_w_molesta_t
+    SEQI r1, 102
+    JZ r1, vidz942
+    LD r1, r0, VV_CUE
+    JZ r1, vidz942
+    LI r1, 1
+    LD r2, r0, VV_RESB
+    SUB r1, r2
+    ST r1, r0, VV_RESB
+    JMP vidz943
+vidz942:
 ; else if (t == 'p') {
     LD r1, r0, VV_w_molesta_t
     SEQI r1, 112
-    JZ r1, vidz843
+    JZ r1, vidz944
 ; c = (WX + DR[WH]) & 255; k = 0;
     LD r1, r0, VV_WX
     LD r2, r0, VV_WH
@@ -18330,98 +19391,98 @@ vidz841:
     ST r0, r0, VV_w_molesta_k
 ; for (i = 0; i < 4; i++) if (WM[(c + DR[i]) & 255] == 0) k++;
     ST r0, r0, VV_w_molesta_i
-vidz844:
+vidz945:
     LD r1, r0, VV_w_molesta_i
     SLTI r1, 4
-    JZ r1, vidz845
+    JZ r1, vidz946
     LD r1, r0, VV_w_molesta_c
     LD r2, r0, VV_w_molesta_i
     LD r2, r2, VV_DR
     ADD r1, r2
     ANDI r1, 255
     LD r1, r1, VV_WM
-    JNZ r1, vidz847
+    JNZ r1, vidz948
     LD r1, r0, VV_w_molesta_k
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_k
-vidz847:
-vidz846:
+vidz948:
+vidz947:
     LD r1, r0, VV_w_molesta_i
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_i
-    JMP vidz844
-vidz845:
+    JMP vidz945
+vidz946:
 ; if (WM[c] == 0 && k > 2) { WM[c] = 1; WO[c] = 1; }
     LD r1, r0, VV_w_molesta_c
     LD r1, r1, VV_WM
-    JNZ r1, vidz848
+    JNZ r1, vidz949
     LD r1, r0, VV_w_molesta_k
     SLTI r1, 3
-    JNZ r1, vidz848
+    JNZ r1, vidz949
     LI r1, 1
     LD r2, r0, VV_w_molesta_c
     ST r1, r2, VV_WM
     LI r1, 1
     ST r1, r2, VV_WO
-vidz848:
-    JMP vidz849
-vidz843:
+vidz949:
+    JMP vidz950
+vidz944:
 ; } else if (t == 'c') {
     LD r1, r0, VV_w_molesta_t
     SEQI r1, 99
-    JZ r1, vidz850
+    JZ r1, vidz951
 ; for (i = 0; i < 176; i++) if (WM[i] == 2) { j = WZ & 15; k = j; while (WM[(WZ & 240) + k + 1] == 0) k++; while (WM[(WZ & 240) + j - 1] == 0) j--; c = w_enpared(j < 1 ? 1 : j, k); if (c) { WM[i] = 1; WO[i] = 1; WM[c] = 2; WO[c] = 2; } break; }
     ST r0, r0, VV_w_molesta_i
-vidz851:
+vidz952:
     LD r1, r0, VV_w_molesta_i
     SLTI r1, 176
-    JZ r1, vidz852
+    JZ r1, vidz953
     LD r1, r0, VV_w_molesta_i
     LD r1, r1, VV_WM
     SEQI r1, 2
-    JZ r1, vidz854
+    JZ r1, vidz955
     LD r1, r0, VV_WZ
     ANDI r1, 15
     ST r1, r0, VV_w_molesta_j
     ST r1, r0, VV_w_molesta_k
-vidz855:
+vidz956:
     LD r1, r0, VV_WZ
     ANDI r1, 240
     LD r2, r0, VV_w_molesta_k
     ADD r1, r2
     LD r1, r1, VV_WM+1
-    JNZ r1, vidz856
+    JNZ r1, vidz957
     LD r1, r0, VV_w_molesta_k
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_k
-    JMP vidz855
-vidz856:
-vidz857:
+    JMP vidz956
+vidz957:
+vidz958:
     LD r1, r0, VV_WZ
     ANDI r1, 240
     LD r2, r0, VV_w_molesta_j
     ADD r1, r2
     LD r1, r1, VV_WM-1
-    JNZ r1, vidz858
+    JNZ r1, vidz959
     LD r1, r0, VV_w_molesta_j
     ADDI r1, -1
     ST r1, r0, VV_w_molesta_j
-    JMP vidz857
-vidz858:
+    JMP vidz958
+vidz959:
     LD r1, r0, VV_w_molesta_j
     SLTI r1, 1
-    JZ r1, vidz859
+    JZ r1, vidz960
     LI r1, 1
-    JMP vidz860
-vidz859:
+    JMP vidz961
+vidz960:
     LD r1, r0, VV_w_molesta_j
-vidz860:
+vidz961:
     ST r1, r0, VV_w_enpared_a
     LD r1, r0, VV_w_molesta_k
     ST r1, r0, VV_w_enpared_b
     CALL vid_w_enpared
     ST r1, r0, VV_w_molesta_c
-    JZ r1, vidz861
+    JZ r1, vidz962
     LI r1, 1
     LD r2, r0, VV_w_molesta_i
     ST r1, r2, VV_WM
@@ -18432,19 +19493,2597 @@ vidz860:
     ST r1, r2, VV_WM
     LI r1, 2
     ST r1, r2, VV_WO
-vidz861:
-    JMP vidz852
-vidz854:
-vidz853:
+vidz962:
+    JMP vidz953
+vidz955:
+vidz954:
     LD r1, r0, VV_w_molesta_i
     ADDI r1, 1
     ST r1, r0, VV_w_molesta_i
-    JMP vidz851
-vidz852:
-vidz850:
-vidz849:
-vidz842:
-vidz840:
+    JMP vidz952
+vidz953:
+vidz951:
+vidz950:
+vidz943:
+vidz941:
+vidz938:
+    POP lr
+    RET
+
+; W resta(W a, W b) { NEG = a < b; return NEG ? b - a : a - b; }
+vid_resta:
+    LD r1, r0, VV_resta_a
+    LD r2, r0, VV_resta_b
+    SLT r1, r2
+    ST r1, r0, VV_NEG
+    JZ r1, vidz964
+    LD r1, r0, VV_resta_b
+    LD r2, r0, VV_resta_a
+    SUB r1, r2
+    JMP vidz965
+vidz964:
+    LD r1, r0, VV_resta_a
+    LD r2, r0, VV_resta_b
+    SUB r1, r2
+vidz965:
+    RET
+
+; void traduce() {           /* de centimetros y grados a lugares */
+vid_traduce:
+; W h = (R[2] + 45) / 90 & 3, p = h & 1 ? R[0] : R[1], c = p / 10;
+    LD r1, r0, VV_R+2
+    ADDI r1, 45
+    DIVI r1, 90
+    ANDI r1, 3
+    ST r1, r0, VV_traduce_h
+    ANDI r1, 1
+    JZ r1, vidz967
+    LD r1, r0, VV_R
+    JMP vidz968
+vidz967:
+    LD r1, r0, VV_R+1
+vidz968:
+    ST r1, r0, VV_traduce_p
+    DIVI r1, 10
+    ST r1, r0, VV_traduce_c
+; S[0] = R[0] / 10 & 15; S[1] = R[1] / 10 & 15; S[2] = h;
+    LD r1, r0, VV_R
+    DIVI r1, 10
+    ANDI r1, 15
+    ST r1, r0, VV_S
+    LD r1, r0, VV_R+1
+    DIVI r1, 10
+    ANDI r1, 15
+    ST r1, r0, VV_S+1
+    LD r1, r0, VV_traduce_h
+    ST r1, r0, VV_S+2
+; S[3] = h == 1 || h == 2 ? (p + R[3] + 1) / 10 - c : c + 1 - (p - R[3]) / 10;
+    SEQI r1, 1
+    JNZ r1, vidz971
+    LD r1, r0, VV_traduce_h
+    SEQI r1, 2
+    JZ r1, vidz969
+vidz971:
+    LD r1, r0, VV_traduce_p
+    LD r2, r0, VV_R+3
+    ADD r1, r2
+    ADDI r1, 1
+    DIVI r1, 10
+    LD r2, r0, VV_traduce_c
+    SUB r1, r2
+    JMP vidz970
+vidz969:
+    LD r1, r0, VV_traduce_c
+    ADDI r1, 1
+    LD r2, r0, VV_traduce_p
+    LD r3, r0, VV_R+3
+    SUB r2, r3
+    DIVI r2, 10
+    SUB r1, r2
+vidz970:
+    ST r1, r0, VV_S+3
+; if (S[3] == 0 || S[3] > 15) S[3] = 1;
+    LD r1, r0, VV_S+3
+    JZ r1, vidz973
+    LD r1, r0, VV_S+3
+    SLTI r1, 16
+    JNZ r1, vidz972
+vidz973:
+    LI r1, 1
+    ST r1, r0, VV_S+3
+vidz972:
+; S[4] = R[4]; S[5] = R[5]; S[6] = R[6]; S[7] = R[7];
+    LD r1, r0, VV_R+4
+    ST r1, r0, VV_S+4
+    LD r1, r0, VV_R+5
+    ST r1, r0, VV_S+5
+    LD r1, r0, VV_R+6
+    ST r1, r0, VV_S+6
+    LD r1, r0, VV_R+7
+    ST r1, r0, VV_S+7
+    RET
+
+; W torcido() { W d = (R[2] + 45) % 90; return resta(d, 45); }
+vid_torcido:
+    LD r1, r0, VV_R+2
+    ADDI r1, 45
+    MODI r1, 90
+    ST r1, r0, VV_torcido_d
+    ST r1, r0, VV_resta_a
+    LI r1, 45
+    ST r1, r0, VV_resta_b
+
+    JMP vid_resta
+
+; W avance() {               /* cuanto se movio para donde miraba (NEG: para atras) */
+vid_avance:
+    PUSH lr
+; W h = (R0[2] + 45) / 90 & 3, a = h & 1 ? R[0] : R[1], b = h & 1 ? R0[0] : R0[1], d = resta(a, b);
+    LD r1, r0, VV_R0+2
+    ADDI r1, 45
+    DIVI r1, 90
+    ANDI r1, 3
+    ST r1, r0, VV_avance_h
+    ANDI r1, 1
+    JZ r1, vidz976
+    LD r1, r0, VV_R
+    JMP vidz977
+vidz976:
+    LD r1, r0, VV_R+1
+vidz977:
+    ST r1, r0, VV_avance_a
+    LD r1, r0, VV_avance_h
+    ANDI r1, 1
+    JZ r1, vidz978
+    LD r1, r0, VV_R0
+    JMP vidz979
+vidz978:
+    LD r1, r0, VV_R0+1
+vidz979:
+    ST r1, r0, VV_avance_b
+    LD r1, r0, VV_avance_a
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_avance_b
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    ST r1, r0, VV_avance_d
+; if (h == 0 || h == 3) NEG = !NEG;
+    LD r1, r0, VV_avance_h
+    JZ r1, vidz981
+    SEQI r1, 3
+    JZ r1, vidz980
+vidz981:
+    LD r1, r0, VV_NEG
+    SEQI r1, 0
+    ST r1, r0, VV_NEG
+vidz980:
+; return d;
+    LD r1, r0, VV_avance_d
+    POP lr
+    RET
+
+; W recto() {                /* ¿se movio derecho? 1 para adelante, 4 para atras (cuanto: en AVA) ; 0: no se movio, o fue otra cosa (un portal) */
+vid_recto:
+    PUSH lr
+; W d = avance(), n = NEG, e = (R0[2] + 45) / 90 & 1 ? resta(R[1], R0[1]) : resta(R[0], R0[0]);
+    CALL vid_avance
+    ST r1, r0, VV_recto_d
+    LD r1, r0, VV_NEG
+    ST r1, r0, VV_recto_n
+    LD r1, r0, VV_R0+2
+    ADDI r1, 45
+    DIVI r1, 90
+    ANDI r1, 1
+    JZ r1, vidz983
+    LD r1, r0, VV_R+1
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_R0+1
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    JMP vidz984
+vidz983:
+    LD r1, r0, VV_R
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_R0
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+vidz984:
+    ST r1, r0, VV_recto_e
+; AVA = d + e / 4;
+    LD r1, r0, VV_recto_d
+    LD r2, r0, VV_recto_e
+    DIVI r2, 4
+    ADD r1, r2
+    ST r1, r0, VV_AVA
+; if (e > d * 3 / 4 + 2 || (!n && d > R0[3] + 1)) { AVA = 0; return 0; }
+    LD r1, r0, VV_recto_d
+    MULI r1, 3
+    DIVI r1, 4
+    ADDI r1, 2
+    LD r2, r0, VV_recto_e
+    SLT r1, r2
+    JNZ r1, vidz986
+    LD r1, r0, VV_recto_n
+    JNZ r1, vidz985
+    LD r1, r0, VV_R0+3
+    ADDI r1, 1
+    LD r2, r0, VV_recto_d
+    SLT r1, r2
+    JZ r1, vidz985
+vidz986:
+    ST r0, r0, VV_AVA
+    LI r1, 0
+    POP lr
+    RET
+vidz985:
+; return d == 0 ? 0 : n ? 4 : 1;
+    LD r1, r0, VV_recto_d
+    JNZ r1, vidz987
+    LI r1, 0
+    JMP vidz988
+vidz987:
+    LD r1, r0, VV_recto_n
+    JZ r1, vidz989
+    LI r1, 4
+    JMP vidz990
+vidz989:
+    LI r1, 1
+vidz990:
+vidz988:
+    POP lr
+    RET
+
+; W motor(W t) { W b; for (b = 1; b <= NR; b++) if (TM[b] == t) return b; return 0; }
+vid_motor:
+    LI r1, 1
+    ST r1, r0, VV_motor_b
+vidz992:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_motor_b
+    SLT r1, r2
+    JNZ r1, vidz993
+    LD r1, r0, VV_motor_b
+    LD r1, r1, VV_TM
+    LD r2, r0, VV_motor_t
+    SEQ r1, r2
+    JZ r1, vidz995
+    LD r1, r0, VV_motor_b
+    RET
+vidz995:
+vidz994:
+    LD r1, r0, VV_motor_b
+    ADDI r1, 1
+    ST r1, r0, VV_motor_b
+    JMP vidz992
+vidz993:
+    LI r1, 0
+    RET
+
+; void otro_motor(W b) {     /* ¿hizo lo que hace ese boton? si hizo lo de otro, se los cambiaron: los cambia tambien en la memoria */
+vid_otro_motor:
+    PUSH lr
+; W g = (R[2] + 360 - R0[2]) % 360, t = 0, o, i, x;
+    LD r1, r0, VV_R+2
+    ADDI r1, 360
+    LD r2, r0, VV_R0+2
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_otro_motor_g
+    ST r0, r0, VV_otro_motor_t
+; if (!CUE) return;
+    LD r1, r0, VV_CUE
+    JNZ r1, vidz997
+    POP lr
+    RET
+vidz997:
+; if (g > 5 && g < 355) { t = g < 180 ? 2 : 3; if (TM[b] == 5 - t && g > 120 && g < 240) return; }
+    LD r1, r0, VV_otro_motor_g
+    SLTI r1, 6
+    JNZ r1, vidz998
+    LD r1, r0, VV_otro_motor_g
+    SLTI r1, 355
+    JZ r1, vidz998
+    LD r1, r0, VV_otro_motor_g
+    SLTI r1, 180
+    JZ r1, vidz999
+    LI r1, 2
+    JMP vidz1000
+vidz999:
+    LI r1, 3
+vidz1000:
+    ST r1, r0, VV_otro_motor_t
+    LD r1, r0, VV_otro_motor_b
+    LD r1, r1, VV_TM
+    LI r2, 5
+    LD r3, r0, VV_otro_motor_t
+    SUB r2, r3
+    SEQ r1, r2
+    JZ r1, vidz1001
+    LD r1, r0, VV_otro_motor_g
+    SLTI r1, 121
+    JNZ r1, vidz1001
+    LD r1, r0, VV_otro_motor_g
+    SLTI r1, 240
+    JZ r1, vidz1001
+    POP lr
+    RET
+vidz1001:
+    JMP vidz1002
+vidz998:
+; else { t = recto(); if (AVA < 4) t = 0; }
+    CALL vid_recto
+    ST r1, r0, VV_otro_motor_t
+    LD r1, r0, VV_AVA
+    SLTI r1, 4
+    JZ r1, vidz1003
+    ST r0, r0, VV_otro_motor_t
+vidz1003:
+vidz1002:
+; if (!t || TM[b] == t) { if (t && OTM / 8 == b) OTM = 0; return; }
+    LD r1, r0, VV_otro_motor_t
+    JZ r1, vidz1005
+    LD r1, r0, VV_otro_motor_b
+    LD r1, r1, VV_TM
+    LD r2, r0, VV_otro_motor_t
+    SEQ r1, r2
+    JZ r1, vidz1004
+vidz1005:
+    LD r1, r0, VV_otro_motor_t
+    JZ r1, vidz1006
+    LD r1, r0, VV_OTM
+    DIVI r1, 8
+    LD r2, r0, VV_otro_motor_b
+    SEQ r1, r2
+    JZ r1, vidz1006
+    ST r0, r0, VV_OTM
+vidz1006:
+    POP lr
+    RET
+vidz1004:
+; if (OTM != b * 8 + t) { OTM = b * 8 + t; OTN = R0[4]; return; }      /* (una sola vez puede ser otra cosa: un portal, un empujon) */
+    LD r1, r0, VV_OTM
+    LD r2, r0, VV_otro_motor_b
+    MULI r2, 8
+    LD r3, r0, VV_otro_motor_t
+    ADD r2, r3
+    SEQ r1, r2
+    JNZ r1, vidz1007
+    LD r1, r0, VV_otro_motor_b
+    MULI r1, 8
+    LD r2, r0, VV_otro_motor_t
+    ADD r1, r2
+    ST r1, r0, VV_OTM
+    LD r1, r0, VV_R0+4
+    ST r1, r0, VV_OTN
+    POP lr
+    RET
+vidz1007:
+; if ((t == 1 || t == 4) && OTN < 64 && (OTN & 15) == R0[4]) { OTN = OTN + 16; return; }      /* (y si siempre iba para la misma cosa, tambien) */
+    LD r1, r0, VV_otro_motor_t
+    SEQI r1, 1
+    JNZ r1, vidz1009
+    LD r1, r0, VV_otro_motor_t
+    SEQI r1, 4
+    JZ r1, vidz1008
+vidz1009:
+    LD r1, r0, VV_OTN
+    SLTI r1, 64
+    JZ r1, vidz1008
+    LD r1, r0, VV_OTN
+    ANDI r1, 15
+    LD r2, r0, VV_R0+4
+    SEQ r1, r2
+    JZ r1, vidz1008
+    LD r1, r0, VV_OTN
+    ADDI r1, 16
+    ST r1, r0, VV_OTN
+    POP lr
+    RET
+vidz1008:
+; OTM = 0; o = motor(t);
+    ST r0, r0, VV_OTM
+    LD r1, r0, VV_otro_motor_t
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_otro_motor_o
+; if (!o) { TM[b] = t; MN[b] = 0; nota(1, b, 0, 0); return; }
+    JNZ r1, vidz1010
+    LD r1, r0, VV_otro_motor_t
+    LD r2, r0, VV_otro_motor_b
+    ST r1, r2, VV_TM
+    ST r0, r2, VV_MN
+    LI r1, 1
+    ST r1, r0, VV_nota_n
+    LD r1, r0, VV_otro_motor_b
+    ST r1, r0, VV_nota_b
+    ST r0, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+    POP lr
+    RET
+vidz1010:
+; x = TM[b]; TM[b] = TM[o]; TM[o] = x; x = MN[b]; MN[b] = MN[o]; MN[o] = x;
+    LD r1, r0, VV_otro_motor_b
+    LD r1, r1, VV_TM
+    ST r1, r0, VV_otro_motor_x
+    LD r1, r0, VV_otro_motor_o
+    LD r1, r1, VV_TM
+    LD r2, r0, VV_otro_motor_b
+    ST r1, r2, VV_TM
+    LD r1, r0, VV_otro_motor_x
+    LD r2, r0, VV_otro_motor_o
+    ST r1, r2, VV_TM
+    LD r1, r0, VV_otro_motor_b
+    LD r1, r1, VV_MN
+    ST r1, r0, VV_otro_motor_x
+    LD r1, r0, VV_otro_motor_o
+    LD r1, r1, VV_MN
+    LD r2, r0, VV_otro_motor_b
+    ST r1, r2, VV_MN
+    LD r1, r0, VV_otro_motor_x
+    LD r2, r0, VV_otro_motor_o
+    ST r1, r2, VV_MN
+; for (i = 0; i < 12; i++) { x = MF[b * 12 + i]; MF[b * 12 + i] = MF[o * 12 + i]; MF[o * 12 + i] = x; x = MD[b * 12 + i]; MD[b * 12 + i] = MD[o * 12 + i]; MD[o * 12 + i] = x; }
+    ST r0, r0, VV_otro_motor_i
+vidz1011:
+    LD r1, r0, VV_otro_motor_i
+    SLTI r1, 12
+    JZ r1, vidz1012
+    LD r1, r0, VV_otro_motor_b
+    MULI r1, 12
+    LD r2, r0, VV_otro_motor_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    ST r1, r0, VV_otro_motor_x
+    LD r1, r0, VV_otro_motor_o
+    MULI r1, 12
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_otro_motor_b
+    MULI r2, 12
+    LD r3, r0, VV_otro_motor_i
+    ADD r2, r3
+    ST r1, r2, VV_MF
+    LD r1, r0, VV_otro_motor_x
+    LD r2, r0, VV_otro_motor_o
+    MULI r2, 12
+    ADD r2, r3
+    ST r1, r2, VV_MF
+    LD r1, r0, VV_otro_motor_b
+    MULI r1, 12
+    LD r2, r0, VV_otro_motor_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    ST r1, r0, VV_otro_motor_x
+    LD r1, r0, VV_otro_motor_o
+    MULI r1, 12
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    LD r2, r0, VV_otro_motor_b
+    MULI r2, 12
+    ADD r2, r3
+    ST r1, r2, VV_MD
+    LD r1, r0, VV_otro_motor_x
+    LD r2, r0, VV_otro_motor_o
+    MULI r2, 12
+    ADD r2, r3
+    ST r1, r2, VV_MD
+vidz1013:
+    LD r1, r0, VV_otro_motor_i
+    ADDI r1, 1
+    ST r1, r0, VV_otro_motor_i
+    JMP vidz1011
+vidz1012:
+; for (i = 4; i <= NB; i++) { if (VB[i] == b) VB[i] = o; else if (VB[i] == o) VB[i] = b; }
+    LI r1, 4
+    ST r1, r0, VV_otro_motor_i
+vidz1014:
+    LD r1, r0, VV_NB
+    LD r2, r0, VV_otro_motor_i
+    SLT r1, r2
+    JNZ r1, vidz1015
+    LD r1, r0, VV_otro_motor_i
+    LD r1, r1, VV_VB
+    LD r2, r0, VV_otro_motor_b
+    SEQ r1, r2
+    JZ r1, vidz1017
+    LD r1, r0, VV_otro_motor_o
+    LD r2, r0, VV_otro_motor_i
+    ST r1, r2, VV_VB
+    JMP vidz1018
+vidz1017:
+    LD r1, r0, VV_otro_motor_i
+    LD r1, r1, VV_VB
+    LD r2, r0, VV_otro_motor_o
+    SEQ r1, r2
+    JZ r1, vidz1019
+    LD r1, r0, VV_otro_motor_b
+    LD r2, r0, VV_otro_motor_i
+    ST r1, r2, VV_VB
+vidz1019:
+vidz1018:
+vidz1016:
+    LD r1, r0, VV_otro_motor_i
+    ADDI r1, 1
+    ST r1, r0, VV_otro_motor_i
+    JMP vidz1014
+vidz1015:
+; nota(8, b, o, 0);
+    LI r1, 8
+    ST r1, r0, VV_nota_n
+    LD r1, r0, VV_otro_motor_b
+    ST r1, r0, VV_nota_b
+    LD r1, r0, VV_otro_motor_o
+    ST r1, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+    POP lr
+    RET
+
+; void toca(W b, W f) {      /* aprieta de verdad */
+vid_toca:
+    PUSH lr
+; W i;
+; for (i = 0; i < 8; i++) R0[i] = R[i];
+    ST r0, r0, VV_toca_i
+vidz1021:
+    LD r1, r0, VV_toca_i
+    SLTI r1, 8
+    JZ r1, vidz1022
+    LD r1, r0, VV_toca_i
+    LD r1, r1, VV_R
+    LD r2, r0, VV_toca_i
+    ST r1, r2, VV_R0
+vidz1023:
+    LD r1, r0, VV_toca_i
+    ADDI r1, 1
+    ST r1, r0, VV_toca_i
+    JMP vidz1021
+vidz1022:
+; if (b != UB) RPT = 0;
+    LD r1, r0, VV_toca_b
+    LD r2, r0, VV_UB
+    SEQ r1, r2
+    JNZ r1, vidz1024
+    ST r0, r0, VV_RPT
+vidz1024:
+; if (RPT > 5) { RPT = 3; f = azar(FMX) + 1; }     /* (lo mismo muchas veces, y nada: con otra fuerza) */
+    LD r1, r0, VV_RPT
+    SLTI r1, 6
+    JNZ r1, vidz1025
+    LI r1, 3
+    ST r1, r0, VV_RPT
+    LD r1, r0, VV_FMX
+    ST r1, r0, VV_azar_n
+    CALL vid_azar
+    ADDI r1, 1
+    ST r1, r0, VV_toca_f
+vidz1025:
+; NAC++; UB = b; UF = f;
+    LD r1, r0, VV_NAC
+    ADDI r1, 1
+    ST r1, r0, VV_NAC
+    LD r1, r0, VV_toca_b
+    ST r1, r0, VV_UB
+    LD r1, r0, VV_toca_f
+    ST r1, r0, VV_UF
+; if (AFU) { if (!afuera_f(b, f)) SALIR = 1; } else w_fuerza(b, f);
+    LD r1, r0, VV_AFU
+    JZ r1, vidz1026
+    LD r1, r0, VV_toca_b
+    ST r1, r0, VV_afuera_f_b
+    LD r1, r0, VV_toca_f
+    ST r1, r0, VV_afuera_f_f
+    CALL vid_afuera_f
+    JNZ r1, vidz1027
+    LI r1, 1
+    ST r1, r0, VV_SALIR
+vidz1027:
+    JMP vidz1028
+vidz1026:
+    LD r1, r0, VV_toca_b
+    ST r1, r0, VV_w_fuerza_b
+    LD r1, r0, VV_toca_f
+    ST r1, r0, VV_w_fuerza_f
+    CALL vid_w_fuerza
+vidz1028:
+; if (R0[5] == 0 || R[7] != R0[7] || SALIR) CORTE = 1;
+    LD r1, r0, VV_R0+5
+    JZ r1, vidz1030
+    LD r1, r0, VV_R+7
+    LD r2, r0, VV_R0+7
+    SEQ r1, r2
+    JZ r1, vidz1030
+    LD r1, r0, VV_SALIR
+    JZ r1, vidz1029
+vidz1030:
+    LI r1, 1
+    ST r1, r0, VV_CORTE
+vidz1029:
+; traduce();
+    CALL vid_traduce
+; for (i = 0; i < 8; i++) if (i != 5 && R[i] != R0[i]) break;
+    ST r0, r0, VV_toca_i
+vidz1031:
+    LD r1, r0, VV_toca_i
+    SLTI r1, 8
+    JZ r1, vidz1032
+    LD r1, r0, VV_toca_i
+    SEQI r1, 5
+    JNZ r1, vidz1035
+    LD r1, r0, VV_toca_i
+    LD r1, r1, VV_R
+    LD r2, r0, VV_toca_i
+    LD r2, r2, VV_R0
+    SEQ r1, r2
+    JZ r1, vidz1032
+vidz1035:
+vidz1033:
+    LD r1, r0, VV_toca_i
+    ADDI r1, 1
+    ST r1, r0, VV_toca_i
+    JMP vidz1031
+vidz1032:
+; RPT = i < 8 ? 0 : RPT + 1;
+    LD r1, r0, VV_toca_i
+    SLTI r1, 8
+    JZ r1, vidz1036
+    LI r1, 0
+    JMP vidz1037
+vidz1036:
+    LD r1, r0, VV_RPT
+    ADDI r1, 1
+vidz1037:
+    ST r1, r0, VV_RPT
+; if (!CORTE) { mira(); otro_motor(b); }
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1038
+    CALL vid_mira
+    LD r1, r0, VV_toca_b
+    ST r1, r0, VV_otro_motor_b
+    CALL vid_otro_motor
+vidz1038:
+; a_la_vista();
+    CALL vid_a_la_vista
+    POP lr
+    RET
+
+; void anota(W b, W f, W d) {    /* con esa fuerza dio tanto ; si es muy distinto de lo que esperaba, todo lo que recordaba se corre igual */
+vid_anota:
+    PUSH lr
+; W i, k = b * 12, n = MN[b], e;
+    LD r1, r0, VV_anota_b
+    MULI r1, 12
+    ST r1, r0, VV_anota_k
+    LD r1, r0, VV_anota_b
+    LD r1, r1, VV_MN
+    ST r1, r0, VV_anota_n
+; if (d == 0) { for (i = 0; i < n; i++) if (MF[k + i] < f && MD[k + i]) { if (NC[b] < 5) return; n--; MF[k + i] = MF[k + n]; MD[k + i] = MD[k + n]; i--; } }        /* (con menos se movio: esta vez fallo ; si falla y falla, lo que recordaba no era) */
+    LD r1, r0, VV_anota_d
+    JNZ r1, vidz1040
+    ST r0, r0, VV_anota_i
+vidz1041:
+    LD r1, r0, VV_anota_i
+    LD r2, r0, VV_anota_n
+    SLT r1, r2
+    JZ r1, vidz1042
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_anota_f
+    SLT r1, r2
+    JZ r1, vidz1044
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    JZ r1, vidz1044
+    LD r1, r0, VV_anota_b
+    LD r1, r1, VV_NC
+    SLTI r1, 5
+    JZ r1, vidz1045
+    POP lr
+    RET
+vidz1045:
+    LD r1, r0, VV_anota_n
+    ADDI r1, -1
+    ST r1, r0, VV_anota_n
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_n
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_i
+    ADD r2, r3
+    ST r1, r2, VV_MF
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_n
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    LD r2, r0, VV_anota_k
+    ADD r2, r3
+    ST r1, r2, VV_MD
+    LD r1, r0, VV_anota_i
+    ADDI r1, -1
+    ST r1, r0, VV_anota_i
+vidz1044:
+vidz1043:
+    LD r1, r0, VV_anota_i
+    ADDI r1, 1
+    ST r1, r0, VV_anota_i
+    JMP vidz1041
+vidz1042:
+    JMP vidz1046
+vidz1040:
+; else for (i = 0; i < n; i++) if (MF[k + i] >= f && MD[k + i] == 0) { n--; MF[k + i] = MF[k + n]; MD[k + i] = MD[k + n]; i--; }      /* (con esa o mas no se habia movido: habia fallado) */
+    ST r0, r0, VV_anota_i
+vidz1047:
+    LD r1, r0, VV_anota_i
+    LD r2, r0, VV_anota_n
+    SLT r1, r2
+    JZ r1, vidz1048
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_anota_f
+    SLT r1, r2
+    JNZ r1, vidz1050
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    JNZ r1, vidz1050
+    LD r1, r0, VV_anota_n
+    ADDI r1, -1
+    ST r1, r0, VV_anota_n
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_n
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_i
+    ADD r2, r3
+    ST r1, r2, VV_MF
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_n
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    LD r2, r0, VV_anota_k
+    ADD r2, r3
+    ST r1, r2, VV_MD
+    LD r1, r0, VV_anota_i
+    ADDI r1, -1
+    ST r1, r0, VV_anota_i
+vidz1050:
+vidz1049:
+    LD r1, r0, VV_anota_i
+    ADDI r1, 1
+    ST r1, r0, VV_anota_i
+    JMP vidz1047
+vidz1048:
+vidz1046:
+; MN[b] = n;
+    LD r1, r0, VV_anota_n
+    LD r2, r0, VV_anota_b
+    ST r1, r2, VV_MN
+; for (i = 0; i < n; i++) if (MF[k + i] == f) {
+    ST r0, r0, VV_anota_i
+vidz1051:
+    LD r1, r0, VV_anota_i
+    LD r2, r0, VV_anota_n
+    SLT r1, r2
+    JZ r1, vidz1052
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_anota_f
+    SEQ r1, r2
+    JZ r1, vidz1054
+; e = MD[k + i]; MD[k + i] = d;
+    LD r1, r0, VV_anota_k
+    LD r2, r0, VV_anota_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    ST r1, r0, VV_anota_e
+    LD r1, r0, VV_anota_d
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_i
+    ADD r2, r3
+    ST r1, r2, VV_MD
+; if (e > 7 && d > 3 && resta(e, d) * 4 > e) {
+    LD r1, r0, VV_anota_e
+    SLTI r1, 8
+    JNZ r1, vidz1055
+    LD r1, r0, VV_anota_d
+    SLTI r1, 4
+    JNZ r1, vidz1055
+    LD r1, r0, VV_anota_e
+    PUSH r1
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_anota_d
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    MULI r1, 4
+    MOV r2, r1
+    POP r1
+    SLT r1, r2
+    JZ r1, vidz1055
+; n = b * 2 + NEG; if (AVI != n) { AVI = n; return; }      /* (dos veces seguidas, y para el mismo lado: cambio el piso) */
+    LD r1, r0, VV_anota_b
+    MULI r1, 2
+    LD r2, r0, VV_NEG
+    ADD r1, r2
+    ST r1, r0, VV_anota_n
+    LD r1, r0, VV_AVI
+    LD r2, r0, VV_anota_n
+    SEQ r1, r2
+    JNZ r1, vidz1056
+    LD r1, r0, VV_anota_n
+    ST r1, r0, VV_AVI
+    POP lr
+    RET
+vidz1056:
+; AVI = 0; if (d > e * 2) d = e * 2; if (d * 2 < e) d = e / 2;
+    ST r0, r0, VV_AVI
+    LD r1, r0, VV_anota_e
+    MULI r1, 2
+    LD r2, r0, VV_anota_d
+    SLT r1, r2
+    JZ r1, vidz1057
+    LD r1, r0, VV_anota_e
+    MULI r1, 2
+    ST r1, r0, VV_anota_d
+vidz1057:
+    LD r1, r0, VV_anota_d
+    MULI r1, 2
+    LD r2, r0, VV_anota_e
+    SLT r1, r2
+    JZ r1, vidz1058
+    LD r1, r0, VV_anota_e
+    DIVI r1, 2
+    ST r1, r0, VV_anota_d
+vidz1058:
+; for (n = k; n < k + MN[b]; n++) if (n != k + i) { MD[n] = MD[n] * d / e; if (MD[n] > 999) MD[n] = 999; }
+    LD r1, r0, VV_anota_k
+    ST r1, r0, VV_anota_n
+vidz1059:
+    LD r1, r0, VV_anota_n
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_b
+    LD r3, r3, VV_MN
+    ADD r2, r3
+    SLT r1, r2
+    JZ r1, vidz1060
+    LD r1, r0, VV_anota_n
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_i
+    ADD r2, r3
+    SEQ r1, r2
+    JNZ r1, vidz1062
+    LD r1, r0, VV_anota_n
+    LD r1, r1, VV_MD
+    LD r2, r0, VV_anota_d
+    MUL r1, r2
+    LD r2, r0, VV_anota_e
+    DIV r1, r2
+    LD r2, r0, VV_anota_n
+    ST r1, r2, VV_MD
+    LD r1, r0, VV_anota_n
+    LD r1, r1, VV_MD
+    SLTI r1, 1000
+    JNZ r1, vidz1063
+    LI r1, 999
+    ST r1, r2, VV_MD
+vidz1063:
+vidz1062:
+vidz1061:
+    LD r1, r0, VV_anota_n
+    ADDI r1, 1
+    ST r1, r0, VV_anota_n
+    JMP vidz1059
+vidz1060:
+    JMP vidz1064
+vidz1055:
+; } else if (AVI / 2 == b) AVI = 0;
+    LD r1, r0, VV_AVI
+    DIVI r1, 2
+    LD r2, r0, VV_anota_b
+    SEQ r1, r2
+    JZ r1, vidz1065
+    ST r0, r0, VV_AVI
+vidz1065:
+vidz1064:
+; return;
+    POP lr
+    RET
+vidz1054:
+vidz1053:
+    LD r1, r0, VV_anota_i
+    ADDI r1, 1
+    ST r1, r0, VV_anota_i
+    JMP vidz1051
+vidz1052:
+; if (n < 12) { MN[b] = n + 1; i = n; } else i = azar(12);
+    LD r1, r0, VV_anota_n
+    SLTI r1, 12
+    JZ r1, vidz1066
+    LD r1, r0, VV_anota_n
+    ADDI r1, 1
+    LD r2, r0, VV_anota_b
+    ST r1, r2, VV_MN
+    LD r1, r0, VV_anota_n
+    ST r1, r0, VV_anota_i
+    JMP vidz1067
+vidz1066:
+    LI r1, 12
+    ST r1, r0, VV_azar_n
+    CALL vid_azar
+    ST r1, r0, VV_anota_i
+vidz1067:
+; MF[k + i] = f; MD[k + i] = d;
+    LD r1, r0, VV_anota_f
+    LD r2, r0, VV_anota_k
+    LD r3, r0, VV_anota_i
+    ADD r2, r3
+    ST r1, r2, VV_MF
+    LD r1, r0, VV_anota_d
+    LD r2, r0, VV_anota_k
+    ADD r2, r3
+    ST r1, r2, VV_MD
+    POP lr
+    RET
+
+; W fuerza(W b, W o) {       /* que fuerza hace falta para eso: entre las dos mas cercanas que recuerda */
+vid_fuerza:
+; W i, k = b * 12, lo = 0, dl = 0, hi = 0, dh = 0, f, d;
+    LD r1, r0, VV_fuerza_b
+    MULI r1, 12
+    ST r1, r0, VV_fuerza_k
+    ST r0, r0, VV_fuerza_lo
+    ST r0, r0, VV_fuerza_dl
+    ST r0, r0, VV_fuerza_hi
+    ST r0, r0, VV_fuerza_dh
+; for (i = 0; i < MN[b]; i++) {
+    ST r0, r0, VV_fuerza_i
+vidz1069:
+    LD r1, r0, VV_fuerza_i
+    LD r2, r0, VV_fuerza_b
+    LD r2, r2, VV_MN
+    SLT r1, r2
+    JZ r1, vidz1070
+; f = MF[k + i]; d = MD[k + i];
+    LD r1, r0, VV_fuerza_k
+    LD r2, r0, VV_fuerza_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    ST r1, r0, VV_fuerza_f
+    LD r1, r0, VV_fuerza_k
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    ST r1, r0, VV_fuerza_d
+; if (d <= o) { if (f > lo) { lo = f; dl = d; } } else if (!hi || f < hi) { hi = f; dh = d; }
+    LD r1, r0, VV_fuerza_o
+    LD r2, r0, VV_fuerza_d
+    SLT r1, r2
+    JNZ r1, vidz1072
+    LD r1, r0, VV_fuerza_lo
+    LD r2, r0, VV_fuerza_f
+    SLT r1, r2
+    JZ r1, vidz1073
+    LD r1, r0, VV_fuerza_f
+    ST r1, r0, VV_fuerza_lo
+    LD r1, r0, VV_fuerza_d
+    ST r1, r0, VV_fuerza_dl
+vidz1073:
+    JMP vidz1074
+vidz1072:
+    LD r1, r0, VV_fuerza_hi
+    JZ r1, vidz1076
+    LD r1, r0, VV_fuerza_f
+    LD r2, r0, VV_fuerza_hi
+    SLT r1, r2
+    JZ r1, vidz1075
+vidz1076:
+    LD r1, r0, VV_fuerza_f
+    ST r1, r0, VV_fuerza_hi
+    LD r1, r0, VV_fuerza_d
+    ST r1, r0, VV_fuerza_dh
+vidz1075:
+vidz1074:
+vidz1071:
+    LD r1, r0, VV_fuerza_i
+    ADDI r1, 1
+    ST r1, r0, VV_fuerza_i
+    JMP vidz1069
+vidz1070:
+; if (hi && lo >= hi) f = (lo + hi) / 2;
+    LD r1, r0, VV_fuerza_hi
+    JZ r1, vidz1077
+    LD r1, r0, VV_fuerza_lo
+    LD r2, r0, VV_fuerza_hi
+    SLT r1, r2
+    JNZ r1, vidz1077
+    LD r1, r0, VV_fuerza_lo
+    ADD r1, r2
+    DIVI r1, 2
+    ST r1, r0, VV_fuerza_f
+    JMP vidz1078
+vidz1077:
+; else if (hi) { f = lo + (hi - lo) * (o - dl) / (dh - dl); if (dl == 0 && f < lo + (hi - lo) / 3) f = lo + (hi - lo) / 3; }
+    LD r1, r0, VV_fuerza_hi
+    JZ r1, vidz1079
+    LD r1, r0, VV_fuerza_lo
+    LD r2, r0, VV_fuerza_hi
+    LD r3, r0, VV_fuerza_lo
+    SUB r2, r3
+    LD r3, r0, VV_fuerza_o
+    LD r4, r0, VV_fuerza_dl
+    SUB r3, r4
+    MUL r2, r3
+    LD r3, r0, VV_fuerza_dh
+    SUB r3, r4
+    DIV r2, r3
+    ADD r1, r2
+    ST r1, r0, VV_fuerza_f
+    LD r1, r0, VV_fuerza_dl
+    JNZ r1, vidz1080
+    LD r1, r0, VV_fuerza_f
+    LD r2, r0, VV_fuerza_lo
+    LD r3, r0, VV_fuerza_hi
+    LD r4, r0, VV_fuerza_lo
+    SUB r3, r4
+    DIVI r3, 3
+    ADD r2, r3
+    SLT r1, r2
+    JZ r1, vidz1080
+    LD r1, r0, VV_fuerza_lo
+    LD r2, r0, VV_fuerza_hi
+    LD r3, r0, VV_fuerza_lo
+    SUB r2, r3
+    DIVI r2, 3
+    ADD r1, r2
+    ST r1, r0, VV_fuerza_f
+vidz1080:
+    JMP vidz1081
+vidz1079:
+; else if (dl) f = lo + (lo * (o - dl) / dl + 1) * 2 / 3;
+    LD r1, r0, VV_fuerza_dl
+    JZ r1, vidz1082
+    LD r1, r0, VV_fuerza_lo
+    LD r2, r0, VV_fuerza_lo
+    LD r3, r0, VV_fuerza_o
+    LD r4, r0, VV_fuerza_dl
+    SUB r3, r4
+    MUL r2, r3
+    LD r3, r0, VV_fuerza_dl
+    DIV r2, r3
+    ADDI r2, 1
+    MULI r2, 2
+    DIVI r2, 3
+    ADD r1, r2
+    ST r1, r0, VV_fuerza_f
+    JMP vidz1083
+vidz1082:
+; else f = lo ? lo + FMX / 8 : FMX / 4;
+    LD r1, r0, VV_fuerza_lo
+    JZ r1, vidz1084
+    LD r2, r0, VV_FMX
+    DIVI r2, 8
+    ADD r1, r2
+    JMP vidz1085
+vidz1084:
+    LD r1, r0, VV_FMX
+    DIVI r1, 4
+vidz1085:
+    ST r1, r0, VV_fuerza_f
+vidz1083:
+vidz1081:
+vidz1078:
+; for (i = 0; i < MN[b]; i++) if (o > 2 && MF[k + i] == f && MD[k + i] == 0) { f++; i = 0xFFFFFFFF; }      /* (con esa no arranca) */
+    ST r0, r0, VV_fuerza_i
+vidz1086:
+    LD r1, r0, VV_fuerza_i
+    LD r2, r0, VV_fuerza_b
+    LD r2, r2, VV_MN
+    SLT r1, r2
+    JZ r1, vidz1087
+    LD r1, r0, VV_fuerza_o
+    SLTI r1, 3
+    JNZ r1, vidz1089
+    LD r1, r0, VV_fuerza_k
+    LD r2, r0, VV_fuerza_i
+    ADD r1, r2
+    LD r1, r1, VV_MF
+    LD r2, r0, VV_fuerza_f
+    SEQ r1, r2
+    JZ r1, vidz1089
+    LD r1, r0, VV_fuerza_k
+    LD r2, r0, VV_fuerza_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    JNZ r1, vidz1089
+    LD r1, r0, VV_fuerza_f
+    ADDI r1, 1
+    ST r1, r0, VV_fuerza_f
+    LIW r1, 4294967295
+    ST r1, r0, VV_fuerza_i
+vidz1089:
+vidz1088:
+    LD r1, r0, VV_fuerza_i
+    ADDI r1, 1
+    ST r1, r0, VV_fuerza_i
+    JMP vidz1086
+vidz1087:
+; return f > FMX ? FMX : f ? f : 1;
+    LD r1, r0, VV_FMX
+    LD r2, r0, VV_fuerza_f
+    SLT r1, r2
+    JZ r1, vidz1090
+    LD r1, r0, VV_FMX
+    JMP vidz1091
+vidz1090:
+    LD r1, r0, VV_fuerza_f
+    JZ r1, vidz1092
+    JMP vidz1093
+vidz1092:
+    LI r1, 1
+vidz1093:
+vidz1091:
+    RET
+
+; void busca(W b) {          /* ese motor no da nada: ¿se lo pasaron a otro boton? prueba los que no movian nada */
+vid_busca:
+    PUSH lr
+; W o, v, t = TM[b];
+    LD r1, r0, VV_busca_b
+    LD r1, r1, VV_TM
+    ST r1, r0, VV_busca_t
+; for (v = 0; v < 2; v++) for (o = 1; o <= NR; o++) {
+    ST r0, r0, VV_busca_v
+vidz1095:
+    LD r1, r0, VV_busca_v
+    SLTI r1, 2
+    JZ r1, vidz1096
+    LI r1, 1
+    ST r1, r0, VV_busca_o
+vidz1098:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_busca_o
+    SLT r1, r2
+    JNZ r1, vidz1099
+; if (TM[o] != 5) continue;
+    LD r1, r0, VV_busca_o
+    LD r1, r1, VV_TM
+    SEQI r1, 5
+    JZ r1, vidz1100
+; OTM = o * 8 + t; OTN = 64; toca(o, v ? FMX * 3 / 4 : fuerza(b, t == 1 || t == 4 ? 10 : 45));
+    LD r1, r0, VV_busca_o
+    MULI r1, 8
+    LD r2, r0, VV_busca_t
+    ADD r1, r2
+    ST r1, r0, VV_OTM
+    LI r1, 64
+    ST r1, r0, VV_OTN
+    LD r1, r0, VV_busca_o
+    PUSH r1
+    LD r1, r0, VV_busca_v
+    JZ r1, vidz1102
+    LD r1, r0, VV_FMX
+    MULI r1, 3
+    DIVI r1, 4
+    JMP vidz1103
+vidz1102:
+    LD r1, r0, VV_busca_b
+    ST r1, r0, VV_fuerza_b
+    LD r1, r0, VV_busca_t
+    SEQI r1, 1
+    JNZ r1, vidz1106
+    LD r1, r0, VV_busca_t
+    SEQI r1, 4
+    JZ r1, vidz1104
+vidz1106:
+    LI r1, 10
+    JMP vidz1105
+vidz1104:
+    LI r1, 45
+vidz1105:
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+vidz1103:
+    PUSH r1
+    POP r1
+    ST r1, r0, VV_toca_f
+    POP r1
+    ST r1, r0, VV_toca_b
+    CALL vid_toca
+; if (CORTE || TM[b] != t) return;
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1108
+    LD r1, r0, VV_busca_b
+    LD r1, r1, VV_TM
+    LD r2, r0, VV_busca_t
+    SEQ r1, r2
+    JNZ r1, vidz1107
+vidz1108:
+    POP lr
+    RET
+vidz1107:
+vidz1100:
+    LD r1, r0, VV_busca_o
+    ADDI r1, 1
+    ST r1, r0, VV_busca_o
+    JMP vidz1098
+vidz1099:
+vidz1097:
+    LD r1, r0, VV_busca_v
+    ADDI r1, 1
+    ST r1, r0, VV_busca_v
+    JMP vidz1095
+vidz1096:
+; OTM = 0;
+    ST r0, r0, VV_OTM
+    POP lr
+    RET
+
+; W cero(W b, W f) {         /* no se movio: si con esa o menos se habia movido, puede haber fallado: dos veces seguidas, es asi ; tres, lo busca en otro lado ; muchas, ya no es un motor */
+vid_cero:
+    PUSH lr
+; W i, k = b * 12, hay = 0;
+    LD r1, r0, VV_cero_b
+    MULI r1, 12
+    ST r1, r0, VV_cero_k
+    ST r0, r0, VV_cero_hay
+; for (i = 0; i < MN[b]; i++) if (MF[k + i] <= f && MD[k + i]) hay = 1;
+    ST r0, r0, VV_cero_i
+vidz1110:
+    LD r1, r0, VV_cero_i
+    LD r2, r0, VV_cero_b
+    LD r2, r2, VV_MN
+    SLT r1, r2
+    JZ r1, vidz1111
+    LD r1, r0, VV_cero_f
+    LD r2, r0, VV_cero_k
+    LD r3, r0, VV_cero_i
+    ADD r2, r3
+    LD r2, r2, VV_MF
+    SLT r1, r2
+    JNZ r1, vidz1113
+    LD r1, r0, VV_cero_k
+    LD r2, r0, VV_cero_i
+    ADD r1, r2
+    LD r1, r1, VV_MD
+    JZ r1, vidz1113
+    LI r1, 1
+    ST r1, r0, VV_cero_hay
+vidz1113:
+vidz1112:
+    LD r1, r0, VV_cero_i
+    ADDI r1, 1
+    ST r1, r0, VV_cero_i
+    JMP vidz1110
+vidz1111:
+; if (!hay) return 1;
+    LD r1, r0, VV_cero_hay
+    JNZ r1, vidz1114
+    LI r1, 1
+    POP lr
+    RET
+vidz1114:
+; NC[b]++;
+    LD r1, r0, VV_cero_b
+    LD r1, r1, VV_NC
+    ADDI r1, 1
+    LD r2, r0, VV_cero_b
+    ST r1, r2, VV_NC
+; if (NC[b] == 3) busca(b);
+    LD r1, r0, VV_cero_b
+    LD r1, r1, VV_NC
+    SEQI r1, 3
+    JZ r1, vidz1115
+    LD r1, r0, VV_cero_b
+    ST r1, r0, VV_busca_b
+    CALL vid_busca
+vidz1115:
+; if (NC[b] > 12) { TM[b] = 5; NC[b] = 0; }
+    LD r1, r0, VV_cero_b
+    LD r1, r1, VV_NC
+    SLTI r1, 13
+    JNZ r1, vidz1116
+    LI r1, 5
+    LD r2, r0, VV_cero_b
+    ST r1, r2, VV_TM
+    ST r0, r2, VV_NC
+vidz1116:
+; return NC[b] > 1;
+    LD r1, r0, VV_cero_b
+    LD r1, r1, VV_NC
+    SLTI r1, 2
+    XORI r1, 1
+    POP lr
+    RET
+
+; W giro(W b) { return TM[b] == 2 ? (R[2] + 360 - R0[2]) % 360 : (R0[2] + 360 - R[2]) % 360; }
+vid_giro:
+    LD r1, r0, VV_giro_b
+    LD r1, r1, VV_TM
+    SEQI r1, 2
+    JZ r1, vidz1118
+    LD r1, r0, VV_R+2
+    ADDI r1, 360
+    LD r2, r0, VV_R0+2
+    SUB r1, r2
+    MODI r1, 360
+    JMP vidz1119
+vidz1118:
+    LD r1, r0, VV_R0+2
+    ADDI r1, 360
+    LD r2, r0, VV_R+2
+    SUB r1, r2
+    MODI r1, 360
+vidz1119:
+    RET
+
+; W mirar_g(W g, W tol) {     /* deja el rumbo en g grados, tol mas o menos ; 1 si pudo */
+vid_mirar_g:
+    PUSH lr
+; W i, d, e, b, c, f;
+; for (i = 0; i < 6 && !SALIR; i++) {
+    ST r0, r0, VV_mirar_g_i
+vidz1121:
+    LD r1, r0, VV_mirar_g_i
+    SLTI r1, 6
+    JZ r1, vidz1122
+    LD r1, r0, VV_SALIR
+    JNZ r1, vidz1122
+; d = (g + 360 - R[2]) % 360; e = (360 - d) % 360;
+    LD r1, r0, VV_mirar_g_g
+    ADDI r1, 360
+    LD r2, r0, VV_R+2
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_mirar_g_d
+    LI r1, 360
+    LD r2, r0, VV_mirar_g_d
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_mirar_g_e
+; if (d <= tol || e <= tol || (i > 1 && (d <= tol + 4 || e <= tol + 4))) return 1;
+    LD r1, r0, VV_mirar_g_tol
+    SLT r1, r2
+    JZ r1, vidz1125
+    LD r1, r0, VV_mirar_g_tol
+    LD r2, r0, VV_mirar_g_e
+    SLT r1, r2
+    JZ r1, vidz1125
+    LD r1, r0, VV_mirar_g_i
+    SLTI r1, 2
+    JNZ r1, vidz1124
+    LD r1, r0, VV_mirar_g_tol
+    ADDI r1, 4
+    LD r2, r0, VV_mirar_g_d
+    SLT r1, r2
+    JZ r1, vidz1126
+    LD r1, r0, VV_mirar_g_tol
+    ADDI r1, 4
+    LD r2, r0, VV_mirar_g_e
+    SLT r1, r2
+    JNZ r1, vidz1124
+vidz1126:
+vidz1125:
+    LI r1, 1
+    POP lr
+    RET
+vidz1124:
+; b = motor(2); c = motor(3);
+    LI r1, 2
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_mirar_g_b
+    LI r1, 3
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_mirar_g_c
+; if (!b || (c && e < d)) { b = c; d = e; }
+    LD r1, r0, VV_mirar_g_b
+    JZ r1, vidz1128
+    LD r1, r0, VV_mirar_g_c
+    JZ r1, vidz1127
+    LD r1, r0, VV_mirar_g_e
+    LD r2, r0, VV_mirar_g_d
+    SLT r1, r2
+    JZ r1, vidz1127
+vidz1128:
+    LD r1, r0, VV_mirar_g_c
+    ST r1, r0, VV_mirar_g_b
+    LD r1, r0, VV_mirar_g_e
+    ST r1, r0, VV_mirar_g_d
+vidz1127:
+; if (!b) return 0;
+    LD r1, r0, VV_mirar_g_b
+    JNZ r1, vidz1129
+    LI r1, 0
+    POP lr
+    RET
+vidz1129:
+; f = fuerza(b, d); e = TM[b]; toca(b, f); if (CORTE) return 0;
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_fuerza_b
+    LD r1, r0, VV_mirar_g_d
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    ST r1, r0, VV_mirar_g_f
+    LD r1, r0, VV_mirar_g_b
+    LD r1, r1, VV_TM
+    ST r1, r0, VV_mirar_g_e
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_toca_b
+    LD r1, r0, VV_mirar_g_f
+    ST r1, r0, VV_toca_f
+    CALL vid_toca
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1130
+    LI r1, 0
+    POP lr
+    RET
+vidz1130:
+; if (TM[b] != e) continue;
+    LD r1, r0, VV_mirar_g_b
+    LD r1, r1, VV_TM
+    LD r2, r0, VV_mirar_g_e
+    SEQ r1, r2
+    JZ r1, vidz1123
+; f = UF;
+    LD r1, r0, VV_UF
+    ST r1, r0, VV_mirar_g_f
+; e = giro(b) > 345 ? 0 : giro(b); if (e) NC[b] = 0;
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_giro_b
+    CALL vid_giro
+    SLTI r1, 346
+    JNZ r1, vidz1132
+    LI r1, 0
+    JMP vidz1133
+vidz1132:
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_giro_b
+    CALL vid_giro
+vidz1133:
+    ST r1, r0, VV_mirar_g_e
+    JZ r1, vidz1134
+    LD r2, r0, VV_mirar_g_b
+    ST r0, r2, VV_NC
+    JMP vidz1135
+vidz1134:
+; else { d = cero(b, f); if (CORTE) return 0; if (TM[b] != 2 && TM[b] != 3) continue; }
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_cero_b
+    LD r1, r0, VV_mirar_g_f
+    ST r1, r0, VV_cero_f
+    CALL vid_cero
+    ST r1, r0, VV_mirar_g_d
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1136
+    LI r1, 0
+    POP lr
+    RET
+vidz1136:
+    LD r1, r0, VV_mirar_g_b
+    LD r1, r1, VV_TM
+    SEQI r1, 2
+    JNZ r1, vidz1138
+    LD r1, r0, VV_mirar_g_b
+    LD r1, r1, VV_TM
+    SEQI r1, 3
+    JZ r1, vidz1123
+vidz1138:
+vidz1135:
+; if (e || d) anota(b, f, e);
+    LD r1, r0, VV_mirar_g_e
+    JNZ r1, vidz1140
+    LD r1, r0, VV_mirar_g_d
+    JZ r1, vidz1139
+vidz1140:
+    LD r1, r0, VV_mirar_g_b
+    ST r1, r0, VV_anota_b
+    LD r1, r0, VV_mirar_g_f
+    ST r1, r0, VV_anota_f
+    LD r1, r0, VV_mirar_g_e
+    ST r1, r0, VV_anota_d
+    CALL vid_anota
+vidz1139:
+vidz1123:
+    LD r1, r0, VV_mirar_g_i
+    ADDI r1, 1
+    ST r1, r0, VV_mirar_g_i
+    JMP vidz1121
+vidz1122:
+; return 0;
+    LI r1, 0
+    POP lr
+    RET
+
+; W mirar_a(W h) { mirar_g(h * 90, 10); return torcido() < 16 && S[2] == h && !CORTE; }
+vid_mirar_a:
+    PUSH lr
+    LD r1, r0, VV_mirar_a_h
+    MULI r1, 90
+    ST r1, r0, VV_mirar_g_g
+    LI r1, 10
+    ST r1, r0, VV_mirar_g_tol
+    CALL vid_mirar_g
+    CALL vid_torcido
+    SLTI r1, 16
+    JZ r1, vidz1142
+    LD r1, r0, VV_S+2
+    LD r2, r0, VV_mirar_a_h
+    SEQ r1, r2
+    JZ r1, vidz1142
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1142
+    LI r1, 1
+    JMP vidz1143
+vidz1142:
+    LI r1, 0
+vidz1143:
+    POP lr
+    RET
+
+; W falta(W h, W c) { W p = h & 1 ? R[0] : R[1], q = (h & 1 ? c & 15 : c >> 4) * 10 + 5, d = resta(q, p); if (h == 0 || h == 3) NEG = !NEG; return d; }     /* centimetros hasta el medio del lugar c, mirando para h (NEG: se paso) */
+vid_falta:
+    PUSH lr
+    LD r1, r0, VV_falta_h
+    ANDI r1, 1
+    JZ r1, vidz1145
+    LD r1, r0, VV_R
+    JMP vidz1146
+vidz1145:
+    LD r1, r0, VV_R+1
+vidz1146:
+    ST r1, r0, VV_falta_p
+    LD r1, r0, VV_falta_h
+    ANDI r1, 1
+    JZ r1, vidz1147
+    LD r1, r0, VV_falta_c
+    ANDI r1, 15
+    JMP vidz1148
+vidz1147:
+    LD r1, r0, VV_falta_c
+    SHRI r1, 4
+vidz1148:
+    MULI r1, 10
+    ADDI r1, 5
+    ST r1, r0, VV_falta_q
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_falta_p
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    ST r1, r0, VV_falta_d
+    LD r1, r0, VV_falta_h
+    JZ r1, vidz1150
+    SEQI r1, 3
+    JZ r1, vidz1149
+vidz1150:
+    LD r1, r0, VV_NEG
+    SEQI r1, 0
+    ST r1, r0, VV_NEG
+vidz1149:
+    LD r1, r0, VV_falta_d
+    POP lr
+    RET
+
+; W ir(W o) {                /* avanza o centimetros ; anota cuanto dio, si no choco ; 0: no se movio */
+vid_ir:
+    PUSH lr
+; W b = motor(1), f, d, l = S[2] & 1 ? 0 : 1, a, g, x = (R[2] + 540 - S[2] * 90) % 360;
+    LI r1, 1
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_ir_b
+    LD r1, r0, VV_S+2
+    ANDI r1, 1
+    JZ r1, vidz1152
+    LI r1, 0
+    JMP vidz1153
+vidz1152:
+    LI r1, 1
+vidz1153:
+    ST r1, r0, VV_ir_l
+    LD r1, r0, VV_R+2
+    ADDI r1, 540
+    LD r2, r0, VV_S+2
+    MULI r2, 90
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_ir_x
+; if (!b) return 0;
+    LD r1, r0, VV_ir_b
+    JNZ r1, vidz1154
+    LI r1, 0
+    POP lr
+    RET
+vidz1154:
+; a = falta(l, S[1] * 16 + S[0]); g = (l == ((S[2] + 1) & 3)) != NEG;
+    LD r1, r0, VV_ir_l
+    ST r1, r0, VV_falta_h
+    LD r1, r0, VV_S+1
+    MULI r1, 16
+    LD r2, r0, VV_S
+    ADD r1, r2
+    ST r1, r0, VV_falta_c
+    CALL vid_falta
+    ST r1, r0, VV_ir_a
+    LD r1, r0, VV_ir_l
+    LD r2, r0, VV_S+2
+    ADDI r2, 1
+    ANDI r2, 3
+    SEQ r1, r2
+    LD r2, r0, VV_NEG
+    SEQ r1, r2
+    XORI r1, 1
+    ST r1, r0, VV_ir_g
+; a = a > 3 && x != 180 && (x > 180) != g;                 /* (pegado a una pared, y va para ella: puede rasparla) */
+    LD r1, r0, VV_ir_a
+    SLTI r1, 4
+    JNZ r1, vidz1155
+    LD r1, r0, VV_ir_x
+    SEQI r1, 180
+    JNZ r1, vidz1155
+    LD r1, r0, VV_ir_x
+    SLTI r1, 181
+    XORI r1, 1
+    LD r2, r0, VV_ir_g
+    SEQ r1, r2
+    JNZ r1, vidz1155
+    LI r1, 1
+    JMP vidz1156
+vidz1155:
+    LI r1, 0
+vidz1156:
+    ST r1, r0, VV_ir_a
+; f = fuerza(b, o); toca(b, f); if (CORTE || TM[b] != 1) return 0;
+    LD r1, r0, VV_ir_b
+    ST r1, r0, VV_fuerza_b
+    LD r1, r0, VV_ir_o
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    ST r1, r0, VV_ir_f
+    LD r1, r0, VV_ir_b
+    ST r1, r0, VV_toca_b
+    LD r1, r0, VV_ir_f
+    ST r1, r0, VV_toca_f
+    CALL vid_toca
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1158
+    LD r1, r0, VV_ir_b
+    LD r1, r1, VV_TM
+    SEQI r1, 1
+    JNZ r1, vidz1157
+vidz1158:
+    LI r1, 0
+    POP lr
+    RET
+vidz1157:
+; f = UF;
+    LD r1, r0, VV_UF
+    ST r1, r0, VV_ir_f
+; l = recto(); d = AVA; if (l != 1 && resta(R[0], R0[0]) + resta(R[1], R0[1]) > 1) return 1;
+    CALL vid_recto
+    ST r1, r0, VV_ir_l
+    LD r1, r0, VV_AVA
+    ST r1, r0, VV_ir_d
+    LD r1, r0, VV_ir_l
+    SEQI r1, 1
+    JNZ r1, vidz1159
+    LD r1, r0, VV_R
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_R0
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    PUSH r1
+    LD r1, r0, VV_R+1
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_R0+1
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    MOV r2, r1
+    POP r1
+    ADD r1, r2
+    SLTI r1, 2
+    JNZ r1, vidz1159
+    LI r1, 1
+    POP lr
+    RET
+vidz1159:
+; if (d == 0 && R[3] > 1) { if (a) return 0; if (o > 4) { l = cero(b, f); if (!l || CORTE || TM[b] != 1) return 0; } }      /* (raspando una pared, o puede haber fallado) */
+    LD r1, r0, VV_ir_d
+    JNZ r1, vidz1160
+    LD r1, r0, VV_R+3
+    SLTI r1, 2
+    JNZ r1, vidz1160
+    LD r1, r0, VV_ir_a
+    JZ r1, vidz1161
+    LI r1, 0
+    POP lr
+    RET
+vidz1161:
+    LD r1, r0, VV_ir_o
+    SLTI r1, 5
+    JNZ r1, vidz1162
+    LD r1, r0, VV_ir_b
+    ST r1, r0, VV_cero_b
+    LD r1, r0, VV_ir_f
+    ST r1, r0, VV_cero_f
+    CALL vid_cero
+    ST r1, r0, VV_ir_l
+    JZ r1, vidz1164
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1164
+    LD r1, r0, VV_ir_b
+    LD r1, r1, VV_TM
+    SEQI r1, 1
+    JNZ r1, vidz1163
+vidz1164:
+    LI r1, 0
+    POP lr
+    RET
+vidz1163:
+vidz1162:
+vidz1160:
+; if (d) NC[b] = 0;
+    LD r1, r0, VV_ir_d
+    JZ r1, vidz1165
+    LD r2, r0, VV_ir_b
+    ST r0, r2, VV_NC
+vidz1165:
+; if (R[3] <= 1) {           /* choco: dio por lo menos eso ; si ya sabia que da mas, no le dice nada */
+    LD r1, r0, VV_R+3
+    SLTI r1, 2
+    JZ r1, vidz1166
+; if (d + 2 <= o) return d;
+    LD r1, r0, VV_ir_o
+    LD r2, r0, VV_ir_d
+    ADDI r2, 2
+    SLT r1, r2
+    JNZ r1, vidz1167
+    LD r1, r0, VV_ir_d
+    POP lr
+    RET
+vidz1167:
+; for (l = b * 12; l < b * 12 + MN[b]; l++) if (MF[l] <= f && MD[l] >= d) return d;
+    LD r1, r0, VV_ir_b
+    MULI r1, 12
+    ST r1, r0, VV_ir_l
+vidz1168:
+    LD r1, r0, VV_ir_l
+    LD r2, r0, VV_ir_b
+    MULI r2, 12
+    LD r3, r0, VV_ir_b
+    LD r3, r3, VV_MN
+    ADD r2, r3
+    SLT r1, r2
+    JZ r1, vidz1169
+    LD r1, r0, VV_ir_f
+    LD r2, r0, VV_ir_l
+    LD r2, r2, VV_MF
+    SLT r1, r2
+    JNZ r1, vidz1171
+    LD r1, r0, VV_ir_l
+    LD r1, r1, VV_MD
+    LD r2, r0, VV_ir_d
+    SLT r1, r2
+    JNZ r1, vidz1171
+    LD r1, r0, VV_ir_d
+    POP lr
+    RET
+vidz1171:
+vidz1170:
+    LD r1, r0, VV_ir_l
+    ADDI r1, 1
+    ST r1, r0, VV_ir_l
+    JMP vidz1168
+vidz1169:
+vidz1166:
+; anota(b, f, d);
+    LD r1, r0, VV_ir_b
+    ST r1, r0, VV_anota_b
+    LD r1, r0, VV_ir_f
+    ST r1, r0, VV_anota_f
+    LD r1, r0, VV_ir_d
+    ST r1, r0, VV_anota_d
+    CALL vid_anota
+; return d;
+    LD r1, r0, VV_ir_d
+    POP lr
+    RET
+
+; W mover(W n) {             /* n lugares para adelante, hasta el medio: apunta al medio aunque este corrido para un costado */
+vid_mover:
+    PUSH lr
+; W h = S[2], c = S[1] * 16 + S[0], m = (c + n * DR[h]) & 255, l = h & 1 ? 0 : 1, i, d, e, g, a, x, z = 0;
+    LD r1, r0, VV_S+2
+    ST r1, r0, VV_mover_h
+    LD r1, r0, VV_S+1
+    MULI r1, 16
+    LD r2, r0, VV_S
+    ADD r1, r2
+    ST r1, r0, VV_mover_c
+    LD r2, r0, VV_mover_n
+    LD r3, r0, VV_mover_h
+    LD r3, r3, VV_DR
+    MUL r2, r3
+    ADD r1, r2
+    ANDI r1, 255
+    ST r1, r0, VV_mover_m
+    LD r1, r0, VV_mover_h
+    ANDI r1, 1
+    JZ r1, vidz1173
+    LI r1, 0
+    JMP vidz1174
+vidz1173:
+    LI r1, 1
+vidz1174:
+    ST r1, r0, VV_mover_l
+    ST r0, r0, VV_mover_z
+; for (i = 0; i < 8; i++) {
+    ST r0, r0, VV_mover_i
+vidz1175:
+    LD r1, r0, VV_mover_i
+    SLTI r1, 8
+    JZ r1, vidz1176
+; d = falta(h, m);
+    LD r1, r0, VV_mover_h
+    ST r1, r0, VV_falta_h
+    LD r1, r0, VV_mover_m
+    ST r1, r0, VV_falta_c
+    CALL vid_falta
+    ST r1, r0, VV_mover_d
+; if (d < 3) break;
+    SLTI r1, 3
+    JNZ r1, vidz1176
+; if (NEG) {
+    LD r1, r0, VV_NEG
+    JZ r1, vidz1179
+; l = motor(4); if (!l || d < 5) break;
+    LI r1, 4
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_mover_l
+    JZ r1, vidz1176
+    LD r1, r0, VV_mover_d
+    SLTI r1, 5
+    JNZ r1, vidz1176
+; g = fuerza(l, d); toca(l, g); if (CORTE) return 0;
+    LD r1, r0, VV_mover_l
+    ST r1, r0, VV_fuerza_b
+    LD r1, r0, VV_mover_d
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    ST r1, r0, VV_mover_g
+    LD r1, r0, VV_mover_l
+    ST r1, r0, VV_toca_b
+    LD r1, r0, VV_mover_g
+    ST r1, r0, VV_toca_f
+    CALL vid_toca
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1181
+    LI r1, 0
+    POP lr
+    RET
+vidz1181:
+; recto(); if (AVA == 0) break;         /* (no se movio: puede tener algo atras, y no lo ve) */
+    CALL vid_recto
+    LD r1, r0, VV_AVA
+    JZ r1, vidz1176
+; anota(l, UF, AVA); continue;
+    LD r1, r0, VV_mover_l
+    ST r1, r0, VV_anota_b
+    LD r1, r0, VV_UF
+    ST r1, r0, VV_anota_f
+    LD r1, r0, VV_AVA
+    ST r1, r0, VV_anota_d
+    CALL vid_anota
+    JMP vidz1177
+vidz1179:
+; e = falta(l, c); g = (l == ((h + 1) & 3)) != NEG;      /* corrido e ; g: el medio le queda a la derecha */
+    LD r1, r0, VV_mover_l
+    ST r1, r0, VV_falta_h
+    LD r1, r0, VV_mover_c
+    ST r1, r0, VV_falta_c
+    CALL vid_falta
+    ST r1, r0, VV_mover_e
+    LD r1, r0, VV_mover_l
+    LD r2, r0, VV_mover_h
+    ADDI r2, 1
+    ANDI r2, 3
+    SEQ r1, r2
+    LD r2, r0, VV_NEG
+    SEQ r1, r2
+    XORI r1, 1
+    ST r1, r0, VV_mover_g
+; a = e * 57 / d; if (a > 35) a = 35;
+    LD r1, r0, VV_mover_e
+    MULI r1, 57
+    LD r2, r0, VV_mover_d
+    DIV r1, r2
+    ST r1, r0, VV_mover_a
+    SLTI r1, 36
+    JNZ r1, vidz1183
+    LI r1, 35
+    ST r1, r0, VV_mover_a
+vidz1183:
+; x = (R[2] + 540 - h * 90) % 360;                       /* (180: derecho) */
+    LD r1, r0, VV_R+2
+    ADDI r1, 540
+    LD r2, r0, VV_mover_h
+    MULI r2, 90
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_mover_x
+; x = resta((11400 + d * x - d * 180) / 57, g ? 200 + e : 200 - e);      /* si va asi, ¿a cuanto del medio termina? */
+    LD r1, r0, VV_mover_d
+    LD r2, r0, VV_mover_x
+    MUL r1, r2
+    ADDI r1, 11400
+    LD r2, r0, VV_mover_d
+    MULI r2, 180
+    SUB r1, r2
+    DIVI r1, 57
+    ST r1, r0, VV_resta_a
+    LD r1, r0, VV_mover_g
+    JZ r1, vidz1184
+    LD r1, r0, VV_mover_e
+    ADDI r1, 200
+    JMP vidz1185
+vidz1184:
+    LI r1, 200
+    LD r2, r0, VV_mover_e
+    SUB r1, r2
+vidz1185:
+    ST r1, r0, VV_resta_b
+    CALL vid_resta
+    ST r1, r0, VV_mover_x
+; if (x > (motor(2) && motor(3) ? 3 : 4) || torcido() > 38) {
+    LI r1, 2
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JZ r1, vidz1188
+    LI r1, 3
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JZ r1, vidz1188
+    LI r1, 3
+    JMP vidz1189
+vidz1188:
+    LI r1, 4
+vidz1189:
+    LD r2, r0, VV_mover_x
+    SLT r1, r2
+    JNZ r1, vidz1187
+    CALL vid_torcido
+    SLTI r1, 39
+    JNZ r1, vidz1186
+vidz1187:
+; x = 171 / d; if (x < 3) x = 3; if (x > 10) x = 10;
+    LI r1, 171
+    LD r2, r0, VV_mover_d
+    DIV r1, r2
+    ST r1, r0, VV_mover_x
+    SLTI r1, 3
+    JZ r1, vidz1190
+    LI r1, 3
+    ST r1, r0, VV_mover_x
+vidz1190:
+    LD r1, r0, VV_mover_x
+    SLTI r1, 11
+    JNZ r1, vidz1191
+    LI r1, 10
+    ST r1, r0, VV_mover_x
+vidz1191:
+; mirar_g((h * 90 + 360 + (g ? a : 0) - (g ? 0 : a)) % 360, x);
+    LD r1, r0, VV_mover_h
+    MULI r1, 90
+    ADDI r1, 360
+    LD r2, r0, VV_mover_g
+    JZ r2, vidz1192
+    LD r2, r0, VV_mover_a
+    JMP vidz1193
+vidz1192:
+    LI r2, 0
+vidz1193:
+    ADD r1, r2
+    LD r2, r0, VV_mover_g
+    JZ r2, vidz1194
+    LI r2, 0
+    JMP vidz1195
+vidz1194:
+    LD r2, r0, VV_mover_a
+vidz1195:
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_mirar_g_g
+    LD r1, r0, VV_mover_x
+    ST r1, r0, VV_mirar_g_tol
+    CALL vid_mirar_g
+; if (CORTE || S[2] != h) return 0;
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1197
+    LD r1, r0, VV_S+2
+    LD r2, r0, VV_mover_h
+    SEQ r1, r2
+    JNZ r1, vidz1196
+vidz1197:
+    LI r1, 0
+    POP lr
+    RET
+vidz1196:
+    JMP vidz1198
+vidz1186:
+; } else a = 0;
+    ST r0, r0, VV_mover_a
+vidz1198:
+; if (!ir(d + d * a * a / 6500)) { if (CORTE) return 0; z++; if (z > 2) break; }
+    LD r1, r0, VV_mover_d
+    LD r2, r0, VV_mover_d
+    LD r3, r0, VV_mover_a
+    MUL r2, r3
+    MUL r2, r3
+    DIVI r2, 6500
+    ADD r1, r2
+    ST r1, r0, VV_ir_o
+    CALL vid_ir
+    JNZ r1, vidz1199
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1200
+    LI r1, 0
+    POP lr
+    RET
+vidz1200:
+    LD r1, r0, VV_mover_z
+    ADDI r1, 1
+    ST r1, r0, VV_mover_z
+    SLTI r1, 3
+    JZ r1, vidz1176
+vidz1199:
+vidz1177:
+    LD r1, r0, VV_mover_i
+    ADDI r1, 1
+    ST r1, r0, VV_mover_i
+    JMP vidz1175
+vidz1176:
+; return S[1] * 16 + S[0] == m;
+    LD r1, r0, VV_S+1
+    MULI r1, 16
+    LD r2, r0, VV_S
+    ADD r1, r2
+    LD r2, r0, VV_mover_m
+    SEQ r1, r2
+    POP lr
+    RET
+
+; void nace_cuerpo() {       /* prueba cada boton con poca fuerza, y despues con mas, hasta ver que mueve */
+vid_nace_cuerpo:
+    PUSH lr
+; W b, f, v, g, n, k;
+; for (v = 1; v < 5; v++) for (b = 1; b <= NR; b++) {
+    LI r1, 1
+    ST r1, r0, VV_nace_cuerpo_v
+vidz1203:
+    LD r1, r0, VV_nace_cuerpo_v
+    SLTI r1, 5
+    JZ r1, vidz1204
+    LI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+vidz1206:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_nace_cuerpo_b
+    SLT r1, r2
+    JNZ r1, vidz1207
+; if (TM[b]) continue;
+    LD r1, r0, VV_nace_cuerpo_b
+    LD r1, r1, VV_TM
+    JNZ r1, vidz1208
+; if (TM[b] == 0 && v == 4) { TM[b] = 5; continue; }
+    LD r1, r0, VV_nace_cuerpo_b
+    LD r1, r1, VV_TM
+    JNZ r1, vidz1210
+    LD r1, r0, VV_nace_cuerpo_v
+    SEQI r1, 4
+    JZ r1, vidz1210
+    LI r1, 5
+    ST r1, r2, VV_TM
+    JMP vidz1208
+vidz1210:
+; for (f = FMX * v / 5; f; f = 0) {
+    LD r1, r0, VV_FMX
+    LD r2, r0, VV_nace_cuerpo_v
+    MUL r1, r2
+    DIVI r1, 5
+    ST r1, r0, VV_nace_cuerpo_f
+vidz1211:
+    LD r1, r0, VV_nace_cuerpo_f
+    JZ r1, vidz1212
+; toca(b, f); if (CORTE) { CORTE = 0; break; }
+    LD r1, r0, VV_nace_cuerpo_b
+    ST r1, r0, VV_toca_b
+    LD r1, r0, VV_nace_cuerpo_f
+    ST r1, r0, VV_toca_f
+    CALL vid_toca
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1214
+    ST r0, r0, VV_CORTE
+    JMP vidz1212
+vidz1214:
+; g = (R[2] + 360 - R0[2]) % 360; n = recto();
+    LD r1, r0, VV_R+2
+    ADDI r1, 360
+    LD r2, r0, VV_R0+2
+    SUB r1, r2
+    MODI r1, 360
+    ST r1, r0, VV_nace_cuerpo_g
+    CALL vid_recto
+    ST r1, r0, VV_nace_cuerpo_n
+; if (g > 2 && g < 358) { TM[b] = g < 181 ? 2 : 3; anota(b, f, giro(b)); break; }
+    LD r1, r0, VV_nace_cuerpo_g
+    SLTI r1, 3
+    JNZ r1, vidz1215
+    LD r1, r0, VV_nace_cuerpo_g
+    SLTI r1, 358
+    JZ r1, vidz1215
+    LD r1, r0, VV_nace_cuerpo_g
+    SLTI r1, 181
+    JZ r1, vidz1216
+    LI r1, 2
+    JMP vidz1217
+vidz1216:
+    LI r1, 3
+vidz1217:
+    LD r2, r0, VV_nace_cuerpo_b
+    ST r1, r2, VV_TM
+    LD r1, r0, VV_nace_cuerpo_b
+    PUSH r1
+    LD r1, r0, VV_nace_cuerpo_f
+    PUSH r1
+    LD r1, r0, VV_nace_cuerpo_b
+    ST r1, r0, VV_giro_b
+    CALL vid_giro
+    PUSH r1
+    POP r1
+    ST r1, r0, VV_anota_d
+    POP r1
+    ST r1, r0, VV_anota_f
+    POP r1
+    ST r1, r0, VV_anota_b
+    CALL vid_anota
+    JMP vidz1212
+vidz1215:
+; if (n) { TM[b] = n; if (R[3] > 1) anota(b, f, AVA); break; }
+    LD r1, r0, VV_nace_cuerpo_n
+    JZ r1, vidz1218
+    LD r2, r0, VV_nace_cuerpo_b
+    ST r1, r2, VV_TM
+    LD r1, r0, VV_R+3
+    SLTI r1, 2
+    JNZ r1, vidz1219
+    LD r1, r0, VV_nace_cuerpo_b
+    ST r1, r0, VV_anota_b
+    LD r1, r0, VV_nace_cuerpo_f
+    ST r1, r0, VV_anota_f
+    LD r1, r0, VV_AVA
+    ST r1, r0, VV_anota_d
+    CALL vid_anota
+vidz1219:
+    JMP vidz1212
+vidz1218:
+vidz1213:
+    ST r0, r0, VV_nace_cuerpo_f
+    JMP vidz1211
+vidz1212:
+; k = motor(2) ? motor(2) : motor(3); if (k && R[3] < 15) mirar_a((S[2] + 1) & 3);
+    LI r1, 2
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JZ r1, vidz1220
+    LI r1, 2
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JMP vidz1221
+vidz1220:
+    LI r1, 3
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+vidz1221:
+    ST r1, r0, VV_nace_cuerpo_k
+    JZ r1, vidz1222
+    LD r1, r0, VV_R+3
+    SLTI r1, 15
+    JZ r1, vidz1222
+    LD r1, r0, VV_S+2
+    ADDI r1, 1
+    ANDI r1, 3
+    ST r1, r0, VV_mirar_a_h
+    CALL vid_mirar_a
+vidz1222:
+vidz1208:
+    LD r1, r0, VV_nace_cuerpo_b
+    ADDI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+    JMP vidz1206
+vidz1207:
+vidz1205:
+    LD r1, r0, VV_nace_cuerpo_v
+    ADDI r1, 1
+    ST r1, r0, VV_nace_cuerpo_v
+    JMP vidz1203
+vidz1204:
+; CUE = 1; NB = 3; for (b = 1; b <= NR; b++) if (TM[b] == 5) { NB++; VB[NB] = b; }
+    LI r1, 1
+    ST r1, r0, VV_CUE
+    LI r1, 3
+    ST r1, r0, VV_NB
+    LI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+vidz1223:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_nace_cuerpo_b
+    SLT r1, r2
+    JNZ r1, vidz1224
+    LD r1, r0, VV_nace_cuerpo_b
+    LD r1, r1, VV_TM
+    SEQI r1, 5
+    JZ r1, vidz1226
+    LD r1, r0, VV_NB
+    ADDI r1, 1
+    ST r1, r0, VV_NB
+    LD r1, r0, VV_nace_cuerpo_b
+    LD r2, r0, VV_NB
+    ST r1, r2, VV_VB
+vidz1226:
+vidz1225:
+    LD r1, r0, VV_nace_cuerpo_b
+    ADDI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+    JMP vidz1223
+vidz1224:
+; for (b = 0; b < 4; b++) {  /* lo que ya sabe, mire para donde mire: un lugar adelante, derecha, izquierda */
+    ST r0, r0, VV_nace_cuerpo_b
+vidz1227:
+    LD r1, r0, VV_nace_cuerpo_b
+    SLTI r1, 4
+    JZ r1, vidz1228
+; CX[b] = 1 << 11 | b << 9; CR[b] = (DR[b] & 255) | 31 << 10; CX[b + 4] = 2 << 11 | b << 9; CR[b + 4] = 1 << 8; CX[b + 8] = 3 << 11 | b << 9; CR[b + 8] = 3 << 8;
+    LD r1, r0, VV_nace_cuerpo_b
+    SHLI r1, 9
+    ORI r1, 2048
+    LD r2, r0, VV_nace_cuerpo_b
+    ST r1, r2, VV_CX
+    LD r1, r0, VV_nace_cuerpo_b
+    LD r1, r1, VV_DR
+    ANDI r1, 255
+    ORI r1, 31744
+    ST r1, r2, VV_CR
+    LD r1, r0, VV_nace_cuerpo_b
+    SHLI r1, 9
+    ORI r1, 4096
+    ST r1, r2, VV_CX+4
+    LI r1, 256
+    ST r1, r2, VV_CR+4
+    LD r1, r0, VV_nace_cuerpo_b
+    SHLI r1, 9
+    ORI r1, 6144
+    ST r1, r2, VV_CX+8
+    LI r1, 768
+    ST r1, r2, VV_CR+8
+vidz1229:
+    LD r1, r0, VV_nace_cuerpo_b
+    ADDI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+    JMP vidz1227
+vidz1228:
+; NCX = 12;
+    LI r1, 12
+    ST r1, r0, VV_NCX
+; for (b = 1; b < 4; b++) { US[b] = 20; aprende_todo(b); }
+    LI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+vidz1230:
+    LD r1, r0, VV_nace_cuerpo_b
+    SLTI r1, 4
+    JZ r1, vidz1231
+    LI r1, 20
+    LD r2, r0, VV_nace_cuerpo_b
+    ST r1, r2, VV_US
+    LD r1, r0, VV_nace_cuerpo_b
+    ST r1, r0, VV_aprende_todo_b
+    CALL vid_aprende_todo
+vidz1232:
+    LD r1, r0, VV_nace_cuerpo_b
+    ADDI r1, 1
+    ST r1, r0, VV_nace_cuerpo_b
+    JMP vidz1230
+vidz1231:
+    POP lr
+    RET
+
+; void actua2(W b) {
+vid_actua2:
+    PUSH lr
+; W n, c, i, bien;
+; for (i = 0; i < 8; i++) A0[i] = S[i];
+    ST r0, r0, VV_actua2_i
+vidz1234:
+    LD r1, r0, VV_actua2_i
+    SLTI r1, 8
+    JZ r1, vidz1235
+    LD r1, r0, VV_actua2_i
+    LD r1, r1, VV_S
+    LD r2, r0, VV_actua2_i
+    ST r1, r2, VV_A0
+vidz1236:
+    LD r1, r0, VV_actua2_i
+    ADDI r1, 1
+    ST r1, r0, VV_actua2_i
+    JMP vidz1234
+vidz1235:
+; CORTE = 0;
+    ST r0, r0, VV_CORTE
+; if (b == 2 || b == 3) bien = mirar_a((S[2] + (b == 2 ? 1 : 3)) & 3);
+    LD r1, r0, VV_actua2_b
+    SEQI r1, 2
+    JNZ r1, vidz1238
+    LD r1, r0, VV_actua2_b
+    SEQI r1, 3
+    JZ r1, vidz1237
+vidz1238:
+    LD r1, r0, VV_S+2
+    LD r2, r0, VV_actua2_b
+    SEQI r2, 2
+    JZ r2, vidz1239
+    LI r2, 1
+    JMP vidz1240
+vidz1239:
+    LI r2, 3
+vidz1240:
+    ADD r1, r2
+    ANDI r1, 3
+    ST r1, r0, VV_mirar_a_h
+    CALL vid_mirar_a
+    ST r1, r0, VV_actua2_bien
+    JMP vidz1241
+vidz1237:
+; else if (b == 1 && S[3] > 1) {
+    LD r1, r0, VV_actua2_b
+    SEQI r1, 1
+    JZ r1, vidz1242
+    LD r1, r0, VV_S+3
+    SLTI r1, 2
+    JNZ r1, vidz1242
+; n = 1; while (PI + n - 1 < PL && PA[PI + n - 1] == 1 && n + 1 < S[3] && n < 6) n++;
+    LI r1, 1
+    ST r1, r0, VV_actua2_n
+vidz1243:
+    LD r1, r0, VV_PI
+    LD r2, r0, VV_actua2_n
+    ADD r1, r2
+    ADDI r1, -1
+    LD r2, r0, VV_PL
+    SLT r1, r2
+    JZ r1, vidz1244
+    LD r1, r0, VV_PI
+    LD r2, r0, VV_actua2_n
+    ADD r1, r2
+    LD r1, r1, VV_PA-1
+    SEQI r1, 1
+    JZ r1, vidz1244
+    LD r1, r0, VV_actua2_n
+    ADDI r1, 1
+    LD r2, r0, VV_S+3
+    SLT r1, r2
+    JZ r1, vidz1244
+    LD r1, r0, VV_actua2_n
+    SLTI r1, 6
+    JZ r1, vidz1244
+    LD r1, r0, VV_actua2_n
+    ADDI r1, 1
+    ST r1, r0, VV_actua2_n
+    JMP vidz1243
+vidz1244:
+; c = (S[1] * 16 + S[0] + n * DR[S[2]]) & 255; bien = mover(n); if (bien) PI = PI + n - 1;
+    LD r1, r0, VV_S+1
+    MULI r1, 16
+    LD r2, r0, VV_S
+    ADD r1, r2
+    LD r2, r0, VV_actua2_n
+    LD r3, r0, VV_S+2
+    LD r3, r3, VV_DR
+    MUL r2, r3
+    ADD r1, r2
+    ANDI r1, 255
+    ST r1, r0, VV_actua2_c
+    LD r1, r0, VV_actua2_n
+    ST r1, r0, VV_mover_n
+    CALL vid_mover
+    ST r1, r0, VV_actua2_bien
+    JZ r1, vidz1245
+    LD r1, r0, VV_PI
+    LD r2, r0, VV_actua2_n
+    ADD r1, r2
+    ADDI r1, -1
+    ST r1, r0, VV_PI
+vidz1245:
+    JMP vidz1246
+vidz1242:
+; } else {
+; mirar_a(S[2]); for (i = 0; i < 8; i++) A0[i] = S[i];
+    LD r1, r0, VV_S+2
+    ST r1, r0, VV_mirar_a_h
+    CALL vid_mirar_a
+    ST r0, r0, VV_actua2_i
+vidz1247:
+    LD r1, r0, VV_actua2_i
+    SLTI r1, 8
+    JZ r1, vidz1248
+    LD r1, r0, VV_actua2_i
+    LD r1, r1, VV_S
+    LD r2, r0, VV_actua2_i
+    ST r1, r2, VV_A0
+vidz1249:
+    LD r1, r0, VV_actua2_i
+    ADDI r1, 1
+    ST r1, r0, VV_actua2_i
+    JMP vidz1247
+vidz1248:
+; if (!CORTE && (torcido() > 18 || (b == 1 && S[3] != 1))) { siguio(0); return; }     /* (asi no le pega a nada) */
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1250
+    CALL vid_torcido
+    SLTI r1, 19
+    JZ r1, vidz1251
+    LD r1, r0, VV_actua2_b
+    SEQI r1, 1
+    JZ r1, vidz1250
+    LD r1, r0, VV_S+3
+    SEQI r1, 1
+    JNZ r1, vidz1250
+vidz1251:
+    ST r0, r0, VV_siguio_bien
+    CALL vid_siguio
+    POP lr
+    RET
+vidz1250:
+; if (!CORTE) { if (b == 1) { toca(motor(1), fuerza(motor(1), R[3] + 9)); } else toca(VB[b], FMX); }
+    LD r1, r0, VV_CORTE
+    JNZ r1, vidz1252
+    LD r1, r0, VV_actua2_b
+    SEQI r1, 1
+    JZ r1, vidz1253
+    LI r1, 1
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    PUSH r1
+    LI r1, 1
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    ST r1, r0, VV_fuerza_b
+    LD r1, r0, VV_R+3
+    ADDI r1, 9
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    PUSH r1
+    POP r1
+    ST r1, r0, VV_toca_f
+    POP r1
+    ST r1, r0, VV_toca_b
+    CALL vid_toca
+    JMP vidz1254
+vidz1253:
+    LD r1, r0, VV_actua2_b
+    LD r1, r1, VV_VB
+    ST r1, r0, VV_toca_b
+    LD r1, r0, VV_FMX
+    ST r1, r0, VV_toca_f
+    CALL vid_toca
+vidz1254:
+vidz1252:
+; siguio(entiende(b)); return;
+    LD r1, r0, VV_actua2_b
+    ST r1, r0, VV_entiende_b
+    CALL vid_entiende
+    ST r1, r0, VV_siguio_bien
+    CALL vid_siguio
+    POP lr
+    RET
+vidz1246:
+vidz1241:
+; if (CORTE) { A0[5] = R0[5]; if (R0[5] == 0) A0[7] = S[7]; entiende(b); bien = 0; }
+    LD r1, r0, VV_CORTE
+    JZ r1, vidz1255
+    LD r1, r0, VV_R0+5
+    ST r1, r0, VV_A0+5
+    LD r1, r0, VV_R0+5
+    JNZ r1, vidz1256
+    LD r1, r0, VV_S+7
+    ST r1, r0, VV_A0+7
+vidz1256:
+    LD r1, r0, VV_actua2_b
+    ST r1, r0, VV_entiende_b
+    CALL vid_entiende
+    ST r0, r0, VV_actua2_bien
+vidz1255:
+; siguio(bien);
+    LD r1, r0, VV_actua2_bien
+    ST r1, r0, VV_siguio_bien
+    CALL vid_siguio
+    POP lr
+    RET
+
+; void actua(W b) {          /* lo que decidio la mente, con el cuerpo */
+vid_actua:
+    PUSH lr
+; W n = NAC;
+    LD r1, r0, VV_NAC
+    ST r1, r0, VV_actua_n
+; if (!motor(1) || (!motor(2) && !motor(3))) { for (n = 1; n <= NR; n++) { TM[n] = 0; MN[n] = 0; } nace_cuerpo(); return; }      /* (perdio un motor: los prueba de nuevo) */
+    LI r1, 1
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JZ r1, vidz1259
+    LI r1, 2
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JNZ r1, vidz1258
+    LI r1, 3
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JNZ r1, vidz1258
+vidz1259:
+    LI r1, 1
+    ST r1, r0, VV_actua_n
+vidz1260:
+    LD r1, r0, VV_NR
+    LD r2, r0, VV_actua_n
+    SLT r1, r2
+    JNZ r1, vidz1261
+    ST r0, r2, VV_TM
+    ST r0, r2, VV_MN
+vidz1262:
+    LD r1, r0, VV_actua_n
+    ADDI r1, 1
+    ST r1, r0, VV_actua_n
+    JMP vidz1260
+vidz1261:
+    CALL vid_nace_cuerpo
+    POP lr
+    RET
+vidz1258:
+; actua2(b);
+    LD r1, r0, VV_actua_b
+    ST r1, r0, VV_actua2_b
+    CALL vid_actua2
+; if (NAC == n) { CORTE = 0; toca(azar(NR) + 1, azar(FMX) + 1); }      /* (no habia nada que hacer: algo) */
+    LD r1, r0, VV_NAC
+    LD r2, r0, VV_actua_n
+    SEQ r1, r2
+    JZ r1, vidz1263
+    ST r0, r0, VV_CORTE
+    LD r1, r0, VV_NR
+    ST r1, r0, VV_azar_n
+    CALL vid_azar
+    ADDI r1, 1
+    PUSH r1
+    LD r1, r0, VV_FMX
+    ST r1, r0, VV_azar_n
+    CALL vid_azar
+    ADDI r1, 1
+    PUSH r1
+    POP r1
+    ST r1, r0, VV_toca_f
+    POP r1
+    ST r1, r0, VV_toca_b
+    CALL vid_toca
+vidz1263:
     POP lr
     RET
 
@@ -18452,7 +22091,7 @@ vidz840:
 vid_pc:
     LD r1, r0, VV_LX
     SLTI r1, 79
-    JZ r1, vidz863
+    JZ r1, vidz1265
     LD r1, r0, VV_COL
     SHLI r1, 24
     LD r2, r0, VV_pc_c
@@ -18462,7 +22101,7 @@ vid_pc:
     LD r1, r0, VV_LX
     ADDI r1, 1
     ST r1, r0, VV_LX
-vidz863:
+vidz1265:
     RET
 
 ; void tx(W p) {             /* un texto del kernel: cuatro letras por palabra */
@@ -18470,39 +22109,39 @@ vid_tx:
     PUSH lr
 ; W w, i, c;
 ; while (1) { w = MEM[p]; for (i = 0; i < 4; i++) { c = w & 255; if (c == 0) return; pc(c); w = w >> 8; } p++; }
-vidz865:
+vidz1267:
     LD r1, r0, VV_tx_p
     LD r1, r1, 0
     ST r1, r0, VV_tx_w
     ST r0, r0, VV_tx_i
-vidz867:
+vidz1269:
     LD r1, r0, VV_tx_i
     SLTI r1, 4
-    JZ r1, vidz868
+    JZ r1, vidz1270
     LD r1, r0, VV_tx_w
     ANDI r1, 255
     ST r1, r0, VV_tx_c
-    JNZ r1, vidz870
+    JNZ r1, vidz1272
     POP lr
     RET
-vidz870:
+vidz1272:
     LD r1, r0, VV_tx_c
     ST r1, r0, VV_pc_c
     CALL vid_pc
     LD r1, r0, VV_tx_w
     SHRI r1, 8
     ST r1, r0, VV_tx_w
-vidz869:
+vidz1271:
     LD r1, r0, VV_tx_i
     ADDI r1, 1
     ST r1, r0, VV_tx_i
-    JMP vidz867
-vidz868:
+    JMP vidz1269
+vidz1270:
     LD r1, r0, VV_tx_p
     ADDI r1, 1
     ST r1, r0, VV_tx_p
-    JMP vidz865
-vidz866:
+    JMP vidz1267
+vidz1268:
     POP lr
     RET
 
@@ -18511,20 +22150,20 @@ vid_pn:
     PUSH lr
     LI r1, 1
     ST r1, r0, VV_pn_d
-vidz872:
+vidz1274:
     LD r1, r0, VV_pn_n
     LD r2, r0, VV_pn_d
     DIV r1, r2
     SLTI r1, 10
-    JNZ r1, vidz873
+    JNZ r1, vidz1275
     LD r1, r0, VV_pn_d
     MULI r1, 10
     ST r1, r0, VV_pn_d
-    JMP vidz872
-vidz873:
-vidz874:
+    JMP vidz1274
+vidz1275:
+vidz1276:
     LD r1, r0, VV_pn_d
-    JZ r1, vidz875
+    JZ r1, vidz1277
     LD r1, r0, VV_pn_n
     LD r2, r0, VV_pn_d
     DIV r1, r2
@@ -18535,8 +22174,8 @@ vidz874:
     LD r1, r0, VV_pn_d
     DIVI r1, 10
     ST r1, r0, VV_pn_d
-    JMP vidz874
-vidz875:
+    JMP vidz1276
+vidz1277:
     POP lr
     RET
 
@@ -18545,16 +22184,16 @@ vid_hasta_col:
     PUSH lr
     LI r1, 7
     ST r1, r0, VV_COL
-vidz877:
+vidz1279:
     LD r1, r0, VV_LX
     LD r2, r0, VV_hasta_col_x
     SLT r1, r2
-    JZ r1, vidz878
+    JZ r1, vidz1280
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz877
-vidz878:
+    JMP vidz1279
+vidz1280:
     POP lr
     RET
 
@@ -18572,66 +22211,66 @@ vid_baja:
     CALL vid_hasta_col
 ; for (i = 0; i < 79; i++) h = h * 33 ^ LB[i];
     ST r0, r0, VV_baja_i
-vidz880:
+vidz1282:
     LD r1, r0, VV_baja_i
     SLTI r1, 79
-    JZ r1, vidz881
+    JZ r1, vidz1283
     LD r1, r0, VV_baja_h
     MULI r1, 33
     LD r2, r0, VV_baja_i
     LD r2, r2, VV_LB
     XOR r1, r2
     ST r1, r0, VV_baja_h
-vidz882:
+vidz1284:
     LD r1, r0, VV_baja_i
     ADDI r1, 1
     ST r1, r0, VV_baja_i
-    JMP vidz880
-vidz881:
+    JMP vidz1282
+vidz1283:
 ; if (h != HL[FIL]) {
     LD r1, r0, VV_baja_h
     LD r2, r0, VV_FIL
     LD r2, r2, VV_HL
     SEQ r1, r2
-    JNZ r1, vidz883
+    JNZ r1, vidz1285
 ; HL[FIL] = h;
     LD r1, r0, VV_baja_h
     LD r2, r0, VV_FIL
     ST r1, r2, VV_HL
 ; for (i = 0; i < 79; i++) { if (LB[i] >> 24 != c) { c = LB[i] >> 24; sal(16 + c); } sal(LB[i] & 0xFFFFFF); }
     ST r0, r0, VV_baja_i
-vidz884:
+vidz1286:
     LD r1, r0, VV_baja_i
     SLTI r1, 79
-    JZ r1, vidz885
+    JZ r1, vidz1287
     LD r1, r0, VV_baja_i
     LD r1, r1, VV_LB
     SHRI r1, 24
     LD r2, r0, VV_baja_c
     SEQ r1, r2
-    JNZ r1, vidz887
+    JNZ r1, vidz1289
     LD r1, r0, VV_baja_i
     LD r1, r1, VV_LB
     SHRI r1, 24
     ST r1, r0, VV_baja_c
     ADDI r1, 16
     ST r1, r0, CON_OUT
-vidz887:
+vidz1289:
     LD r1, r0, VV_baja_i
     LD r1, r1, VV_LB
     LIW r2, 16777215
     AND r1, r2
     ST r1, r0, CON_OUT
-vidz886:
+vidz1288:
     LD r1, r0, VV_baja_i
     ADDI r1, 1
     ST r1, r0, VV_baja_i
-    JMP vidz884
-vidz885:
+    JMP vidz1286
+vidz1287:
 ; sal(23);
     LI r1, 23
     ST r1, r0, CON_OUT
-vidz883:
+vidz1285:
 ; FIL++; LX = 0;
     LD r1, r0, VV_FIL
     ADDI r1, 1
@@ -18639,10 +22278,10 @@ vidz883:
     ST r0, r0, VV_LX
 ; if (FIL < 24) sal(10);
     SLTI r1, 24
-    JZ r1, vidz888
+    JZ r1, vidz1290
     LI r1, 10
     ST r1, r0, CON_OUT
-vidz888:
+vidz1290:
     POP lr
     RET
 
@@ -18708,6 +22347,29 @@ vid_simbolos:
     ST r1, r0, VV_SCO+13
     RET
 
+; W bot(W b) { return CUE ? (b < 4 ? motor(b) : VB[b]) : b; }      /* el boton de verdad */
+vid_bot:
+    PUSH lr
+    LD r1, r0, VV_CUE
+    JZ r1, vidz1293
+    LD r1, r0, VV_bot_b
+    SLTI r1, 4
+    JZ r1, vidz1295
+    LD r1, r0, VV_bot_b
+    ST r1, r0, VV_motor_t
+    CALL vid_motor
+    JMP vidz1296
+vidz1295:
+    LD r1, r0, VV_bot_b
+    LD r1, r1, VV_VB
+vidz1296:
+    JMP vidz1294
+vidz1293:
+    LD r1, r0, VV_bot_b
+vidz1294:
+    POP lr
+    RET
+
 ; void cosa(W v) {           /* v: el numero que ve el robot */
 vid_cosa:
     PUSH lr
@@ -18717,33 +22379,33 @@ vid_cosa:
 ; if (v > 15) { TX("algo"); return; }
     LD r1, r0, VV_cosa_v
     SLTI r1, 16
-    JNZ r1, vidz891
+    JNZ r1, vidz1298
     LI r1, vidt1
     ST r1, r0, VV_tx_p
     CALL vid_tx
     POP lr
     RET
-vidz891:
+vidz1298:
 ; if (v == 0) { TX("nada"); return; }
     LD r1, r0, VV_cosa_v
-    JNZ r1, vidz892
+    JNZ r1, vidz1299
     LI r1, vidt2
     ST r1, r0, VV_tx_p
     CALL vid_tx
     POP lr
     RET
-vidz892:
+vidz1299:
 ; if (AFU) { COL = 11; pc(96 + v); } else { v = WI[v]; COL = SCO[v]; if (v == 1) { COL = c; TX("la pared"); } else pc(SIM[v]); }
     LD r1, r0, VV_AFU
-    JZ r1, vidz893
+    JZ r1, vidz1300
     LI r1, 11
     ST r1, r0, VV_COL
     LD r1, r0, VV_cosa_v
     ADDI r1, 96
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz894
-vidz893:
+    JMP vidz1301
+vidz1300:
     LD r1, r0, VV_cosa_v
     LD r1, r1, VV_WI
     ST r1, r0, VV_cosa_v
@@ -18751,20 +22413,20 @@ vidz893:
     ST r1, r0, VV_COL
     LD r1, r0, VV_cosa_v
     SEQI r1, 1
-    JZ r1, vidz895
+    JZ r1, vidz1302
     LD r1, r0, VV_cosa_c
     ST r1, r0, VV_COL
     LI r1, vidt3
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz896
-vidz895:
+    JMP vidz1303
+vidz1302:
     LD r1, r0, VV_cosa_v
     LD r1, r1, VV_SIM
     ST r1, r0, VV_pc_c
     CALL vid_pc
-vidz896:
-vidz894:
+vidz1303:
+vidz1301:
 ; COL = c;
     LD r1, r0, VV_cosa_c
     ST r1, r0, VV_COL
@@ -18780,12 +22442,12 @@ vid_hacer:
     SHLI r1, 5
     LD r2, r0, VV_hacer_w
     SLTI r2, 16
-    JZ r2, vidz898
+    JZ r2, vidz1305
     LD r2, r0, VV_hacer_w
-    JMP vidz899
-vidz898:
+    JMP vidz1306
+vidz1305:
     LD r2, r0, VV_S+6
-vidz899:
+vidz1306:
     SHLI r2, 1
     OR r1, r2
     ST r1, r0, VV_hacer_ct
@@ -18799,25 +22461,25 @@ vidz899:
     ST r1, r0, VV_hacer_e
 ; if (e == 0x100) { TX("agarrar "); cosa(v); }
     SEQI r1, 256
-    JZ r1, vidz900
+    JZ r1, vidz1307
     LI r1, vidt4
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_v
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz901
-vidz900:
+    JMP vidz1308
+vidz1307:
 ; else if (v && v < 16 && (e == 0 || e == 0x200) && ley(b, 2, ct)) { TX("abrir "); cosa(v); }
     LD r1, r0, VV_hacer_v
-    JZ r1, vidz902
+    JZ r1, vidz1309
     SLTI r1, 16
-    JZ r1, vidz902
+    JZ r1, vidz1309
     LD r1, r0, VV_hacer_e
-    JZ r1, vidz903
+    JZ r1, vidz1310
     SEQI r1, 512
-    JZ r1, vidz902
-vidz903:
+    JZ r1, vidz1309
+vidz1310:
     LD r1, r0, VV_hacer_b
     ST r1, r0, VV_ley_b
     LI r1, 2
@@ -18825,38 +22487,38 @@ vidz903:
     LD r1, r0, VV_hacer_ct
     ST r1, r0, VV_ley_ct
     CALL vid_ley
-    JZ r1, vidz902
+    JZ r1, vidz1309
     LI r1, vidt5
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_v
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz904
-vidz902:
+    JMP vidz1311
+vidz1309:
 ; else if (e == 0x200) { TX("soltar "); cosa(w < 16 ? w : S[6]); }
     LD r1, r0, VV_hacer_e
     SEQI r1, 512
-    JZ r1, vidz905
+    JZ r1, vidz1312
     LI r1, vidt6
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_w
     SLTI r1, 16
-    JZ r1, vidz906
+    JZ r1, vidz1313
     LD r1, r0, VV_hacer_w
-    JMP vidz907
-vidz906:
+    JMP vidz1314
+vidz1313:
     LD r1, r0, VV_S+6
-vidz907:
+vidz1314:
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz908
-vidz905:
+    JMP vidz1315
+vidz1312:
 ; else if (e > 0x200) { TX("hacer "); cosa(e & 15); }
     LD r1, r0, VV_hacer_e
     SLTI r1, 513
-    JNZ r1, vidz909
+    JNZ r1, vidz1316
     LI r1, vidt7
     ST r1, r0, VV_tx_p
     CALL vid_tx
@@ -18864,8 +22526,8 @@ vidz905:
     ANDI r1, 15
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz910
-vidz909:
+    JMP vidz1317
+vidz1316:
 ; else if (ley(b, 5, ct)) TX("irse a otra casa");
     LD r1, r0, VV_hacer_b
     ST r1, r0, VV_ley_b
@@ -18874,12 +22536,12 @@ vidz909:
     LD r1, r0, VV_hacer_ct
     ST r1, r0, VV_ley_ct
     CALL vid_ley
-    JZ r1, vidz911
+    JZ r1, vidz1318
     LI r1, vidt8
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz912
-vidz911:
+    JMP vidz1319
+vidz1318:
 ; else if (ley(b, 4, ct)) TX("cargarse");
     LD r1, r0, VV_hacer_b
     ST r1, r0, VV_ley_b
@@ -18888,12 +22550,12 @@ vidz911:
     LD r1, r0, VV_hacer_ct
     ST r1, r0, VV_ley_ct
     CALL vid_ley
-    JZ r1, vidz913
+    JZ r1, vidz1320
     LI r1, vidt9
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz914
-vidz913:
+    JMP vidz1321
+vidz1320:
 ; else if (ley(b, 0, ct) == 0x3FF) { TX("viajar por "); cosa(v); }
     LD r1, r0, VV_hacer_b
     ST r1, r0, VV_ley_b
@@ -18902,114 +22564,128 @@ vidz913:
     ST r1, r0, VV_ley_ct
     CALL vid_ley
     SEQI r1, 1023
-    JZ r1, vidz915
+    JZ r1, vidz1322
     LI r1, vidt10
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_v
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz916
-vidz915:
-; else { TX("ver que pasa con el boton "); pn(b); if (v && v < 16) { TX(" y "); cosa(v); } if (w && w < 16) { TX(", con "); cosa(w); } }
+    JMP vidz1323
+vidz1322:
+; else { TX("ver que pasa con el boton "); pn(bot(b)); if (v && v < 16) { TX(" y "); cosa(v); } if (w && w < 16) { TX(", con "); cosa(w); } }
     LI r1, vidt11
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_b
+    ST r1, r0, VV_bot_b
+    CALL vid_bot
     ST r1, r0, VV_pn_n
     CALL vid_pn
     LD r1, r0, VV_hacer_v
-    JZ r1, vidz917
+    JZ r1, vidz1324
     SLTI r1, 16
-    JZ r1, vidz917
+    JZ r1, vidz1324
     LI r1, vidt12
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_v
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-vidz917:
+vidz1324:
     LD r1, r0, VV_hacer_w
-    JZ r1, vidz918
+    JZ r1, vidz1325
     SLTI r1, 16
-    JZ r1, vidz918
+    JZ r1, vidz1325
     LI r1, vidt13
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_hacer_w
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-vidz918:
-vidz916:
-vidz914:
-vidz912:
-vidz910:
-vidz908:
-vidz904:
-vidz901:
+vidz1325:
+vidz1323:
+vidz1321:
+vidz1319:
+vidz1317:
+vidz1315:
+vidz1311:
+vidz1308:
     POP lr
     RET
 
 ; void meta() {              /* que quiere, y para eso que */
 vid_meta:
     PUSH lr
-; if (MOT == 1) { TX("conocer el boton "); pn(GB); }
-    LD r1, r0, VV_MOT
-    SEQI r1, 1
-    JZ r1, vidz920
+; if (FMX && !CUE) TX("saber que mueve cada boton");
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1327
+    LD r1, r0, VV_CUE
+    JNZ r1, vidz1327
     LI r1, vidt14
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    LD r1, r0, VV_GB
-    ST r1, r0, VV_pn_n
-    CALL vid_pn
-    JMP vidz921
-vidz920:
-; else if (MOT == 2) TX("ver que hay mas alla");
+    JMP vidz1328
+vidz1327:
+; else if (MOT == 1) { TX("conocer el boton "); pn(bot(GB)); }
     LD r1, r0, VV_MOT
-    SEQI r1, 2
-    JZ r1, vidz922
+    SEQI r1, 1
+    JZ r1, vidz1329
     LI r1, vidt15
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz923
-vidz922:
-; else if (MOT == 4) TX("cargarse");
+    LD r1, r0, VV_GB
+    ST r1, r0, VV_bot_b
+    CALL vid_bot
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    JMP vidz1330
+vidz1329:
+; else if (MOT == 2) TX("ver que hay mas alla");
     LD r1, r0, VV_MOT
-    SEQI r1, 4
-    JZ r1, vidz924
-    LI r1, vidt9
-    ST r1, r0, VV_tx_p
-    CALL vid_tx
-    JMP vidz925
-vidz924:
-; else if (MOT == 6) TX("repasar lo que sabe");
-    LD r1, r0, VV_MOT
-    SEQI r1, 6
-    JZ r1, vidz926
+    SEQI r1, 2
+    JZ r1, vidz1331
     LI r1, vidt16
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz927
-vidz926:
-; else if (MOT == 7) TX("probar cualquier cosa");
+    JMP vidz1332
+vidz1331:
+; else if (MOT == 4) TX("cargarse");
     LD r1, r0, VV_MOT
-    SEQI r1, 7
-    JZ r1, vidz928
+    SEQI r1, 4
+    JZ r1, vidz1333
+    LI r1, vidt9
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    JMP vidz1334
+vidz1333:
+; else if (MOT == 6) TX("repasar lo que sabe");
+    LD r1, r0, VV_MOT
+    SEQI r1, 6
+    JZ r1, vidz1335
     LI r1, vidt17
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz929
-vidz928:
+    JMP vidz1336
+vidz1335:
+; else if (MOT == 7) TX("probar cualquier cosa");
+    LD r1, r0, VV_MOT
+    SEQI r1, 7
+    JZ r1, vidz1337
+    LI r1, vidt18
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    JMP vidz1338
+vidz1337:
 ; else if (MOT == 5) TX("irse a otra casa");
     LD r1, r0, VV_MOT
     SEQI r1, 5
-    JZ r1, vidz930
+    JZ r1, vidz1339
     LI r1, vidt8
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz931
-vidz930:
+    JMP vidz1340
+vidz1339:
 ; else hacer(GB, GV, GW);
     LD r1, r0, VV_GB
     ST r1, r0, VV_hacer_b
@@ -19018,19 +22694,20 @@ vidz930:
     LD r1, r0, VV_GW
     ST r1, r0, VV_hacer_w
     CALL vid_hacer
-vidz931:
-vidz929:
-vidz927:
-vidz925:
-vidz923:
-vidz921:
+vidz1340:
+vidz1338:
+vidz1336:
+vidz1334:
+vidz1332:
+vidz1330:
+vidz1328:
     POP lr
     RET
 
 ; void boton(W b) {          /* lo que sabe de un boton */
 vid_boton:
     PUSH lr
-; W e;
+; W e, t;
 ; pn(b); pc(32);
     LD r1, r0, VV_boton_b
     ST r1, r0, VV_pn_n
@@ -19038,6 +22715,130 @@ vid_boton:
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
+; if (FMX && !CUE && !TM[b]) { TX("no sabe"); return; }
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1342
+    LD r1, r0, VV_CUE
+    JNZ r1, vidz1342
+    LD r1, r0, VV_boton_b
+    LD r1, r1, VV_TM
+    JNZ r1, vidz1342
+    LI r1, vidt19
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    POP lr
+    RET
+vidz1342:
+; if (FMX) {             /* un motor: cuanta fuerza para un lugar, o para un cuarto de vuelta */
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1343
+; t = TM[b];
+    LD r1, r0, VV_boton_b
+    LD r1, r1, VV_TM
+    ST r1, r0, VV_boton_t
+; if (t == 1) { TX("avanza: con "); pn(fuerza(b, 10)); TX(", un lugar"); return; }
+    SEQI r1, 1
+    JZ r1, vidz1344
+    LI r1, vidt20
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_boton_b
+    ST r1, r0, VV_fuerza_b
+    LI r1, 10
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    LI r1, vidt21
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    POP lr
+    RET
+vidz1344:
+; if (t == 2 || t == 3) { TX("gira a la "); if (t == 2) TX("derecha"); else TX("izquierda"); TX(": con "); pn(fuerza(b, 90)); TX(", 90"); return; }
+    LD r1, r0, VV_boton_t
+    SEQI r1, 2
+    JNZ r1, vidz1346
+    LD r1, r0, VV_boton_t
+    SEQI r1, 3
+    JZ r1, vidz1345
+vidz1346:
+    LI r1, vidt22
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_boton_t
+    SEQI r1, 2
+    JZ r1, vidz1347
+    LI r1, vidt23
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    JMP vidz1348
+vidz1347:
+    LI r1, vidt24
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+vidz1348:
+    LI r1, vidt25
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_boton_b
+    ST r1, r0, VV_fuerza_b
+    LI r1, 90
+    ST r1, r0, VV_fuerza_o
+    CALL vid_fuerza
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    LI r1, vidt26
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    POP lr
+    RET
+vidz1345:
+; if (t == 4) { TX("retrocede"); return; }
+    LD r1, r0, VV_boton_t
+    SEQI r1, 4
+    JZ r1, vidz1349
+    LI r1, vidt27
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    POP lr
+    RET
+vidz1349:
+; for (e = 4; e <= NB; e++) if (VB[e] == b) break;
+    LI r1, 4
+    ST r1, r0, VV_boton_e
+vidz1350:
+    LD r1, r0, VV_NB
+    LD r2, r0, VV_boton_e
+    SLT r1, r2
+    JNZ r1, vidz1351
+    LD r1, r0, VV_boton_e
+    LD r1, r1, VV_VB
+    LD r2, r0, VV_boton_b
+    SEQ r1, r2
+    JNZ r1, vidz1351
+vidz1352:
+    LD r1, r0, VV_boton_e
+    ADDI r1, 1
+    ST r1, r0, VV_boton_e
+    JMP vidz1350
+vidz1351:
+; b = e > NB ? 0 : e; if (!b) return;
+    LD r1, r0, VV_NB
+    LD r2, r0, VV_boton_e
+    SLT r1, r2
+    JZ r1, vidz1354
+    LI r1, 0
+    JMP vidz1355
+vidz1354:
+    LD r1, r0, VV_boton_e
+vidz1355:
+    ST r1, r0, VV_boton_b
+    JNZ r1, vidz1356
+    POP lr
+    RET
+vidz1356:
+vidz1343:
 ; e = ley(b, 1, 0);
     LD r1, r0, VV_boton_b
     ST r1, r0, VV_ley_b
@@ -19050,113 +22851,113 @@ vid_boton:
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN+1
-    JZ r1, vidz933
+    JZ r1, vidz1357
 ; if (e == 0x101) TX("gira a la derecha"); else if (e == 0x103) TX("gira a la izquierda"); else if (e == 0x102) TX("da media vuelta"); else if (e > 0x1FF) TX("mira para un lado fijo"); else TX("a veces gira");
     LD r1, r0, VV_boton_e
     SEQI r1, 257
-    JZ r1, vidz934
-    LI r1, vidt18
+    JZ r1, vidz1358
+    LI r1, vidt28
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz935
-vidz934:
+    JMP vidz1359
+vidz1358:
     LD r1, r0, VV_boton_e
     SEQI r1, 259
-    JZ r1, vidz936
-    LI r1, vidt19
+    JZ r1, vidz1360
+    LI r1, vidt29
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz937
-vidz936:
+    JMP vidz1361
+vidz1360:
     LD r1, r0, VV_boton_e
     SEQI r1, 258
-    JZ r1, vidz938
-    LI r1, vidt20
+    JZ r1, vidz1362
+    LI r1, vidt30
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz939
-vidz938:
+    JMP vidz1363
+vidz1362:
     LD r1, r0, VV_boton_e
     SLTI r1, 512
-    JNZ r1, vidz940
-    LI r1, vidt21
+    JNZ r1, vidz1364
+    LI r1, vidt31
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz941
-vidz940:
-    LI r1, vidt22
+    JMP vidz1365
+vidz1364:
+    LI r1, vidt32
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz941:
-vidz939:
-vidz937:
-vidz935:
+vidz1365:
+vidz1363:
+vidz1361:
+vidz1359:
 ; return;
     POP lr
     RET
-vidz933:
+vidz1357:
 ; if (RN[b * 6]) { e = RG[b * 48] & 0x3FF; if (e == 0x101) TX("avanza"); else if (e == 0x10F) TX("retrocede"); else if (e == 0x102) TX("salta"); else TX("mueve"); return; }
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN
-    JZ r1, vidz942
+    JZ r1, vidz1366
     LD r1, r0, VV_boton_b
     MULI r1, 48
     LD r1, r1, VV_RG
     ANDI r1, 1023
     ST r1, r0, VV_boton_e
     SEQI r1, 257
-    JZ r1, vidz943
-    LI r1, vidt23
+    JZ r1, vidz1367
+    LI r1, vidt33
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz944
-vidz943:
+    JMP vidz1368
+vidz1367:
     LD r1, r0, VV_boton_e
     SEQI r1, 271
-    JZ r1, vidz945
-    LI r1, vidt24
+    JZ r1, vidz1369
+    LI r1, vidt27
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz946
-vidz945:
+    JMP vidz1370
+vidz1369:
     LD r1, r0, VV_boton_e
     SEQI r1, 258
-    JZ r1, vidz947
-    LI r1, vidt25
+    JZ r1, vidz1371
+    LI r1, vidt34
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz948
-vidz947:
-    LI r1, vidt26
+    JMP vidz1372
+vidz1371:
+    LI r1, vidt35
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz948:
-vidz946:
-vidz944:
+vidz1372:
+vidz1370:
+vidz1368:
     POP lr
     RET
-vidz942:
+vidz1366:
 ; if (RN[b * 6 + 3]) {
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN+3
-    JZ r1, vidz949
+    JZ r1, vidz1373
 ; e = 0;
     ST r0, r0, VV_boton_e
 ; for (LX = LX; e < 8; e++) if (e < RN[b * 6 + 3] && (RG[(b * 6 + 3) * 8 + e] & 0x3FF) == 0x100) break;
     LD r1, r0, VV_LX
     ST r1, r0, VV_LX
-vidz950:
+vidz1374:
     LD r1, r0, VV_boton_e
     SLTI r1, 8
-    JZ r1, vidz951
+    JZ r1, vidz1375
     LD r1, r0, VV_boton_e
     LD r2, r0, VV_boton_b
     MULI r2, 6
     LD r2, r2, VV_RN+3
     SLT r1, r2
-    JZ r1, vidz954
+    JZ r1, vidz1378
     LD r1, r0, VV_boton_b
     MULI r1, 6
     ADDI r1, 3
@@ -19166,22 +22967,22 @@ vidz950:
     LD r1, r1, VV_RG
     ANDI r1, 1023
     SEQI r1, 256
-    JNZ r1, vidz951
-vidz954:
-vidz952:
+    JNZ r1, vidz1375
+vidz1378:
+vidz1376:
     LD r1, r0, VV_boton_e
     ADDI r1, 1
     ST r1, r0, VV_boton_e
-    JMP vidz950
-vidz951:
+    JMP vidz1374
+vidz1375:
 ; if (e < 8) TX("agarra");
     LD r1, r0, VV_boton_e
     SLTI r1, 8
-    JZ r1, vidz955
-    LI r1, vidt27
+    JZ r1, vidz1379
+    LI r1, vidt36
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz955:
+vidz1379:
 ; if (quien(3, 1, 0) < 999 && RB == b) { if (e < 8) TX(" o "); TX("suelta"); } else if (e == 8) TX("usa cosas");
     LI r1, 3
     ST r1, r0, VV_quien_a
@@ -19190,113 +22991,114 @@ vidz955:
     ST r0, r0, VV_quien_x
     CALL vid_quien
     SLTI r1, 999
-    JZ r1, vidz956
+    JZ r1, vidz1380
     LD r1, r0, VV_RB
     LD r2, r0, VV_boton_b
     SEQ r1, r2
-    JZ r1, vidz956
+    JZ r1, vidz1380
     LD r1, r0, VV_boton_e
     SLTI r1, 8
-    JZ r1, vidz957
-    LI r1, vidt28
+    JZ r1, vidz1381
+    LI r1, vidt37
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz957:
-    LI r1, vidt29
+vidz1381:
+    LI r1, vidt38
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz958
-vidz956:
+    JMP vidz1382
+vidz1380:
     LD r1, r0, VV_boton_e
     SEQI r1, 8
-    JZ r1, vidz959
-    LI r1, vidt30
+    JZ r1, vidz1383
+    LI r1, vidt39
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz959:
-vidz958:
+vidz1383:
+vidz1382:
 ; return;
     POP lr
     RET
-vidz949:
+vidz1373:
 ; if (RN[b * 6 + 2] || RN[b * 6 + 4] || RN[b * 6 + 5]) { TX("usa lo que tiene adelante"); return; }
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN+2
-    JNZ r1, vidz961
+    JNZ r1, vidz1385
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN+4
-    JNZ r1, vidz961
+    JNZ r1, vidz1385
     LD r1, r0, VV_boton_b
     MULI r1, 6
     LD r1, r1, VV_RN+5
-    JZ r1, vidz960
-vidz961:
-    LI r1, vidt31
+    JZ r1, vidz1384
+vidz1385:
+    LI r1, vidt40
     ST r1, r0, VV_tx_p
     CALL vid_tx
     POP lr
     RET
-vidz960:
+vidz1384:
 ; if (US[b] > 2) TX("no le encontro nada"); else TX("no sabe");
     LD r1, r0, VV_boton_b
     LD r1, r1, VV_US
     SLTI r1, 3
-    JNZ r1, vidz962
-    LI r1, vidt32
+    JNZ r1, vidz1386
+    LI r1, vidt41
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz963
-vidz962:
-    LI r1, vidt33
+    JMP vidz1387
+vidz1386:
+    LI r1, vidt19
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz963:
+vidz1387:
     POP lr
     RET
 
 ; W habilidad(W k) {         /* la que sigue de las cosas que sabe hacer */
 vid_habilidad:
     PUSH lr
-; W b, i, a, n, r, m, e, f, l;
+; W b, i, a, n, r, m, e, f, l, j = 0;
+    ST r0, r0, VV_habilidad_j
 ; for (a = 5; a > 0; a--) {
     LI r1, 5
     ST r1, r0, VV_habilidad_a
-vidz965:
+vidz1389:
     LD r1, r0, VV_habilidad_a
     SLTI r1, 1
-    JNZ r1, vidz966
+    JNZ r1, vidz1390
 ; for (b = 1; b <= NB; b++) {
     LI r1, 1
     ST r1, r0, VV_habilidad_b
-vidz968:
+vidz1392:
     LD r1, r0, VV_NB
     LD r2, r0, VV_habilidad_b
     SLT r1, r2
-    JNZ r1, vidz969
+    JNZ r1, vidz1393
 ; n = a == 1 ? b * 6 : b * 6 + a;
     LD r1, r0, VV_habilidad_a
     SEQI r1, 1
-    JZ r1, vidz971
+    JZ r1, vidz1395
     LD r1, r0, VV_habilidad_b
     MULI r1, 6
-    JMP vidz972
-vidz971:
+    JMP vidz1396
+vidz1395:
     LD r1, r0, VV_habilidad_b
     MULI r1, 6
     LD r2, r0, VV_habilidad_a
     ADD r1, r2
-vidz972:
+vidz1396:
     ST r1, r0, VV_habilidad_n
 ; for (i = 0; i < RN[n]; i++) {
     ST r0, r0, VV_habilidad_i
-vidz973:
+vidz1397:
     LD r1, r0, VV_habilidad_i
     LD r2, r0, VV_habilidad_n
     LD r2, r2, VV_RN
     SLT r1, r2
-    JZ r1, vidz974
+    JZ r1, vidz1398
 ; r = RG[n * 8 + i]; m = r >> 21; e = r & 0x3FF; f = m & 2 ? (r >> 15) & 15 : 0; l = m & 4 ? (r >> 11) & 15 : 0;
     LD r1, r0, VV_habilidad_n
     MULI r1, 8
@@ -19311,121 +23113,121 @@ vidz973:
     ST r1, r0, VV_habilidad_e
     LD r1, r0, VV_habilidad_m
     ANDI r1, 2
-    JZ r1, vidz976
+    JZ r1, vidz1400
     LD r1, r0, VV_habilidad_r
     SHRI r1, 15
     ANDI r1, 15
-    JMP vidz977
-vidz976:
+    JMP vidz1401
+vidz1400:
     LI r1, 0
-vidz977:
+vidz1401:
     ST r1, r0, VV_habilidad_f
     LD r1, r0, VV_habilidad_m
     ANDI r1, 4
-    JZ r1, vidz978
+    JZ r1, vidz1402
     LD r1, r0, VV_habilidad_r
     SHRI r1, 11
     ANDI r1, 15
-    JMP vidz979
-vidz978:
+    JMP vidz1403
+vidz1402:
     LI r1, 0
-vidz979:
+vidz1403:
     ST r1, r0, VV_habilidad_l
 ; if (f == 0 && a == 2 && e == 0x200) f = cuando(b, l ? l : 16, 0);
     LD r1, r0, VV_habilidad_f
-    JNZ r1, vidz980
+    JNZ r1, vidz1404
     LD r1, r0, VV_habilidad_a
     SEQI r1, 2
-    JZ r1, vidz980
+    JZ r1, vidz1404
     LD r1, r0, VV_habilidad_e
     SEQI r1, 512
-    JZ r1, vidz980
+    JZ r1, vidz1404
     LD r1, r0, VV_habilidad_b
     ST r1, r0, VV_cuando_b
     LD r1, r0, VV_habilidad_l
-    JZ r1, vidz981
-    JMP vidz982
-vidz981:
+    JZ r1, vidz1405
+    JMP vidz1406
+vidz1405:
     LI r1, 16
-vidz982:
+vidz1406:
     ST r1, r0, VV_cuando_l
     ST r0, r0, VV_cuando_x
     CALL vid_cuando
     ST r1, r0, VV_habilidad_f
-vidz980:
+vidz1404:
 ; if (f == 0 && a > 3) for (f = 0; f < NCX; f++) if ((CX[f] >> 11) == b && (CR[f] >> (a == 4 ? 19 : 21) & 1)) { f = (CX[f] >> 5) & 15; break; }
     LD r1, r0, VV_habilidad_f
-    JNZ r1, vidz983
+    JNZ r1, vidz1407
     LD r1, r0, VV_habilidad_a
     SLTI r1, 4
-    JNZ r1, vidz983
+    JNZ r1, vidz1407
     ST r0, r0, VV_habilidad_f
-vidz984:
+vidz1408:
     LD r1, r0, VV_habilidad_f
     LD r2, r0, VV_NCX
     SLT r1, r2
-    JZ r1, vidz985
+    JZ r1, vidz1409
     LD r1, r0, VV_habilidad_f
     LD r1, r1, VV_CX
     SHRI r1, 11
     LD r2, r0, VV_habilidad_b
     SEQ r1, r2
-    JZ r1, vidz987
+    JZ r1, vidz1411
     LD r1, r0, VV_habilidad_f
     LD r1, r1, VV_CR
     LD r2, r0, VV_habilidad_a
     SEQI r2, 4
-    JZ r2, vidz988
+    JZ r2, vidz1412
     LI r2, 19
-    JMP vidz989
-vidz988:
+    JMP vidz1413
+vidz1412:
     LI r2, 21
-vidz989:
+vidz1413:
     SHR r1, r2
     ANDI r1, 1
-    JZ r1, vidz987
+    JZ r1, vidz1411
     LD r1, r0, VV_habilidad_f
     LD r1, r1, VV_CX
     SHRI r1, 5
     ANDI r1, 15
     ST r1, r0, VV_habilidad_f
-    JMP vidz985
-vidz987:
-vidz986:
+    JMP vidz1409
+vidz1411:
+vidz1410:
     LD r1, r0, VV_habilidad_f
     ADDI r1, 1
     ST r1, r0, VV_habilidad_f
-    JMP vidz984
-vidz985:
-vidz983:
+    JMP vidz1408
+vidz1409:
+vidz1407:
 ; if (f > 15) f = 0;
     LD r1, r0, VV_habilidad_f
     SLTI r1, 16
-    JNZ r1, vidz990
+    JNZ r1, vidz1414
     ST r0, r0, VV_habilidad_f
-vidz990:
+vidz1414:
 ; if (f == 0) continue;
     LD r1, r0, VV_habilidad_f
-    JZ r1, vidz975
+    JZ r1, vidz1399
 ; if (a == 3 && e == 0x200) continue;
     LD r1, r0, VV_habilidad_a
     SEQI r1, 3
-    JZ r1, vidz993
+    JZ r1, vidz1417
     LD r1, r0, VV_habilidad_e
     SEQI r1, 512
-    JNZ r1, vidz975
-vidz993:
+    JNZ r1, vidz1399
+vidz1417:
 ; if (a == 2 && (e != 0x200 && e != 0x100 || ley(b, 3, f << 5 | l << 1) == 0x100)) continue;
     LD r1, r0, VV_habilidad_a
     SEQI r1, 2
-    JZ r1, vidz995
+    JZ r1, vidz1419
     LD r1, r0, VV_habilidad_e
     SEQI r1, 512
-    JNZ r1, vidz996
+    JNZ r1, vidz1420
     LD r1, r0, VV_habilidad_e
     SEQI r1, 256
-    JZ r1, vidz975
-vidz996:
+    JZ r1, vidz1399
+vidz1420:
     LD r1, r0, VV_habilidad_b
     ST r1, r0, VV_ley_b
     LI r1, 3
@@ -19438,12 +23240,12 @@ vidz996:
     ST r1, r0, VV_ley_ct
     CALL vid_ley
     SEQI r1, 256
-    JNZ r1, vidz975
-vidz995:
+    JNZ r1, vidz1399
+vidz1419:
 ; if (a == 2 && ley(b, 3, f << 5 | l << 1) > 0x200) continue;
     LD r1, r0, VV_habilidad_a
     SEQI r1, 2
-    JZ r1, vidz998
+    JZ r1, vidz1422
     LD r1, r0, VV_habilidad_b
     ST r1, r0, VV_ley_b
     LI r1, 3
@@ -19456,108 +23258,144 @@ vidz995:
     ST r1, r0, VV_ley_ct
     CALL vid_ley
     SLTI r1, 513
-    JZ r1, vidz975
-vidz998:
+    JZ r1, vidz1399
+vidz1422:
 ; if (a == 1 && e != 0x3FF && e != 0x102) continue;
     LD r1, r0, VV_habilidad_a
     SEQI r1, 1
-    JZ r1, vidz1000
+    JZ r1, vidz1424
     LD r1, r0, VV_habilidad_e
     SEQI r1, 1023
-    JNZ r1, vidz1000
+    JNZ r1, vidz1424
     LD r1, r0, VV_habilidad_e
     SEQI r1, 258
-    JZ r1, vidz975
-vidz1000:
+    JZ r1, vidz1399
+vidz1424:
+; r = b << 8 | f << 4 | l; for (m = 0; m < j; m++) if (HK[m] == r) break;
+    LD r1, r0, VV_habilidad_b
+    SHLI r1, 8
+    LD r2, r0, VV_habilidad_f
+    SHLI r2, 4
+    OR r1, r2
+    LD r2, r0, VV_habilidad_l
+    OR r1, r2
+    ST r1, r0, VV_habilidad_r
+    ST r0, r0, VV_habilidad_m
+vidz1425:
+    LD r1, r0, VV_habilidad_m
+    LD r2, r0, VV_habilidad_j
+    SLT r1, r2
+    JZ r1, vidz1426
+    LD r1, r0, VV_habilidad_m
+    LD r1, r1, VV_HK
+    LD r2, r0, VV_habilidad_r
+    SEQ r1, r2
+    JNZ r1, vidz1426
+vidz1427:
+    LD r1, r0, VV_habilidad_m
+    ADDI r1, 1
+    ST r1, r0, VV_habilidad_m
+    JMP vidz1425
+vidz1426:
+; if (m < j) continue;       /* (esa ya la dijo) */
+    LD r1, r0, VV_habilidad_m
+    LD r2, r0, VV_habilidad_j
+    SLT r1, r2
+    JNZ r1, vidz1399
+; if (j < 24) { HK[j] = r; j++; }
+    LD r1, r0, VV_habilidad_j
+    SLTI r1, 24
+    JZ r1, vidz1430
+    LD r1, r0, VV_habilidad_r
+    ST r1, r2, VV_HK
+    LD r1, r0, VV_habilidad_j
+    ADDI r1, 1
+    ST r1, r0, VV_habilidad_j
+vidz1430:
 ; if (k) { k--; continue; }
     LD r1, r0, VV_habilidad_k
-    JZ r1, vidz1001
+    JZ r1, vidz1431
     ADDI r1, -1
     ST r1, r0, VV_habilidad_k
-    JMP vidz975
-vidz1001:
-; if (a == 1 && e == 0x102) { TX("saltar "); cosa(f); } else hacer(b, f, m & 4 ? l : 0);
+    JMP vidz1399
+vidz1431:
+; if (a == 1 && e == 0x102) { TX("saltar "); cosa(f); } else hacer(b, f, l);
     LD r1, r0, VV_habilidad_a
     SEQI r1, 1
-    JZ r1, vidz1002
+    JZ r1, vidz1432
     LD r1, r0, VV_habilidad_e
     SEQI r1, 258
-    JZ r1, vidz1002
-    LI r1, vidt34
+    JZ r1, vidz1432
+    LI r1, vidt42
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_habilidad_f
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz1003
-vidz1002:
+    JMP vidz1433
+vidz1432:
     LD r1, r0, VV_habilidad_b
     ST r1, r0, VV_hacer_b
     LD r1, r0, VV_habilidad_f
     ST r1, r0, VV_hacer_v
-    LD r1, r0, VV_habilidad_m
-    ANDI r1, 4
-    JZ r1, vidz1004
     LD r1, r0, VV_habilidad_l
-    JMP vidz1005
-vidz1004:
-    LI r1, 0
-vidz1005:
     ST r1, r0, VV_hacer_w
     CALL vid_hacer
-vidz1003:
+vidz1433:
 ; TX(" = ");
-    LI r1, vidt35
+    LI r1, vidt43
     ST r1, r0, VV_tx_p
     CALL vid_tx
 ; if (l) { TX("conseguir "); cosa(l); TX(", "); }
     LD r1, r0, VV_habilidad_l
-    JZ r1, vidz1006
-    LI r1, vidt36
+    JZ r1, vidz1434
+    LI r1, vidt44
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_habilidad_l
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    LI r1, vidt37
+    LI r1, vidt45
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz1006:
-; TX("ir a "); cosa(f); TX(", boton "); pn(b);
-    LI r1, vidt38
+vidz1434:
+; TX("ir a "); cosa(f); TX(", boton "); pn(bot(b));
+    LI r1, vidt46
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_habilidad_f
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    LI r1, vidt39
+    LI r1, vidt47
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_habilidad_b
+    ST r1, r0, VV_bot_b
+    CALL vid_bot
     ST r1, r0, VV_pn_n
     CALL vid_pn
 ; return 1;
     LI r1, 1
     POP lr
     RET
-vidz975:
+vidz1399:
     LD r1, r0, VV_habilidad_i
     ADDI r1, 1
     ST r1, r0, VV_habilidad_i
-    JMP vidz973
-vidz974:
-vidz970:
+    JMP vidz1397
+vidz1398:
+vidz1394:
     LD r1, r0, VV_habilidad_b
     ADDI r1, 1
     ST r1, r0, VV_habilidad_b
-    JMP vidz968
-vidz969:
-vidz967:
+    JMP vidz1392
+vidz1393:
+vidz1391:
     LD r1, r0, VV_habilidad_a
     ADDI r1, -1
     ST r1, r0, VV_habilidad_a
-    JMP vidz965
-vidz966:
+    JMP vidz1389
+vidz1390:
 ; return 0;
     LI r1, 0
     POP lr
@@ -19575,27 +23413,27 @@ vid_dibuja:
 ; COL = 15; TX("  UN ROBOT QUE VIVE SOLO"); COL = 7; if (!AFU) { TX("   mundo "); pn(MUN); } TX("   casa "); pn(S[7]); TX("   botones apretados: "); pn(NAC); baja();
     LI r1, 15
     ST r1, r0, VV_COL
-    LI r1, vidt40
+    LI r1, vidt48
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LI r1, 7
     ST r1, r0, VV_COL
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1008
-    LI r1, vidt41
+    JNZ r1, vidz1436
+    LI r1, vidt49
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_MUN
     ST r1, r0, VV_pn_n
     CALL vid_pn
-vidz1008:
-    LI r1, vidt42
+vidz1436:
+    LI r1, vidt50
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_S+7
     ST r1, r0, VV_pn_n
     CALL vid_pn
-    LI r1, vidt43
+    LI r1, vidt51
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NAC
@@ -19604,16 +23442,16 @@ vidz1008:
     CALL vid_baja
 ; for (y = 0; y < 11; y++) {
     ST r0, r0, VV_dibuja_y
-vidz1009:
+vidz1437:
     LD r1, r0, VV_dibuja_y
     SLTI r1, 11
-    JZ r1, vidz1010
+    JZ r1, vidz1438
 ; for (x = 0; x < 16; x++) {
     ST r0, r0, VV_dibuja_x
-vidz1012:
+vidz1440:
     LD r1, r0, VV_dibuja_x
     SLTI r1, 16
-    JZ r1, vidz1013
+    JZ r1, vidz1441
 ; c = y * 16 + x; n = MA[c]; v = n ? n - 1 : 0;
     LD r1, r0, VV_dibuja_y
     MULI r1, 16
@@ -19622,12 +23460,12 @@ vidz1012:
     ST r1, r0, VV_dibuja_c
     LD r1, r1, VV_MA
     ST r1, r0, VV_dibuja_n
-    JZ r1, vidz1015
+    JZ r1, vidz1443
     ADDI r1, -1
-    JMP vidz1016
-vidz1015:
+    JMP vidz1444
+vidz1443:
     LI r1, 0
-vidz1016:
+vidz1444:
     ST r1, r0, VV_dibuja_v
 ; if (c == S[1] * 16 + S[0]) { COL = 10; pc(S[2] == 0 ? 0x25B2 : S[2] == 1 ? 0x25BA : S[2] == 2 ? 0x25BC : 0x25C4); pc(32); continue; }
     LD r1, r0, VV_dibuja_c
@@ -19636,42 +23474,42 @@ vidz1016:
     LD r3, r0, VV_S
     ADD r2, r3
     SEQ r1, r2
-    JZ r1, vidz1017
+    JZ r1, vidz1445
     LI r1, 10
     ST r1, r0, VV_COL
     LD r1, r0, VV_S+2
-    JNZ r1, vidz1018
+    JNZ r1, vidz1446
     LI r1, 9650
-    JMP vidz1019
-vidz1018:
+    JMP vidz1447
+vidz1446:
     LD r1, r0, VV_S+2
     SEQI r1, 1
-    JZ r1, vidz1020
+    JZ r1, vidz1448
     LI r1, 9658
-    JMP vidz1021
-vidz1020:
+    JMP vidz1449
+vidz1448:
     LD r1, r0, VV_S+2
     SEQI r1, 2
-    JZ r1, vidz1022
+    JZ r1, vidz1450
     LI r1, 9660
-    JMP vidz1023
-vidz1022:
+    JMP vidz1451
+vidz1450:
     LI r1, 9668
-vidz1023:
-vidz1021:
-vidz1019:
+vidz1451:
+vidz1449:
+vidz1447:
     ST r1, r0, VV_pc_c
     CALL vid_pc
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz1014
-vidz1017:
+    JMP vidz1442
+vidz1445:
 ; if (AFU) { if (n == 0) { COL = 7; pc(32); pc(32); continue; } COL = n == 1 ? 8 : 11; pc(n == 1 ? 0xB7 : n == 17 ? '?' : 96 + v); pc(32); continue; }
     LD r1, r0, VV_AFU
-    JZ r1, vidz1024
+    JZ r1, vidz1452
     LD r1, r0, VV_dibuja_n
-    JNZ r1, vidz1025
+    JNZ r1, vidz1453
     LI r1, 7
     ST r1, r0, VV_COL
     LI r1, 32
@@ -19680,52 +23518,52 @@ vidz1017:
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz1014
-vidz1025:
+    JMP vidz1442
+vidz1453:
     LD r1, r0, VV_dibuja_n
     SEQI r1, 1
-    JZ r1, vidz1026
+    JZ r1, vidz1454
     LI r1, 8
-    JMP vidz1027
-vidz1026:
+    JMP vidz1455
+vidz1454:
     LI r1, 11
-vidz1027:
+vidz1455:
     ST r1, r0, VV_COL
     LD r1, r0, VV_dibuja_n
     SEQI r1, 1
-    JZ r1, vidz1028
+    JZ r1, vidz1456
     LI r1, 183
-    JMP vidz1029
-vidz1028:
+    JMP vidz1457
+vidz1456:
     LD r1, r0, VV_dibuja_n
     SEQI r1, 17
-    JZ r1, vidz1030
+    JZ r1, vidz1458
     LI r1, 63
-    JMP vidz1031
-vidz1030:
+    JMP vidz1459
+vidz1458:
     LD r1, r0, VV_dibuja_v
     ADDI r1, 96
-vidz1031:
-vidz1029:
+vidz1459:
+vidz1457:
     ST r1, r0, VV_pc_c
     CALL vid_pc
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz1014
-vidz1024:
+    JMP vidz1442
+vidz1452:
 ; v = WM[c]; COL = n ? SCO[v] : 8; pc(SIM[v]); if (v == 1) pc(SIM[1]); else pc(32);    /* (lo que todavia no vio va en gris) */
     LD r1, r0, VV_dibuja_c
     LD r1, r1, VV_WM
     ST r1, r0, VV_dibuja_v
     LD r1, r0, VV_dibuja_n
-    JZ r1, vidz1032
+    JZ r1, vidz1460
     LD r1, r0, VV_dibuja_v
     LD r1, r1, VV_SCO
-    JMP vidz1033
-vidz1032:
+    JMP vidz1461
+vidz1460:
     LI r1, 8
-vidz1033:
+vidz1461:
     ST r1, r0, VV_COL
     LD r1, r0, VV_dibuja_v
     LD r1, r1, VV_SIM
@@ -19733,30 +23571,30 @@ vidz1033:
     CALL vid_pc
     LD r1, r0, VV_dibuja_v
     SEQI r1, 1
-    JZ r1, vidz1034
+    JZ r1, vidz1462
     LD r1, r0, VV_SIM+1
     ST r1, r0, VV_pc_c
     CALL vid_pc
-    JMP vidz1035
-vidz1034:
+    JMP vidz1463
+vidz1462:
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
-vidz1035:
-vidz1014:
+vidz1463:
+vidz1442:
     LD r1, r0, VV_dibuja_x
     ADDI r1, 1
     ST r1, r0, VV_dibuja_x
-    JMP vidz1012
-vidz1013:
+    JMP vidz1440
+vidz1441:
 ; hasta_col(36);
     LI r1, 36
     ST r1, r0, VV_hasta_col_x
     CALL vid_hasta_col
 ; if (y == 0) { TX("bateria "); n = S[5] / 7; COL = S[5] < 25 ? 9 : 11; for (i = 0; i < 14; i++) pc(i < n || i == 0 && S[5] ? 0x2588 : 0x2591); COL = 7; pc(32); pn(S[5]); }
     LD r1, r0, VV_dibuja_y
-    JNZ r1, vidz1036
-    LI r1, vidt44
+    JNZ r1, vidz1464
+    LI r1, vidt52
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_S+5
@@ -19764,40 +23602,40 @@ vidz1013:
     ST r1, r0, VV_dibuja_n
     LD r1, r0, VV_S+5
     SLTI r1, 25
-    JZ r1, vidz1037
+    JZ r1, vidz1465
     LI r1, 9
-    JMP vidz1038
-vidz1037:
+    JMP vidz1466
+vidz1465:
     LI r1, 11
-vidz1038:
+vidz1466:
     ST r1, r0, VV_COL
     ST r0, r0, VV_dibuja_i
-vidz1039:
+vidz1467:
     LD r1, r0, VV_dibuja_i
     SLTI r1, 14
-    JZ r1, vidz1040
+    JZ r1, vidz1468
     LD r1, r0, VV_dibuja_i
     LD r2, r0, VV_dibuja_n
     SLT r1, r2
-    JNZ r1, vidz1044
+    JNZ r1, vidz1472
     LD r1, r0, VV_dibuja_i
-    JNZ r1, vidz1042
+    JNZ r1, vidz1470
     LD r1, r0, VV_S+5
-    JZ r1, vidz1042
-vidz1044:
+    JZ r1, vidz1470
+vidz1472:
     LI r1, 9608
-    JMP vidz1043
-vidz1042:
+    JMP vidz1471
+vidz1470:
     LI r1, 9617
-vidz1043:
+vidz1471:
     ST r1, r0, VV_pc_c
     CALL vid_pc
-vidz1041:
+vidz1469:
     LD r1, r0, VV_dibuja_i
     ADDI r1, 1
     ST r1, r0, VV_dibuja_i
-    JMP vidz1039
-vidz1040:
+    JMP vidz1467
+vidz1468:
     LI r1, 7
     ST r1, r0, VV_COL
     LI r1, 32
@@ -19806,56 +23644,82 @@ vidz1040:
     LD r1, r0, VV_S+5
     ST r1, r0, VV_pn_n
     CALL vid_pn
-vidz1036:
+vidz1464:
 ; if (y == 1) { TX("lleva   "); cosa(S[6]); }
     LD r1, r0, VV_dibuja_y
     SEQI r1, 1
-    JZ r1, vidz1045
-    LI r1, vidt45
+    JZ r1, vidz1473
+    LI r1, vidt53
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_S+6
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-vidz1045:
+vidz1473:
+; if (y == 2 && FMX && UB) { TX("aprieta "); pn(UB); if (TM[UB] < 5) { TX(" con fuerza "); pn(UF); } }
+    LD r1, r0, VV_dibuja_y
+    SEQI r1, 2
+    JZ r1, vidz1474
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1474
+    LD r1, r0, VV_UB
+    JZ r1, vidz1474
+    LI r1, vidt54
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_UB
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    LD r1, r0, VV_UB
+    LD r1, r1, VV_TM
+    SLTI r1, 5
+    JZ r1, vidz1475
+    LI r1, vidt55
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_UF
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+vidz1475:
+vidz1474:
 ; if (y == 3) { COL = 15; TX("quiere "); meta(); }
     LD r1, r0, VV_dibuja_y
     SEQI r1, 3
-    JZ r1, vidz1046
+    JZ r1, vidz1476
     LI r1, 15
     ST r1, r0, VV_COL
-    LI r1, vidt46
+    LI r1, vidt56
     ST r1, r0, VV_tx_p
     CALL vid_tx
     CALL vid_meta
-vidz1046:
+vidz1476:
 ; if (y > 3 && y < 8 && QN > y - 3) { TX("  para eso: "); i = y - 3; if (QV[i] == 0 && QW[i] < 16 && QW[i]) { TX("soltar "); cosa(QW[i]); } else hacer(QB[i], QV[i], QW[i]); }
     LD r1, r0, VV_dibuja_y
     SLTI r1, 4
-    JNZ r1, vidz1047
+    JNZ r1, vidz1477
     LD r1, r0, VV_dibuja_y
     SLTI r1, 8
-    JZ r1, vidz1047
+    JZ r1, vidz1477
     LD r1, r0, VV_dibuja_y
     ADDI r1, -3
     LD r2, r0, VV_QN
     SLT r1, r2
-    JZ r1, vidz1047
-    LI r1, vidt47
+    JZ r1, vidz1477
+    LI r1, vidt57
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_dibuja_y
     ADDI r1, -3
     ST r1, r0, VV_dibuja_i
     LD r1, r1, VV_QV
-    JNZ r1, vidz1048
+    JNZ r1, vidz1478
     LD r1, r0, VV_dibuja_i
     LD r1, r1, VV_QW
     SLTI r1, 16
-    JZ r1, vidz1048
+    JZ r1, vidz1478
     LD r1, r0, VV_dibuja_i
     LD r1, r1, VV_QW
-    JZ r1, vidz1048
+    JZ r1, vidz1478
     LI r1, vidt6
     ST r1, r0, VV_tx_p
     CALL vid_tx
@@ -19863,8 +23727,8 @@ vidz1046:
     LD r1, r1, VV_QW
     ST r1, r0, VV_cosa_v
     CALL vid_cosa
-    JMP vidz1049
-vidz1048:
+    JMP vidz1479
+vidz1478:
     LD r1, r0, VV_dibuja_i
     LD r1, r1, VV_QB
     ST r1, r0, VV_hacer_b
@@ -19875,77 +23739,77 @@ vidz1048:
     LD r1, r1, VV_QW
     ST r1, r0, VV_hacer_w
     CALL vid_hacer
-vidz1049:
-vidz1047:
+vidz1479:
+vidz1477:
 ; if (y == 8) { TX("lo que espera le sale "); n = NTO ? NBI * 100 / NTO : 0; pn(n > 100 ? 100 : n); TX(" de cada 100 veces"); }
     LD r1, r0, VV_dibuja_y
     SEQI r1, 8
-    JZ r1, vidz1050
-    LI r1, vidt48
+    JZ r1, vidz1480
+    LI r1, vidt58
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NTO
-    JZ r1, vidz1051
+    JZ r1, vidz1481
     LD r1, r0, VV_NBI
     MULI r1, 100
     LD r2, r0, VV_NTO
     DIV r1, r2
-    JMP vidz1052
-vidz1051:
+    JMP vidz1482
+vidz1481:
     LI r1, 0
-vidz1052:
+vidz1482:
     ST r1, r0, VV_dibuja_n
     SLTI r1, 101
-    JNZ r1, vidz1053
+    JNZ r1, vidz1483
     LI r1, 100
-    JMP vidz1054
-vidz1053:
+    JMP vidz1484
+vidz1483:
     LD r1, r0, VV_dibuja_n
-vidz1054:
+vidz1484:
     ST r1, r0, VV_pn_n
     CALL vid_pn
-    LI r1, vidt49
+    LI r1, vidt59
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz1050:
+vidz1480:
 ; if (y == 9) { TX("se quedo sin bateria: "); pn(NMU); }
     LD r1, r0, VV_dibuja_y
     SEQI r1, 9
-    JZ r1, vidz1055
-    LI r1, vidt50
+    JZ r1, vidz1485
+    LI r1, vidt60
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NMU
     ST r1, r0, VV_pn_n
     CALL vid_pn
-vidz1055:
+vidz1485:
 ; if (y == 10 && !AFU && NPH > 1) { TX("botones por casa:"); i = NPH > 7 ? NPH - 6 : 1; while (i < NPH) { pc(32); pn(PH[i % 6]); i++; } }
     LD r1, r0, VV_dibuja_y
     SEQI r1, 10
-    JZ r1, vidz1056
+    JZ r1, vidz1486
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1056
+    JNZ r1, vidz1486
     LD r1, r0, VV_NPH
     SLTI r1, 2
-    JNZ r1, vidz1056
-    LI r1, vidt51
+    JNZ r1, vidz1486
+    LI r1, vidt61
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NPH
     SLTI r1, 8
-    JNZ r1, vidz1057
+    JNZ r1, vidz1487
     LD r1, r0, VV_NPH
     ADDI r1, -6
-    JMP vidz1058
-vidz1057:
+    JMP vidz1488
+vidz1487:
     LI r1, 1
-vidz1058:
+vidz1488:
     ST r1, r0, VV_dibuja_i
-vidz1059:
+vidz1489:
     LD r1, r0, VV_dibuja_i
     LD r2, r0, VV_NPH
     SLT r1, r2
-    JZ r1, vidz1060
+    JZ r1, vidz1490
     LI r1, 32
     ST r1, r0, VV_pc_c
     CALL vid_pc
@@ -19957,23 +23821,23 @@ vidz1059:
     LD r1, r0, VV_dibuja_i
     ADDI r1, 1
     ST r1, r0, VV_dibuja_i
-    JMP vidz1059
-vidz1060:
-vidz1056:
+    JMP vidz1489
+vidz1490:
+vidz1486:
 ; baja();
     CALL vid_baja
-vidz1011:
+vidz1439:
     LD r1, r0, VV_dibuja_y
     ADDI r1, 1
     ST r1, r0, VV_dibuja_y
-    JMP vidz1009
-vidz1010:
+    JMP vidz1437
+vidz1438:
 ; COL = 14;
     LI r1, 14
     ST r1, r0, VV_COL
 ; if (NOV) {
     LD r1, r0, VV_NOV
-    JZ r1, vidz1061
+    JZ r1, vidz1491
 ; pc(32); pc(32); pn(NOVT); TX(": ");
     LI r1, 32
     ST r1, r0, VV_pc_c
@@ -19984,38 +23848,38 @@ vidz1010:
     LD r1, r0, VV_NOVT
     ST r1, r0, VV_pn_n
     CALL vid_pn
-    LI r1, vidt52
+    LI r1, vidt62
     ST r1, r0, VV_tx_p
     CALL vid_tx
 ; if (NOV == 1) { TX("el boton "); pn(NOVB); TX(" ya no hace lo de antes: se dio cuenta, y lo aprende de nuevo"); }
     LD r1, r0, VV_NOV
     SEQI r1, 1
-    JZ r1, vidz1062
-    LI r1, vidt53
+    JZ r1, vidz1492
+    LI r1, vidt63
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NOVB
     ST r1, r0, VV_pn_n
     CALL vid_pn
-    LI r1, vidt54
+    LI r1, vidt64
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1063
-vidz1062:
+    JMP vidz1493
+vidz1492:
 ; else if (NOV == 2) TX("se quedo sin bateria: alguien lo cargo y le acomodo la casa");
     LD r1, r0, VV_NOV
     SEQI r1, 2
-    JZ r1, vidz1064
-    LI r1, vidt55
+    JZ r1, vidz1494
+    LI r1, vidt65
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1065
-vidz1064:
+    JMP vidz1495
+vidz1494:
 ; else if (NOV == 3) { TX("le salio algo nuevo: "); hacer(NOVB, NOVV, NOVW); }
     LD r1, r0, VV_NOV
     SEQI r1, 3
-    JZ r1, vidz1066
-    LI r1, vidt56
+    JZ r1, vidz1496
+    LI r1, vidt66
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LD r1, r0, VV_NOVB
@@ -20025,52 +23889,81 @@ vidz1064:
     LD r1, r0, VV_NOVW
     ST r1, r0, VV_hacer_w
     CALL vid_hacer
-    JMP vidz1067
-vidz1066:
+    JMP vidz1497
+vidz1496:
 ; else if (NOV == 4) TX("paso a otra casa");
     LD r1, r0, VV_NOV
     SEQI r1, 4
-    JZ r1, vidz1068
-    LI r1, vidt57
+    JZ r1, vidz1498
+    LI r1, vidt67
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1069
-vidz1068:
+    JMP vidz1499
+vidz1498:
 ; else if (NOV == 5) TX("(le cambiaste dos botones, y no lo sabe)");
     LD r1, r0, VV_NOV
     SEQI r1, 5
-    JZ r1, vidz1070
-    LI r1, vidt58
+    JZ r1, vidz1500
+    LI r1, vidt68
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1071
-vidz1070:
+    JMP vidz1501
+vidz1500:
 ; else if (NOV == 6) TX("(le moviste el cargador, y no lo sabe)");
     LD r1, r0, VV_NOV
     SEQI r1, 6
-    JZ r1, vidz1072
-    LI r1, vidt59
+    JZ r1, vidz1502
+    LI r1, vidt69
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1073
-vidz1072:
+    JMP vidz1503
+vidz1502:
+; else if (NOV == 8) { TX("se dio cuenta: le cambiaron el boton "); pn(NOVB); TX(" por el "); pn(NOVV); }
+    LD r1, r0, VV_NOV
+    SEQI r1, 8
+    JZ r1, vidz1504
+    LI r1, vidt70
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_NOVB
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    LI r1, vidt71
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    LD r1, r0, VV_NOVV
+    ST r1, r0, VV_pn_n
+    CALL vid_pn
+    JMP vidz1505
+vidz1504:
+; else if (NOV == 9) TX("(le cambiaste el piso, y no lo sabe)");
+    LD r1, r0, VV_NOV
+    SEQI r1, 9
+    JZ r1, vidz1506
+    LI r1, vidt72
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+    JMP vidz1507
+vidz1506:
 ; else TX("(le pusiste una pared)");
-    LI r1, vidt60
+    LI r1, vidt73
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz1073:
-vidz1071:
-vidz1069:
-vidz1067:
-vidz1065:
-vidz1063:
-vidz1061:
+vidz1507:
+vidz1505:
+vidz1503:
+vidz1501:
+vidz1499:
+vidz1497:
+vidz1495:
+vidz1493:
+vidz1491:
 ; baja();
     CALL vid_baja
 ; COL = 15; TX("Lo que sabe de sus botones"); hasta_col(36); COL = 15; TX("Lo que sabe hacer"); baja();
     LI r1, 15
     ST r1, r0, VV_COL
-    LI r1, vidt61
+    LI r1, vidt74
     ST r1, r0, VV_tx_p
     CALL vid_tx
     LI r1, 36
@@ -20078,25 +23971,31 @@ vidz1061:
     CALL vid_hasta_col
     LI r1, 15
     ST r1, r0, VV_COL
-    LI r1, vidt62
+    LI r1, vidt75
     ST r1, r0, VV_tx_p
     CALL vid_tx
     CALL vid_baja
-; for (y = 0; y < 9; y++) { if (y < NB) boton(y + 1); hasta_col(36); habilidad(y); baja(); }
+; for (y = 0; y < 9; y++) { if (y < (CUE ? NR : NB)) boton(y + 1); hasta_col(36); habilidad(y); baja(); }
     ST r0, r0, VV_dibuja_y
-vidz1074:
+vidz1508:
     LD r1, r0, VV_dibuja_y
     SLTI r1, 9
-    JZ r1, vidz1075
+    JZ r1, vidz1509
     LD r1, r0, VV_dibuja_y
+    LD r2, r0, VV_CUE
+    JZ r2, vidz1512
+    LD r2, r0, VV_NR
+    JMP vidz1513
+vidz1512:
     LD r2, r0, VV_NB
+vidz1513:
     SLT r1, r2
-    JZ r1, vidz1077
+    JZ r1, vidz1511
     LD r1, r0, VV_dibuja_y
     ADDI r1, 1
     ST r1, r0, VV_boton_b
     CALL vid_boton
-vidz1077:
+vidz1511:
     LI r1, 36
     ST r1, r0, VV_hasta_col_x
     CALL vid_hasta_col
@@ -20104,27 +24003,36 @@ vidz1077:
     ST r1, r0, VV_habilidad_k
     CALL vid_habilidad
     CALL vid_baja
-vidz1076:
+vidz1510:
     LD r1, r0, VV_dibuja_y
     ADDI r1, 1
     ST r1, r0, VV_dibuja_y
-    JMP vidz1074
-vidz1075:
+    JMP vidz1508
+vidz1509:
 ; COL = 8;
     LI r1, 8
     ST r1, r0, VV_COL
-; if (AFU) TX("Enter: terminar"); else TX("Enter: terminar | para molestarlo: b botones  c cargador  p pared  n casa | + -");
+; if (AFU) TX("Enter: terminar"); else if (CUE) TX("Enter: terminar | molestarlo: b botones c cargador p pared n casa f piso | + -");
     LD r1, r0, VV_AFU
-    JZ r1, vidz1078
-    LI r1, vidt63
+    JZ r1, vidz1514
+    LI r1, vidt76
     ST r1, r0, VV_tx_p
     CALL vid_tx
-    JMP vidz1079
-vidz1078:
-    LI r1, vidt64
+    JMP vidz1515
+vidz1514:
+    LD r1, r0, VV_CUE
+    JZ r1, vidz1516
+    LI r1, vidt77
     ST r1, r0, VV_tx_p
     CALL vid_tx
-vidz1079:
+    JMP vidz1517
+vidz1516:
+; else TX("Enter: terminar | para molestarlo: b botones  c cargador  p pared  n casa | + -");
+    LI r1, vidt78
+    ST r1, r0, VV_tx_p
+    CALL vid_tx
+vidz1517:
+vidz1515:
 ; baja();
     CALL vid_baja
     POP lr
@@ -20138,11 +24046,11 @@ vid_num_de:
     LD r1, r1, 0
     ST r1, r0, VV_num_de_n
 ; while (i < n) {
-vidz1081:
+vidz1519:
     LD r1, r0, VV_num_de_i
     LD r2, r0, VV_num_de_n
     SLT r1, r2
-    JZ r1, vidz1082
+    JZ r1, vidz1520
 ; c = MEM[K_TKB + i];
     LI r1, TKB
     LD r2, r0, VV_num_de_i
@@ -20151,34 +24059,34 @@ vidz1081:
     ST r1, r0, VV_num_de_c
 ; if (c < '0' || c > '9') { i++; continue; }
     SLTI r1, 48
-    JNZ r1, vidz1084
+    JNZ r1, vidz1522
     LD r1, r0, VV_num_de_c
     SLTI r1, 58
-    JNZ r1, vidz1083
-vidz1084:
+    JNZ r1, vidz1521
+vidz1522:
     LD r1, r0, VV_num_de_i
     ADDI r1, 1
     ST r1, r0, VV_num_de_i
-    JMP vidz1081
-vidz1083:
+    JMP vidz1519
+vidz1521:
 ; v = 0;
     ST r0, r0, VV_num_de_v
 ; while (i < n) { c = MEM[K_TKB + i]; if (c < '0' || c > '9') break; v = v * 10 + c - '0'; i++; }
-vidz1085:
+vidz1523:
     LD r1, r0, VV_num_de_i
     LD r2, r0, VV_num_de_n
     SLT r1, r2
-    JZ r1, vidz1086
+    JZ r1, vidz1524
     LI r1, TKB
     LD r2, r0, VV_num_de_i
     ADD r1, r2
     LD r1, r1, 0
     ST r1, r0, VV_num_de_c
     SLTI r1, 48
-    JNZ r1, vidz1086
+    JNZ r1, vidz1524
     LD r1, r0, VV_num_de_c
     SLTI r1, 58
-    JZ r1, vidz1086
+    JZ r1, vidz1524
     LD r1, r0, VV_num_de_v
     MULI r1, 10
     LD r2, r0, VV_num_de_c
@@ -20188,20 +24096,20 @@ vidz1085:
     LD r1, r0, VV_num_de_i
     ADDI r1, 1
     ST r1, r0, VV_num_de_i
-    JMP vidz1085
-vidz1086:
+    JMP vidz1523
+vidz1524:
 ; if (k == 0) return v;
     LD r1, r0, VV_num_de_k
-    JNZ r1, vidz1088
+    JNZ r1, vidz1526
     LD r1, r0, VV_num_de_v
     RET
-vidz1088:
+vidz1526:
 ; k--;
     LD r1, r0, VV_num_de_k
     ADDI r1, -1
     ST r1, r0, VV_num_de_k
-    JMP vidz1081
-vidz1082:
+    JMP vidz1519
+vidz1520:
 ; return 99999;
     LIW r1, 99999
     RET
@@ -20213,50 +24121,95 @@ vid_ocho:
 ; if (linea() > 60) return 0;
     CALL tk_linea
     SLTI r1, 61
-    JNZ r1, vidz1090
+    JNZ r1, vidz1528
     LI r1, 0
     POP lr
     RET
-vidz1090:
+vidz1528:
 ; for (i = 0; i < 8; i++) if (num_de(i) == 99999) return 0;
     ST r0, r0, VV_ocho_i
-vidz1091:
+vidz1529:
     LD r1, r0, VV_ocho_i
     SLTI r1, 8
-    JZ r1, vidz1092
+    JZ r1, vidz1530
     LD r1, r0, VV_ocho_i
     ST r1, r0, VV_num_de_k
     CALL vid_num_de
     LIW r2, 99999
     SEQ r1, r2
-    JZ r1, vidz1094
+    JZ r1, vidz1532
     LI r1, 0
     POP lr
     RET
-vidz1094:
-vidz1093:
+vidz1532:
+vidz1531:
     LD r1, r0, VV_ocho_i
     ADDI r1, 1
     ST r1, r0, VV_ocho_i
-    JMP vidz1091
-vidz1092:
-; for (i = 0; i < 8; i++) S[i] = num_de(i);
+    JMP vidz1529
+vidz1530:
+; if (FMX) { for (i = 0; i < 8; i++) R[i] = num_de(i); R[2] = R[2] % 360; if (R[0] > 159) R[0] = 159; if (R[1] > 159) R[1] = 159; R[4] = R[4] & 15; R[6] = R[6] & 15; traduce(); return 1; }
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1533
     ST r0, r0, VV_ocho_i
-vidz1095:
+vidz1534:
     LD r1, r0, VV_ocho_i
     SLTI r1, 8
-    JZ r1, vidz1096
+    JZ r1, vidz1535
+    LD r1, r0, VV_ocho_i
+    ST r1, r0, VV_num_de_k
+    CALL vid_num_de
+    LD r2, r0, VV_ocho_i
+    ST r1, r2, VV_R
+vidz1536:
+    LD r1, r0, VV_ocho_i
+    ADDI r1, 1
+    ST r1, r0, VV_ocho_i
+    JMP vidz1534
+vidz1535:
+    LD r1, r0, VV_R+2
+    MODI r1, 360
+    ST r1, r0, VV_R+2
+    LD r1, r0, VV_R
+    SLTI r1, 160
+    JNZ r1, vidz1537
+    LI r1, 159
+    ST r1, r0, VV_R
+vidz1537:
+    LD r1, r0, VV_R+1
+    SLTI r1, 160
+    JNZ r1, vidz1538
+    LI r1, 159
+    ST r1, r0, VV_R+1
+vidz1538:
+    LD r1, r0, VV_R+4
+    ANDI r1, 15
+    ST r1, r0, VV_R+4
+    LD r1, r0, VV_R+6
+    ANDI r1, 15
+    ST r1, r0, VV_R+6
+    CALL vid_traduce
+    LI r1, 1
+    POP lr
+    RET
+vidz1533:
+; for (i = 0; i < 8; i++) S[i] = num_de(i);
+    ST r0, r0, VV_ocho_i
+vidz1539:
+    LD r1, r0, VV_ocho_i
+    SLTI r1, 8
+    JZ r1, vidz1540
     LD r1, r0, VV_ocho_i
     ST r1, r0, VV_num_de_k
     CALL vid_num_de
     LD r2, r0, VV_ocho_i
     ST r1, r2, VV_S
-vidz1097:
+vidz1541:
     LD r1, r0, VV_ocho_i
     ADDI r1, 1
     ST r1, r0, VV_ocho_i
-    JMP vidz1095
-vidz1096:
+    JMP vidz1539
+vidz1540:
 ; S[0] = S[0] & 15; S[1] = S[1] & 15; S[2] = S[2] & 3; S[4] = S[4] & 15; S[6] = S[6] & 15;
     LD r1, r0, VV_S
     ANDI r1, 15
@@ -20275,14 +24228,14 @@ vidz1096:
     ST r1, r0, VV_S+6
 ; if (S[3] == 0 || S[3] > 15) S[3] = 15;
     LD r1, r0, VV_S+3
-    JZ r1, vidz1099
+    JZ r1, vidz1543
     LD r1, r0, VV_S+3
     SLTI r1, 16
-    JNZ r1, vidz1098
-vidz1099:
+    JNZ r1, vidz1542
+vidz1543:
     LI r1, 15
     ST r1, r0, VV_S+3
-vidz1098:
+vidz1542:
 ; return 1;
     LI r1, 1
     POP lr
@@ -20291,48 +24244,67 @@ vidz1098:
 ; W afuera(W b) { DI("> "); dn(b); DI(" : "); return ocho(); }
 vid_afuera:
     PUSH lr
-    LI r1, vidt65
+    LI r1, vidt79
     CALL puts
     LD r1, r0, VV_afuera_b
     CALL putn
-    LI r1, vidt66
+    LI r1, vidt80
     CALL puts
     CALL vid_ocho
     POP lr
     RET
 
-; W cuenta() { W i, s = 7; SUMA = 0; for (i = K_VID_D0; i < K_VID_DG; i++) s = s * 31 + MEM[i]; return s; }
+; W afuera_f(W b, W f) { DI("> "); dn(b); DI(" "); dn(f); DI(" : "); return ocho(); }
+vid_afuera_f:
+    PUSH lr
+    LI r1, vidt79
+    CALL puts
+    LD r1, r0, VV_afuera_f_b
+    CALL putn
+    LI r1, vidt81
+    CALL puts
+    LD r1, r0, VV_afuera_f_f
+    CALL putn
+    LI r1, vidt80
+    CALL puts
+    CALL vid_ocho
+    POP lr
+    RET
+
+; W cuenta(W h) { W i, s = 7; SUMA = 0; for (i = K_VID_D0; i < h; i++) s = s * 31 + MEM[i]; return s; }
 vid_cuenta:
     LI r1, 7
     ST r1, r0, VV_cuenta_s
     ST r0, r0, VV_SUMA
     LI r1, VID_D0
     ST r1, r0, VV_cuenta_i
-vidz1102:
+vidz1547:
     LD r1, r0, VV_cuenta_i
-    LI r2, VID_DG
+    LD r2, r0, VV_cuenta_h
     SLT r1, r2
-    JZ r1, vidz1103
+    JZ r1, vidz1548
     LD r1, r0, VV_cuenta_s
     MULI r1, 31
     LD r2, r0, VV_cuenta_i
     LD r2, r2, 0
     ADD r1, r2
     ST r1, r0, VV_cuenta_s
-vidz1104:
+vidz1549:
     LD r1, r0, VV_cuenta_i
     ADDI r1, 1
     ST r1, r0, VV_cuenta_i
-    JMP vidz1102
-vidz1103:
+    JMP vidz1547
+vidz1548:
     LD r1, r0, VV_cuenta_s
     RET
 
-; void guarda() { MARCA = 0x56494431; SUMA = cuenta(); disco(2); }
+; void guarda() { MARCA = 0x56494432; SUMA = cuenta(K_VID_DG); disco(2); }
 vid_guarda:
     PUSH lr
-    LIW r1, 1447642161
+    LIW r1, 1447642162
     ST r1, r0, VV_MARCA
+    LI r1, VID_DG
+    ST r1, r0, VV_cuenta_h
     CALL vid_cuenta
     ST r1, r0, VV_SUMA
     LI r1, 2
@@ -20340,41 +24312,237 @@ vid_guarda:
     POP lr
     RET
 
-; W recuerda() { W s; disco(1); s = SUMA; if (MARCA != 0x56494431) return 0; if (cuenta() != s) return 0; SUMA = s; return 1; }
+; W recuerda() {             /* (lo de tk75 sirve: es el principio de lo de ahora) */
 vid_recuerda:
     PUSH lr
+; W s, h;
+; disco(1); s = SUMA; h = K_VID_DG;
     LI r1, 1
     CALL ve_disco
     LD r1, r0, VV_SUMA
     ST r1, r0, VV_recuerda_s
+    LI r1, VID_DG
+    ST r1, r0, VV_recuerda_h
+; if (MARCA == 0x56494431) h = K_VID_DN; else if (MARCA != 0x56494432) return 0;
     LD r1, r0, VV_MARCA
     LIW r2, 1447642161
     SEQ r1, r2
-    JNZ r1, vidz1107
+    JZ r1, vidz1552
+    LI r1, VID_DN
+    ST r1, r0, VV_recuerda_h
+    JMP vidz1553
+vidz1552:
+    LD r1, r0, VV_MARCA
+    LIW r2, 1447642162
+    SEQ r1, r2
+    JNZ r1, vidz1554
     LI r1, 0
     POP lr
     RET
-vidz1107:
+vidz1554:
+vidz1553:
+; if (cuenta(h) != s) return 0;
+    LD r1, r0, VV_recuerda_h
+    ST r1, r0, VV_cuenta_h
     CALL vid_cuenta
     LD r2, r0, VV_recuerda_s
     SEQ r1, r2
-    JNZ r1, vidz1108
+    JNZ r1, vidz1555
     LI r1, 0
     POP lr
     RET
-vidz1108:
-    LD r1, r0, VV_recuerda_s
-    ST r1, r0, VV_SUMA
+vidz1555:
+; while (h < K_VID_DG) { MEM[h] = 0; h++; }
+vidz1556:
+    LD r1, r0, VV_recuerda_h
+    LI r2, VID_DG
+    SLT r1, r2
+    JZ r1, vidz1557
+    LD r2, r0, VV_recuerda_h
+    ST r0, r2, 0
+    LD r1, r0, VV_recuerda_h
+    ADDI r1, 1
+    ST r1, r0, VV_recuerda_h
+    JMP vidz1556
+vidz1557:
+; return 1;
     LI r1, 1
+    POP lr
+    RET
+
+; void teclas() {            /* lo que tocan mientras vive */
+vid_teclas:
+    PUSH lr
+; W t = tecla();
+    LD r1, r0, KEY
+    ST r1, r0, VV_teclas_t
+; if (t == 10 || t == 'q') SALIR = 1;
+    SEQI r1, 10
+    JNZ r1, vidz1560
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 113
+    JZ r1, vidz1559
+vidz1560:
+    LI r1, 1
+    ST r1, r0, VV_SALIR
+vidz1559:
+; if (t == '+') VEL = VEL / 2;
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 43
+    JZ r1, vidz1561
+    LD r1, r0, VV_VEL
+    DIVI r1, 2
+    ST r1, r0, VV_VEL
+vidz1561:
+; if (t == '-') VEL = VEL < 1000 ? VEL * 2 + 10 : VEL;
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 45
+    JZ r1, vidz1562
+    LD r1, r0, VV_VEL
+    SLTI r1, 1000
+    JZ r1, vidz1563
+    LD r1, r0, VV_VEL
+    MULI r1, 2
+    ADDI r1, 10
+    JMP vidz1564
+vidz1563:
+    LD r1, r0, VV_VEL
+vidz1564:
+    ST r1, r0, VV_VEL
+vidz1562:
+; if (t) w_molesta(t);
+    LD r1, r0, VV_teclas_t
+    JZ r1, vidz1565
+    ST r1, r0, VV_w_molesta_t
+    CALL vid_w_molesta
+vidz1565:
+; if (t == 'b') nota(5, 0, 0, 0); else if (t == 'c') nota(6, 0, 0, 0); else if (t == 'p') nota(7, 0, 0, 0); else if (t == 'f' && CUE) nota(9, 0, 0, 0);
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 98
+    JZ r1, vidz1566
+    LI r1, 5
+    ST r1, r0, VV_nota_n
+    ST r0, r0, VV_nota_b
+    ST r0, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+    JMP vidz1567
+vidz1566:
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 99
+    JZ r1, vidz1568
+    LI r1, 6
+    ST r1, r0, VV_nota_n
+    ST r0, r0, VV_nota_b
+    ST r0, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+    JMP vidz1569
+vidz1568:
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 112
+    JZ r1, vidz1570
+    LI r1, 7
+    ST r1, r0, VV_nota_n
+    ST r0, r0, VV_nota_b
+    ST r0, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+    JMP vidz1571
+vidz1570:
+    LD r1, r0, VV_teclas_t
+    SEQI r1, 102
+    JZ r1, vidz1572
+    LD r1, r0, VV_CUE
+    JZ r1, vidz1572
+    LI r1, 9
+    ST r1, r0, VV_nota_n
+    ST r0, r0, VV_nota_b
+    ST r0, r0, VV_nota_v
+    ST r0, r0, VV_nota_w
+    CALL vid_nota
+vidz1572:
+vidz1571:
+vidz1569:
+vidz1567:
+    POP lr
+    RET
+
+; void a_la_vista() { reloj(); if (AFU) return; if (!VMAX) { dibuja(); espera(VEL); } teclas(); }
+vid_a_la_vista:
+    PUSH lr
+    ST r0, r0, CLOCK
+    LD r1, r0, VV_AFU
+    JZ r1, vidz1574
+    POP lr
+    RET
+vidz1574:
+    LD r1, r0, VV_VMAX
+    JNZ r1, vidz1575
+    CALL vid_dibuja
+    LD r1, r0, VV_VEL
+    ST r1, r0, ESPERA
+vidz1575:
+    CALL vid_teclas
+    POP lr
+    RET
+
+; void vida_motores(W max) {
+vid_vida_motores:
+    PUSH lr
+; while (!SALIR) {
+vidz1577:
+    LD r1, r0, VV_SALIR
+    JNZ r1, vidz1578
+; reloj(); actua(decide());
+    ST r0, r0, CLOCK
+    CALL vid_decide
+    ST r1, r0, VV_actua_b
+    CALL vid_actua
+; if (S[7] != A0[7] && !AFU) guarda();
+    LD r1, r0, VV_S+7
+    LD r2, r0, VV_A0+7
+    SEQ r1, r2
+    JNZ r1, vidz1579
+    LD r1, r0, VV_AFU
+    JNZ r1, vidz1579
+    CALL vid_guarda
+vidz1579:
+; if (max && NAC >= max) return;
+    LD r1, r0, VV_vida_motores_max
+    JZ r1, vidz1580
+    LD r1, r0, VV_NAC
+    LD r2, r0, VV_vida_motores_max
+    SLT r1, r2
+    JNZ r1, vidz1580
+    POP lr
+    RET
+vidz1580:
+    JMP vidz1577
+vidz1578:
     POP lr
     RET
 
 ; void vida(W max) {
 vid_vida:
     PUSH lr
-; W b, i, t;
-; while (1) {
-vidz1110:
+; W b, i;
+; VMAX = max;
+    LD r1, r0, VV_vida_max
+    ST r1, r0, VV_VMAX
+; if (CUE) { vida_motores(max); return; }
+    LD r1, r0, VV_CUE
+    JZ r1, vidz1582
+    LD r1, r0, VV_vida_max
+    ST r1, r0, VV_vida_motores_max
+    CALL vid_vida_motores
+    POP lr
+    RET
+vidz1582:
+; while (!SALIR) {
+vidz1583:
+    LD r1, r0, VV_SALIR
+    JNZ r1, vidz1584
 ; reloj();
     ST r0, r0, CLOCK
 ; b = decide();
@@ -20382,49 +24550,49 @@ vidz1110:
     ST r1, r0, VV_vida_b
 ; if (!max && !AFU) { dibuja(); espera(VEL); }
     LD r1, r0, VV_vida_max
-    JNZ r1, vidz1112
+    JNZ r1, vidz1585
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1112
+    JNZ r1, vidz1585
     CALL vid_dibuja
     LD r1, r0, VV_VEL
     ST r1, r0, ESPERA
-vidz1112:
+vidz1585:
 ; for (i = 0; i < 8; i++) A0[i] = S[i];
     ST r0, r0, VV_vida_i
-vidz1113:
+vidz1586:
     LD r1, r0, VV_vida_i
     SLTI r1, 8
-    JZ r1, vidz1114
+    JZ r1, vidz1587
     LD r1, r0, VV_vida_i
     LD r1, r1, VV_S
     LD r2, r0, VV_vida_i
     ST r1, r2, VV_A0
-vidz1115:
+vidz1588:
     LD r1, r0, VV_vida_i
     ADDI r1, 1
     ST r1, r0, VV_vida_i
-    JMP vidz1113
-vidz1114:
+    JMP vidz1586
+vidz1587:
 ; NAC++;
     LD r1, r0, VV_NAC
     ADDI r1, 1
     ST r1, r0, VV_NAC
 ; if (AFU) { if (!afuera(b)) return; } else w_hace(b);
     LD r1, r0, VV_AFU
-    JZ r1, vidz1116
+    JZ r1, vidz1589
     LD r1, r0, VV_vida_b
     ST r1, r0, VV_afuera_b
     CALL vid_afuera
-    JNZ r1, vidz1117
+    JNZ r1, vidz1590
     POP lr
     RET
-vidz1117:
-    JMP vidz1118
-vidz1116:
+vidz1590:
+    JMP vidz1591
+vidz1589:
     LD r1, r0, VV_vida_b
     ST r1, r0, VV_w_hace_b
     CALL vid_w_hace
-vidz1118:
+vidz1591:
 ; siguio(entiende(b));
     LD r1, r0, VV_vida_b
     ST r1, r0, VV_entiende_b
@@ -20435,102 +24603,26 @@ vidz1118:
     LD r1, r0, VV_S+7
     LD r2, r0, VV_A0+7
     SEQ r1, r2
-    JNZ r1, vidz1119
+    JNZ r1, vidz1592
     CALL vid_guarda
-vidz1119:
+vidz1592:
 ; if (AFU) continue;
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1110
-; t = tecla();
-    LD r1, r0, KEY
-    ST r1, r0, VV_vida_t
-; if (t == 10 || t == 'q') return;
-    SEQI r1, 10
-    JNZ r1, vidz1122
-    LD r1, r0, VV_vida_t
-    SEQI r1, 113
-    JZ r1, vidz1121
-vidz1122:
-    POP lr
-    RET
-vidz1121:
-; if (t == '+') VEL = VEL / 2;
-    LD r1, r0, VV_vida_t
-    SEQI r1, 43
-    JZ r1, vidz1123
-    LD r1, r0, VV_VEL
-    DIVI r1, 2
-    ST r1, r0, VV_VEL
-vidz1123:
-; if (t == '-') VEL = VEL < 1000 ? VEL * 2 + 10 : VEL;
-    LD r1, r0, VV_vida_t
-    SEQI r1, 45
-    JZ r1, vidz1124
-    LD r1, r0, VV_VEL
-    SLTI r1, 1000
-    JZ r1, vidz1125
-    LD r1, r0, VV_VEL
-    MULI r1, 2
-    ADDI r1, 10
-    JMP vidz1126
-vidz1125:
-    LD r1, r0, VV_VEL
-vidz1126:
-    ST r1, r0, VV_VEL
-vidz1124:
-; if (t) w_molesta(t);
-    LD r1, r0, VV_vida_t
-    JZ r1, vidz1127
-    ST r1, r0, VV_w_molesta_t
-    CALL vid_w_molesta
-vidz1127:
-; if (t == 'b') nota(5, 0, 0, 0); else if (t == 'c') nota(6, 0, 0, 0); else if (t == 'p') nota(7, 0, 0, 0);
-    LD r1, r0, VV_vida_t
-    SEQI r1, 98
-    JZ r1, vidz1128
-    LI r1, 5
-    ST r1, r0, VV_nota_n
-    ST r0, r0, VV_nota_b
-    ST r0, r0, VV_nota_v
-    ST r0, r0, VV_nota_w
-    CALL vid_nota
-    JMP vidz1129
-vidz1128:
-    LD r1, r0, VV_vida_t
-    SEQI r1, 99
-    JZ r1, vidz1130
-    LI r1, 6
-    ST r1, r0, VV_nota_n
-    ST r0, r0, VV_nota_b
-    ST r0, r0, VV_nota_v
-    ST r0, r0, VV_nota_w
-    CALL vid_nota
-    JMP vidz1131
-vidz1130:
-    LD r1, r0, VV_vida_t
-    SEQI r1, 112
-    JZ r1, vidz1132
-    LI r1, 7
-    ST r1, r0, VV_nota_n
-    ST r0, r0, VV_nota_b
-    ST r0, r0, VV_nota_v
-    ST r0, r0, VV_nota_w
-    CALL vid_nota
-vidz1132:
-vidz1131:
-vidz1129:
+    JNZ r1, vidz1583
+; teclas();
+    CALL vid_teclas
 ; if (max && NAC >= max) return;
     LD r1, r0, VV_vida_max
-    JZ r1, vidz1133
+    JZ r1, vidz1594
     LD r1, r0, VV_NAC
     LD r2, r0, VV_vida_max
     SLT r1, r2
-    JNZ r1, vidz1133
+    JNZ r1, vidz1594
     POP lr
     RET
-vidz1133:
-    JMP vidz1110
-vidz1111:
+vidz1594:
+    JMP vidz1583
+vidz1584:
     POP lr
     RET
 
@@ -20541,16 +24633,16 @@ vid_vida_empieza:
 ; borra(K_VID_DF);
     LI r1, VID_DF
     CALL ve_borra
-; DI("Soy un robot que vive solo: no se que hace cada uno de mis botones, ni que es cada cosa, ni que hay que hacer.\nMundo (un numero = uno inventado, con casas ; Enter = un cuerpo de verdad: me decis vos lo que siento): ");
-    LI r1, vidt67
+; DI("Soy un robot que vive solo: no se que hace cada uno de mis botones, ni que es cada cosa, ni que hay que hacer.\nMundo (un numero = uno inventado, con casas ; desde el 100, con motores ; Enter = un cuerpo de verdad: me decis vos lo que siento): ");
+    LI r1, vidt82
     CALL puts
 ; if (linea() > 60) return;
     CALL tk_linea
     SLTI r1, 61
-    JNZ r1, vidz1135
+    JNZ r1, vidz1596
     POP lr
     RET
-vidz1135:
+vidz1596:
 ; n = num_de(0); max = num_de(1); if (max == 99999) max = 0;
     ST r0, r0, VV_num_de_k
     CALL vid_num_de
@@ -20561,28 +24653,28 @@ vidz1135:
     ST r1, r0, VV_vida_empieza_max
     LIW r2, 99999
     SEQ r1, r2
-    JZ r1, vidz1136
+    JZ r1, vidz1597
     ST r0, r0, VV_vida_empieza_max
-vidz1136:
+vidz1597:
 ; if (n != 99999) {
     LD r1, r0, VV_vida_empieza_n
     LIW r2, 99999
     SEQ r1, r2
-    JNZ r1, vidz1137
+    JNZ r1, vidz1598
 ; if (recuerda() && MUN == n && !AFU) DI("(sigo donde quede)\n");
     CALL vid_recuerda
-    JZ r1, vidz1138
+    JZ r1, vidz1599
     LD r1, r0, VV_MUN
     LD r2, r0, VV_vida_empieza_n
     SEQ r1, r2
-    JZ r1, vidz1138
+    JZ r1, vidz1599
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1138
-    LI r1, vidt68
+    JNZ r1, vidz1599
+    LI r1, vidt83
     CALL puts
-    JMP vidz1139
-vidz1138:
-; else { borra(K_VID_DG); MUN = n; VEL = 120; AZ = 12345 + n; mente_ini(); w_nace(n); w_siente(); mira(); }
+    JMP vidz1600
+vidz1599:
+; else { borra(K_VID_DG); MUN = n; VEL = 120; AZ = 12345 + n; mente_ini(); w_nace(n); if (n > 99) { w_motores(n); w_toma(); } else w_siente(); mira(); }
     LI r1, VID_DG
     CALL ve_borra
     LD r1, r0, VV_vida_empieza_n
@@ -20596,11 +24688,21 @@ vidz1138:
     LD r1, r0, VV_vida_empieza_n
     ST r1, r0, VV_w_nace_n
     CALL vid_w_nace
+    LD r1, r0, VV_vida_empieza_n
+    SLTI r1, 100
+    JNZ r1, vidz1601
+    LD r1, r0, VV_vida_empieza_n
+    ST r1, r0, VV_w_motores_n
+    CALL vid_w_motores
+    CALL vid_w_toma
+    JMP vidz1602
+vidz1601:
     CALL vid_w_siente
+vidz1602:
     CALL vid_mira
-vidz1139:
-    JMP vidz1140
-vidz1137:
+vidz1600:
+    JMP vidz1603
+vidz1598:
 ; } else {
 ; AFU = 1; AZ = 12345; mente_ini();
     LI r1, 1
@@ -20609,93 +24711,137 @@ vidz1137:
     ST r1, r0, VV_AZ
     CALL vid_mente_ini
 ; DI("Cuantos botones tengo? (1 a 8): ");
-    LI r1, vidt69
+    LI r1, vidt84
     CALL puts
 ; if (linea() > 60) return;
     CALL tk_linea
     SLTI r1, 61
-    JNZ r1, vidz1141
+    JNZ r1, vidz1604
     POP lr
     RET
-vidz1141:
+vidz1604:
 ; NB = num_de(0); if (NB < 1 || NB > 8) return;
     ST r0, r0, VV_num_de_k
     CALL vid_num_de
     ST r1, r0, VV_NB
     SLTI r1, 1
-    JNZ r1, vidz1143
+    JNZ r1, vidz1606
     LD r1, r0, VV_NB
     SLTI r1, 9
-    JNZ r1, vidz1142
-vidz1143:
+    JNZ r1, vidz1605
+vidz1606:
     POP lr
     RET
-vidz1142:
-; DI("En cada vuelta digo que boton aprieto, y me contestas ocho numeros: x y rumbo(0 norte, 1 este, 2 sur, 3 oeste) distancia cosa bateria lleva casa ; Enter = terminar\nAhora: ");
-    LI r1, vidt70
+vidz1605:
+; DI("Hasta que fuerza? (Enter = son botones, sin fuerza): ");
+    LI r1, vidt85
     CALL puts
+; if (linea() > 60) return;
+    CALL tk_linea
+    SLTI r1, 61
+    JNZ r1, vidz1607
+    POP lr
+    RET
+vidz1607:
+; max = num_de(0); FMX = max == 99999 ? 0 : max; max = 0; NR = NB;
+    ST r0, r0, VV_num_de_k
+    CALL vid_num_de
+    ST r1, r0, VV_vida_empieza_max
+    LIW r2, 99999
+    SEQ r1, r2
+    JZ r1, vidz1608
+    LI r1, 0
+    JMP vidz1609
+vidz1608:
+    LD r1, r0, VV_vida_empieza_max
+vidz1609:
+    ST r1, r0, VV_FMX
+    ST r0, r0, VV_vida_empieza_max
+    LD r1, r0, VV_NB
+    ST r1, r0, VV_NR
+; if (FMX) DI("Cada vez digo que boton aprieto y con cuanta fuerza, y me contestas: x y (centimetros: cada lugar mide 10) rumbo (grados: 0 norte, 90 este) distancia (cm) cosa bateria lleva casa ; Enter = terminar\nAhora: ");
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1610
+    LI r1, vidt86
+    CALL puts
+    JMP vidz1611
+vidz1610:
+; else DI("En cada vuelta digo que boton aprieto, y me contestas ocho numeros: x y rumbo(0 norte, 1 este, 2 sur, 3 oeste) distancia cosa bateria lleva casa ; Enter = terminar\nAhora: ");
+    LI r1, vidt87
+    CALL puts
+vidz1611:
 ; if (!ocho()) return;
     CALL vid_ocho
-    JNZ r1, vidz1144
+    JNZ r1, vidz1612
     POP lr
     RET
-vidz1144:
+vidz1612:
 ; mira();
     CALL vid_mira
-vidz1140:
+vidz1603:
 ; simbolos();
     CALL vid_simbolos
 ; if (!max && !AFU) for (i = 0; i < 24; i++) sal(10);
     LD r1, r0, VV_vida_empieza_max
-    JNZ r1, vidz1145
+    JNZ r1, vidz1613
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1145
+    JNZ r1, vidz1613
     ST r0, r0, VV_vida_empieza_i
-vidz1146:
+vidz1614:
     LD r1, r0, VV_vida_empieza_i
     SLTI r1, 24
-    JZ r1, vidz1147
+    JZ r1, vidz1615
     LI r1, 10
     ST r1, r0, CON_OUT
-vidz1148:
+vidz1616:
     LD r1, r0, VV_vida_empieza_i
     ADDI r1, 1
     ST r1, r0, VV_vida_empieza_i
-    JMP vidz1146
-vidz1147:
-vidz1145:
+    JMP vidz1614
+vidz1615:
+vidz1613:
+; VMAX = max;
+    LD r1, r0, VV_vida_empieza_max
+    ST r1, r0, VV_VMAX
+; if (FMX && !CUE) nace_cuerpo();
+    LD r1, r0, VV_FMX
+    JZ r1, vidz1617
+    LD r1, r0, VV_CUE
+    JNZ r1, vidz1617
+    CALL vid_nace_cuerpo
+vidz1617:
 ; vida(max);
     LD r1, r0, VV_vida_empieza_max
     ST r1, r0, VV_vida_max
     CALL vid_vida
 ; if (!AFU) guarda();
     LD r1, r0, VV_AFU
-    JNZ r1, vidz1149
+    JNZ r1, vidz1618
     CALL vid_guarda
-vidz1149:
+vidz1618:
 ; for (i = 0; i < 24; i++) HL[i] = 0;
     ST r0, r0, VV_vida_empieza_i
-vidz1150:
+vidz1619:
     LD r1, r0, VV_vida_empieza_i
     SLTI r1, 24
-    JZ r1, vidz1151
+    JZ r1, vidz1620
     LD r2, r0, VV_vida_empieza_i
     ST r0, r2, VV_HL
-vidz1152:
+vidz1621:
     LD r1, r0, VV_vida_empieza_i
     ADDI r1, 1
     ST r1, r0, VV_vida_empieza_i
-    JMP vidz1150
-vidz1151:
+    JMP vidz1619
+vidz1620:
 ; if (max || AFU) sal(10);
     LD r1, r0, VV_vida_empieza_max
-    JNZ r1, vidz1154
+    JNZ r1, vidz1623
     LD r1, r0, VV_AFU
-    JZ r1, vidz1153
-vidz1154:
+    JZ r1, vidz1622
+vidz1623:
     LI r1, 10
     ST r1, r0, CON_OUT
-vidz1153:
+vidz1622:
 ; dibuja();
     CALL vid_dibuja
 ; sal(10);
@@ -20716,64 +24862,81 @@ vidt10: .str "viajar por "
 vidt11: .str "ver que pasa con el boton "
 vidt12: .str " y "
 vidt13: .str ", con "
-vidt14: .str "conocer el boton "
-vidt15: .str "ver que hay mas alla"
-vidt16: .str "repasar lo que sabe"
-vidt17: .str "probar cualquier cosa"
-vidt18: .str "gira a la derecha"
-vidt19: .str "gira a la izquierda"
-vidt20: .str "da media vuelta"
-vidt21: .str "mira para un lado fijo"
-vidt22: .str "a veces gira"
-vidt23: .str "avanza"
-vidt24: .str "retrocede"
-vidt25: .str "salta"
-vidt26: .str "mueve"
-vidt27: .str "agarra"
-vidt28: .str " o "
-vidt29: .str "suelta"
-vidt30: .str "usa cosas"
-vidt31: .str "usa lo que tiene adelante"
-vidt32: .str "no le encontro nada"
-vidt33: .str "no sabe"
-vidt34: .str "saltar "
-vidt35: .str " = "
-vidt36: .str "conseguir "
-vidt37: .str ", "
-vidt38: .str "ir a "
-vidt39: .str ", boton "
-vidt40: .str "  UN ROBOT QUE VIVE SOLO"
-vidt41: .str "   mundo "
-vidt42: .str "   casa "
-vidt43: .str "   botones apretados: "
-vidt44: .str "bateria "
-vidt45: .str "lleva   "
-vidt46: .str "quiere "
-vidt47: .str "  para eso: "
-vidt48: .str "lo que espera le sale "
-vidt49: .str " de cada 100 veces"
-vidt50: .str "se quedo sin bateria: "
-vidt51: .str "botones por casa:"
-vidt52: .str ": "
-vidt53: .str "el boton "
-vidt54: .str " ya no hace lo de antes: se dio cuenta, y lo aprende de nuevo"
-vidt55: .str "se quedo sin bateria: alguien lo cargo y le acomodo la casa"
-vidt56: .str "le salio algo nuevo: "
-vidt57: .str "paso a otra casa"
-vidt58: .str "(le cambiaste dos botones, y no lo sabe)"
-vidt59: .str "(le moviste el cargador, y no lo sabe)"
-vidt60: .str "(le pusiste una pared)"
-vidt61: .str "Lo que sabe de sus botones"
-vidt62: .str "Lo que sabe hacer"
-vidt63: .str "Enter: terminar"
-vidt64: .str "Enter: terminar | para molestarlo: b botones  c cargador  p pared  n casa | + -"
-vidt65: .str "> "
-vidt66: .str " : "
-vidt67: .str "Soy un robot que vive solo: no se que hace cada uno de mis botones, ni que es cada cosa, ni que hay que hacer.\nMundo (un numero = uno inventado, con casas ; Enter = un cuerpo de verdad: me decis vos lo que siento): "
-vidt68: .str "(sigo donde quede)\n"
-vidt69: .str "Cuantos botones tengo? (1 a 8): "
-vidt70: .str "En cada vuelta digo que boton aprieto, y me contestas ocho numeros: x y rumbo(0 norte, 1 este, 2 sur, 3 oeste) distancia cosa bateria lleva casa ; Enter = terminar\nAhora: "
-.tope 0xA600                    ; (VID_NS sectores)
+vidt14: .str "saber que mueve cada boton"
+vidt15: .str "conocer el boton "
+vidt16: .str "ver que hay mas alla"
+vidt17: .str "repasar lo que sabe"
+vidt18: .str "probar cualquier cosa"
+vidt19: .str "no sabe"
+vidt20: .str "avanza: con "
+vidt21: .str ", un lugar"
+vidt22: .str "gira a la "
+vidt23: .str "derecha"
+vidt24: .str "izquierda"
+vidt25: .str ": con "
+vidt26: .str ", 90"
+vidt27: .str "retrocede"
+vidt28: .str "gira a la derecha"
+vidt29: .str "gira a la izquierda"
+vidt30: .str "da media vuelta"
+vidt31: .str "mira para un lado fijo"
+vidt32: .str "a veces gira"
+vidt33: .str "avanza"
+vidt34: .str "salta"
+vidt35: .str "mueve"
+vidt36: .str "agarra"
+vidt37: .str " o "
+vidt38: .str "suelta"
+vidt39: .str "usa cosas"
+vidt40: .str "usa lo que tiene adelante"
+vidt41: .str "no le encontro nada"
+vidt42: .str "saltar "
+vidt43: .str " = "
+vidt44: .str "conseguir "
+vidt45: .str ", "
+vidt46: .str "ir a "
+vidt47: .str ", boton "
+vidt48: .str "  UN ROBOT QUE VIVE SOLO"
+vidt49: .str "   mundo "
+vidt50: .str "   casa "
+vidt51: .str "   botones apretados: "
+vidt52: .str "bateria "
+vidt53: .str "lleva   "
+vidt54: .str "aprieta "
+vidt55: .str " con fuerza "
+vidt56: .str "quiere "
+vidt57: .str "  para eso: "
+vidt58: .str "lo que espera le sale "
+vidt59: .str " de cada 100 veces"
+vidt60: .str "se quedo sin bateria: "
+vidt61: .str "botones por casa:"
+vidt62: .str ": "
+vidt63: .str "el boton "
+vidt64: .str " ya no hace lo de antes: se dio cuenta, y lo aprende de nuevo"
+vidt65: .str "se quedo sin bateria: alguien lo cargo y le acomodo la casa"
+vidt66: .str "le salio algo nuevo: "
+vidt67: .str "paso a otra casa"
+vidt68: .str "(le cambiaste dos botones, y no lo sabe)"
+vidt69: .str "(le moviste el cargador, y no lo sabe)"
+vidt70: .str "se dio cuenta: le cambiaron el boton "
+vidt71: .str " por el "
+vidt72: .str "(le cambiaste el piso, y no lo sabe)"
+vidt73: .str "(le pusiste una pared)"
+vidt74: .str "Lo que sabe de sus botones"
+vidt75: .str "Lo que sabe hacer"
+vidt76: .str "Enter: terminar"
+vidt77: .str "Enter: terminar | molestarlo: b botones c cargador p pared n casa f piso | + -"
+vidt78: .str "Enter: terminar | para molestarlo: b botones  c cargador  p pared  n casa | + -"
+vidt79: .str "> "
+vidt80: .str " : "
+vidt81: .str " "
+vidt82: .str "Soy un robot que vive solo: no se que hace cada uno de mis botones, ni que es cada cosa, ni que hay que hacer.\nMundo (un numero = uno inventado, con casas ; desde el 100, con motores ; Enter = un cuerpo de verdad: me decis vos lo que siento): "
+vidt83: .str "(sigo donde quede)\n"
+vidt84: .str "Cuantos botones tengo? (1 a 8): "
+vidt85: .str "Hasta que fuerza? (Enter = son botones, sin fuerza): "
+vidt86: .str "Cada vez digo que boton aprieto y con cuanta fuerza, y me contestas: x y (centimetros: cada lugar mide 10) rumbo (grados: 0 norte, 90 este) distancia (cm) cosa bateria lleva casa ; Enter = terminar\nAhora: "
+vidt87: .str "En cada vuelta digo que boton aprieto, y me contestas ocho numeros: x y rumbo(0 norte, 1 este, 2 sur, 3 oeste) distancia cosa bateria lleva casa ; Enter = terminar\nAhora: "
+.tope 0xB300                    ; (VID_NS sectores)
 .fin_seccion
 .seccion LIS, 0xD000, 0xD500     ; (LIS_SEC * 256)
 
