@@ -19,7 +19,7 @@ Primer paso para que el sistema reciba entradas reales. NO toca las versiones co
 - Regresión del hardware con la etapa 2 nueva: disco de acertijos y disco interactivo v6.2, salida y disco final idénticos a `maquina_c` (300 M pasos).
 - Ajustes por auditoría: el simulador vacía `stdout` antes de esperar (un prompt sin salto de línea se ve) y convierte 13 en 10; en VGA el código 8 (Backspace) retrocede el cursor, así que el kernel puede borrar con `8, 32, 8`. El kernel debe ignorar códigos >= 128 y quedarse con 8, 10, 32..126.
 - Espera bloqueante: con tope de 2000 pasos (simulador) y de 3000 pasos (hardware en QEMU) el eco esperó varios segundos las teclas y terminó bien.
-- NO probado todavía en PC real.
+- Probado en una PC real, con tk75 (2027-01-01).
 
 ## Probar
 En QEMU con ventana (para teclear): `qemu-system-i386 -drive file=arranque_eco_teclado.img,format=raw -m 32`
@@ -38,7 +38,7 @@ El simulador cambia el modo de la terminal solo cuando el programa pide una tecl
 - Para qué: que el modo teclado pueda seguir practicando con un problema pendiente sin tener que reiniciar la PC. El límite sigue protegiendo de un programa colgado: si no escribe en CLOCK, se corta igual que antes.
 - `hw.c` y `maquina.c`: un caso más cada uno. Los programas que no escriben en 0xFF30 (v3 a v6.2, eco y el modo teclado hasta tk62) se comportan igual: antes esa escritura se ignoraba.
 - El simulador informa y corta con la cuenta desde la última vez que se puso en cero.
-- Probado en el simulador y en QEMU con BIOS. NO probado todavía en PC real.
+- Probado en el simulador y en QEMU con BIOS. Probado en una PC real, con tk75 (2027-01-01).
 
 ## La máquina, dos veces más rápida (tk65, 2026-12-27)
 `hw.c` y `maquina.c` ejecutan lo mismo que antes, instrucción por instrucción y paso por paso, en menos de la mitad del tiempo.
@@ -47,13 +47,18 @@ El simulador cambia el modo de la terminal solo cuando el programa pide una tecl
 - Lo que se escribe en `r0` va a un registro de más (`r[16]`) que nadie lee: `r0` sigue siendo siempre 0.
 - La tabla ocupa 0,8 MB arriba del primer megabyte (`.bss`, donde ya estaba la memoria de la máquina).
 - Medido: una búsqueda larga, 18,3 → 8,1 segundos en el simulador; `hw.c`, compilado como programa de 32 bits, 21,1 → 10,7.
-- El contrato no cambia: mismos dispositivos, mismo límite de pasos (`MAXP`), mismos mensajes. NO probado todavía en PC real.
+- El contrato no cambia: mismos dispositivos, mismo límite de pasos (`MAXP`), mismos mensajes. Probado en una PC real, con tk75 (2027-01-01).
 
 ## La pantalla y la espera (tk75, 2027-01-01)
 Para que el modo `vida` se pueda mirar. Cambia `hw.c` (y el simulador, `../sistema_teclado/maquina.c`):
 - Consola (0xFF10): escribir **12** vuelve arriba a la izquierda sin borrar; **16 a 31** cambian el color de lo que sigue (16 + 0 negro, 1 rojo, 2 verde, 3 amarillo, 4 azul, 5 violeta, 6 celeste, 7 normal; 8 a 15, los mismos más claros).
 - **0xFF32 (ESPERA)**: escribir espera esas milésimas de segundo, hasta 10000. En la PC las cuenta con el reloj de la placa (canal 0 del 8254, leído, sin interrupciones).
 - Se dibujan también █ ░ · ▲ ► ▼ ◄.
-- Los programas de antes no usan ninguno de esos valores: hacen lo mismo. NO probado todavía en PC real.
+- Los programas de antes no usan ninguno de esos valores: hacen lo mismo. Probado en una PC real, con tk75 (2027-01-01).
 
 **Actualizar un pendrive sin borrar lo aprendido** (ahora también está la vida del robot, en los sectores 300 a 316 de la máquina): los dos pedazos son `count=320`, y `skip=472 seek=472 count=192`.
+
+## La rayita que parpadea, y la PC real (tk76, 2027-01-01)
+- **tk75 anduvo en una PC real** (2027-01-01, desde un pendrive, con INT 13h): las 26 comprobaciones, aprender y recordar después de apagar, y `vida` en colores, con las pantallas iguales a las del simulador.
+- El cursor de la BIOS quedaba quieto arriba de una letra. Ahora `hw.c` lo maneja (registros 0x0A, 0x0B, 0x0E y 0x0F del 6845): se ve donde va la próxima letra mientras espera que escriban, y se esconde cuando se dibuja desde arriba (12 en la consola).
+- La vida del robot ocupa ahora los sectores 300 a 317. Para actualizar un pendrive sirven los mismos dos pedazos: `count=320`, y `skip=472 seek=472 count=192`.

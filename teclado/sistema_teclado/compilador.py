@@ -6,7 +6,8 @@ Traduce un C chico (vida.c) al ensamblador de la maquina.  El mismo archivo se p
 
 Uso:  python3 compilador.py vida.c vida.asm BASE_DE_DATOS     (BASE_DE_DATOS: desde donde van las variables)
 
-Que entiende: todo son palabras sin signo de 32 bits.  W: variable que se guarda en el disco ; T: variable que no se guarda ; void.  Listas de tamano fijo, globales.
+Que entiende: todo son palabras sin signo de 32 bits.  W: variable que se guarda en el disco ; N: lo mismo, pero va despues de las W
+(lo nuevo: asi sirve lo que guardo una version anterior) ; T: variable que no se guarda ; void.  Listas de tamano fijo, globales.
 Funciones sin recursion (sus variables tienen lugar fijo), if, else, while, for, break, continue, return, y las cuentas de C.
 De afuera: MEM[] (toda la memoria), sal(c) escribe un caracter, tecla(), espera(ms), reloj(), TX("texto") (a la linea que se arma), DI("texto") (derecho),
 K_NOMBRE: un nombre del kernel ; y las EXTERNAS (del kernel; reciben en r1).
@@ -43,7 +44,7 @@ class Comp:
                     elif k == 4 and v in s.defs: v = int(s.defs[v], 0); z = "n"
                     s.t.append((z, v, ln))
             ln += m[0].count("\n"); i = m.end()
-        s.t.append(("f", "", ln)); s.p = 0; s.glob = {}; s.fun = {}; s.guar = []; s.temp = []; s.cod = []; s.txt = {}; s.n = 0; s.f = None; s.loc = {}; s.ult = 0; s.reg = {}
+        s.t.append(("f", "", ln)); s.p = 0; s.glob = {}; s.fun = {}; s.guar = []; s.nuev = []; s.temp = []; s.cod = []; s.txt = {}; s.n = 0; s.f = None; s.loc = {}; s.ult = 0; s.reg = {}
     # --- lectura
     def mira(s, *v): return s.t[s.p][0] == "o" and s.t[s.p][1] in v
     def come(s, v=None):
@@ -220,7 +221,7 @@ class Comp:
             while not s.si("}"): s.sent(br, co)
             return
         if s.si(";"): return
-        if v in ("W", "T") and k == "v":
+        if v in ("W", "T", "N") and k == "v":
             s.p += 1
             while True:
                 n = s.come(); s.local(n)
@@ -255,11 +256,15 @@ class Comp:
     def local(s, n): q = f"{s.f}_{n}"; s.loc[n] = q; (q in s.glob) or (s.glob.__setitem__(q, 1), s.temp.append(q))
     def todo(s):
         while s.t[s.p][0] != "f":
-            ti = s.come(); n = s.come()
+            ti = s.come()
+            if ti == "extern": s.come(); s.glob.setdefault(s.come(), 1); s.come(";"); continue      # (esta mas abajo)
+            n = s.come()
             if s.si("("):
                 s.loc = {}; s.f = n; P = []
                 while not s.si(")"): s.come("W"); x = s.come(); s.local(x); P.append(s.loc[x]); s.si(",")
-                s.fun[n] = P; ini = len(s.cod); s.cod.append(""); s.p -= 1; s.p += 1; s.comenta(); s.cod.append(f"vid_{n}:"); s.reg = {}; s.come("{"); a = len(s.cod)
+                s.fun[n] = P
+                if s.si(";"): s.loc = {}; continue                                                    # (solo el encabezado: esta mas abajo)
+                ini = len(s.cod); s.cod.append(""); s.p -= 1; s.p += 1; s.comenta(); s.cod.append(f"vid_{n}:"); s.reg = {}; s.come("{"); a = len(s.cod)
                 while not s.si("}"): s.sent(None, None)
                 L = s.cod[a:]; hay = any(x.strip().startswith("CALL") for x in L); fin = s.nueva()
                 while L and L[-1].strip() == "JMP @F": L.pop()
@@ -270,22 +275,40 @@ class Comp:
             while True:
                 k = 1
                 if s.si("["): k = s.expr()[1]; s.come("]")
-                s.glob[n] = k; (s.guar if ti == "W" else s.temp).append(n)
+                s.glob[n] = k; (s.guar if ti == "W" else s.nuev if ti == "N" else s.temp).append(n)
                 if not s.si(","): break
                 n = s.come()
             s.come(";")
     def texto(s, base):
         out = ["; ===== traducido de vida.c por compilador.py: no se toca a mano =====", "; --- lo que se guarda en el disco"]; d = base
         for n in s.guar: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
+        nu = d
+        for n in s.nuev: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
         g = d; out.append("; --- lo que no")
         for n in s.temp: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
-        out += [f".equ VID_D0, 0x{base:04X}", f".equ VID_DG, 0x{g:04X}", f".equ VID_DF, 0x{d:04X}"]
+        out += [f".equ VID_D0, 0x{base:04X}", f".equ VID_DN, 0x{nu:04X}", f".equ VID_DG, 0x{g:04X}", f".equ VID_DF, 0x{d:04X}"]
         C = []                                 # limpieza: saltos a la que sigue, y guardar y volver a leer lo mismo
         for x in s.cod:
             if C and x.endswith(":") and C[-1].strip() == f"JMP {x[:-1]}": C.pop()
             C.append(x)
-        out += C; out += [f'{l}: .str "' + t.replace("\n", "\\n") + '"' for t, l in s.txt.items()]
+        out += achica(C); out += [f'{l}: .str "' + t.replace("\n", "\\n") + '"' for t, l in s.txt.items()]
         return "\n".join(out) + "\n", g - base, d - base
+
+def achica(C):                                 # si una funcion solo llama a otras al final, va de un salto y no guarda lr ; y saca lo que nunca corre
+    F = [i for i, x in enumerate(C) if x.startswith("vid_") and x.endswith(":")] + [len(C)]; out = C[:F[0]]
+    for k in range(len(F) - 1):
+        L = C[F[k]:F[k + 1]]; I = [i for i in range(len(L)) if L[i].strip() and not L[i].strip().startswith(";")]
+        fin = [(a, b, c) for a, b, c in zip(I, I[1:], I[2:]) if L[a].strip().startswith("CALL ") and L[b].strip() == "POP lr" and L[c].strip() == "RET"]
+        if fin and len(fin) == sum(x.strip().startswith("CALL ") for x in L):
+            for a, b, c in fin: L[c] = "    JMP " + L[a].split()[1]; L[a] = ""
+            L = [x for x in L if x.strip() not in ("PUSH lr", "POP lr")]
+        muerto = 0
+        for x in L:
+            if x.endswith(":"): muerto = 0
+            if muerto and x.strip() and not x.strip().startswith(";"): continue
+            if x.strip().startswith(("JMP ", "RET")): muerto = 1
+            if x.strip() or (out and out[-1].strip()): out.append(x)
+    return out
 
 if __name__ == "__main__":
     c = Comp(open(sys.argv[1], encoding="utf-8").read()); c.todo(); t, g, d = c.texto(int(sys.argv[3], 0)); open(sys.argv[2], "w", encoding="utf-8").write(t)

@@ -2,6 +2,52 @@
 
 La más nueva, primero. Cómo se usa y qué límites tiene hoy: `README.md`. Lo que dice cada versión valía en ese momento.
 
+## tk76: el robot que vive solo, con motores (2027-01-01)
+Hasta ahora, en `vida`, un botón era un lugar justo o un cuarto de vuelta justo. Un robot de verdad no anda así: a cada motor se le da una **fuerza**, no arranca con poca, no da siempre lo mismo, y el piso cuenta. **Ahora el cuerpo puede ser así, y tampoco se lo explica nadie.** `./probar.sh vida 107` (del mundo 100 en adelante, con motores).
+
+```
+  UN ROBOT QUE VIVE SOLO   mundo 107   casa 1   botones apretados: 101
+...                                 aprieta 3 con fuerza 17
+                                    quiere ver que hay mas alla
+Lo que sabe de sus botones
+2 usa lo que tiene adelante
+3 avanza: con 17, un lugar
+4 gira a la izquierda: con 63, 90
+7 gira a la derecha: con 42, 90
+```
+
+- **Primero prueba sus botones**, unos 16, cada vez con más fuerza, hasta ver qué mueve cada uno. Siente centímetros y grados.
+- **Aprende cuánto da cada fuerza** mientras vive, y no en una práctica aparte: recuerda las últimas 12 de cada motor, y para lo que quiere busca entre las dos más cercanas. Con lo que le sale, corrige.
+- **La mente es la misma.** El cuerpo le da tres movimientos (un lugar adelante, derecha, izquierda) y se ocupa de que salgan: si quedó corrido para un costado, apunta en diagonal al medio; si se pasó, vuelve.
+- **Si le cambian el piso** (`f`), lo que recordaba se corre todo junto. **Si le cambian un motor de botón** (`b`), nota que no se mueve, lo busca en los otros, y se lleva lo que sabía de ese motor: le cuesta unas 7 acciones.
+- **Para un cuerpo de afuera**: `vida`, Enter, cuántos botones, hasta qué fuerza. Dice `> 3 17 : ` y espera `x y` (centímetros) `rumbo` (grados) `distancia` (centímetros) `cosa batería lleva casa`. Con Enter en la fuerza, los botones de antes.
+
+En mundos que el kernel no trae (banco BI, escrito antes; 7 clases, 40 vidas de cada una, 1500 acciones):
+
+| | casas que pasa | vidas sin pasar ninguna | se queda sin batería |
+|---|---|---|---|
+| avanza, y gira para los dos lados (`comun`) | 8,15 | 0 de 40 | 1,1 |
+| gira para un solo lado (`un_lado`) | 6,75 | 0 de 40 | 1,3 |
+| portales (`portal`) | 9,07 | 0 de 40 | 2,4 |
+| máquinas en cadena (con algo que no se ve) (`fabrica`) | 6,17 | 0 de 40 | 1,3 |
+| el motor falla 8 de cada 100 veces (`torpe`) | 6,00 | 0 de 40 | 1,7 |
+| de la acción 500 a la 900, el piso resbala (`piso`) | 7,92 | 0 de 40 | 1,1 |
+| el doble de error (`ruido`) | 7,58 | 0 de 40 | 1,1 |
+| **todas** | **7,38** | **0 de 280** | |
+| al azar | 0,03 | 273 de 280 | |
+
+Con botones justos, tk75 pasaba 7,21 en sus mundos.
+
+**La casa sin salida.** El usuario dejó tk75 andando en su PC y, a los 44.679 botones, lo encontró trabado en la casa 114: la llave que hacía falta estaba encerrada detrás de la puerta que abría. No era el robot: era el que arma las casas, que a veces mandaba un portal una pieza más allá, o lo ponía tapando un paso. Arreglado, y revisadas 126.630 casas: todas tienen solución (en tk75, 11 de 5.940 no tenían).
+
+**Las vidas largas.** Mirando eso apareció algo peor: cuando se le llenaba la memoria, lo primero que olvidaba era que los portales llevan a otro lado. Con 45.000 botones, en tk75 quedaban trabados 68 de 99, con 100,5 casas pasadas. Ahora, al llenarse, primero se va lo repetido: **174,8 casas, y 0 de 99 trabados**; con motores, 176,4, y 1 de 99.
+
+**La PC real.** tk75 anduvo en una PC de verdad (2027-01-01): las fotos de la pantalla son iguales a las del simulador. La rayita de la BIOS quedaba quieta arriba de una letra: ahora muestra dónde se escribe, y en `vida` se esconde (`hw.c`).
+
+Fuera de la parte de `vida` cambia una sola palabra del kernel (cuántos sectores carga), así que todo lo demás hace lo mismo. Con botones justos, `vida` da lo mismo que tk75 en las 320 vidas de su banco. La vida guardada por tk75 sigue. Para actualizar un pendrive, los mismos dos `dd` de tk75.
+
+`./probar.sh vida 107` y `motores`. Pendiente de prueba en PC real.
+
 ## tk75: un robot que vive solo (2027-01-01)
 Hasta ahora siempre había que traerle el problema. **Ahora hay un modo en el que nadie escribe nada**: se mira. Se entra escribiendo `vida`, o con `./probar.sh vida`.
 

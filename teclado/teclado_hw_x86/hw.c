@@ -25,6 +25,11 @@ static inline u16 inw(u16 p){ u16 v; __asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p
 /* ---------- consola: serie + VGA ---------- */
 static int vx, vy;
 static volatile u16 *const vga = (volatile u16 *)0xB8000;
+static void cursor(int ver){      /* tk76: la rayita que parpadea: donde va la proxima letra, mientras espera que escriban ; si no, escondida (la BIOS la dejaba quieta arriba de una letra) */
+    static int era=-2; int p=ver?vy*80+vx:-1; if(p==era) return; era=p;
+    outb(0x3D4,0x0A); outb(0x3D5,ver?0x0E:0x20); if(!ver) return;
+    outb(0x3D4,0x0B); outb(0x3D5,0x0F); outb(0x3D4,0x0E); outb(0x3D5,(u8)(p>>8)); outb(0x3D4,0x0F); outb(0x3D5,(u8)p);
+}
 static void vga_clear(void){ for(int i=0;i<80*25;i++) vga[i]=0x0720; vx=vy=0; }
 static void vga_scroll(void){ for(int i=0;i<80*24;i++) vga[i]=vga[i+80]; for(int i=80*24;i<80*25;i++) vga[i]=0x0720; vy=24; }
 static u8 cp437(u32 v){
@@ -41,7 +46,7 @@ static u8 cp437(u32 v){
 }
 static u16 color=0x0700;
 static void vga_put(u32 v){
-    if(v==12){ vx=vy=0; return; }           /* tk75: arriba a la izquierda */
+    if(v==12){ vx=vy=0; cursor(0); return; }           /* tk75: arriba a la izquierda */
     if(v>=16&&v<32){ static const u8 c[8]={0,4,2,6,1,5,3,7}; color=(u16)((c[v&7]|(v&8))<<8); return; }   /* color */
     if(v=='\n'){ vx=0; if(++vy>=25) vga_scroll(); return; }
     if(v=='\r') return;
@@ -84,6 +89,7 @@ static int bios_rw(int escribir, u32 lba, u32 nsec){
     return *(volatile u8*)0x7111;
 }
 static u32 tecla_bios(int esperar){ /* 0 = ninguna; Enter = 10; esperar=1 bloquea en la BIOS */
+    if(esperar) cursor(1);
     *(volatile u8*)0x7110 = esperar?0xFD:0xFE; *(volatile u8*)0x7112 = 0;
     (*(void(**)(void))0x7120)();
     u32 k=*(volatile u8*)0x7112; return k==13?10:k;
@@ -110,7 +116,7 @@ static void apagar(void){
 }
 
 __attribute__((section(".text.kmain"))) void kmain(void){
-    vga_clear();
+    vga_clear(); cursor(0);
     for(int i=0;i<17;i++) r[i]=0;
     for(int i=0;i<MEMSZ;i++) lista[i]=0;
     for(int i=0;i<SECTOR;i++) mem[i]=0;
