@@ -1,6 +1,6 @@
 # Modo teclado: le enseñás con ejemplos, y él arma el programa
 
-Versión tk73 (2026-12-31). Qué cambió en cada una, con sus mediciones: [`CHANGELOG.md`](CHANGELOG.md).
+Versión tk74 (2026-12-31). Qué cambió en cada una, con sus mediciones: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Probarlo
 
@@ -20,7 +20,7 @@ cp disco_teclado.img mi_memoria.img
 ./maquina_k mi_memoria.img
 ```
 
-Usá siempre el mismo archivo: ahí queda lo que aprende. Desde tk73 se escribe en el momento, así que con Ctrl-C no se pierde lo que ya dijo `[guardada]`. Para que olvide todo, volvé a copiar `disco_teclado.img`.
+Usá siempre el mismo archivo: ahí queda lo que aprende. Se escribe en el momento, así que con Ctrl-C no se pierde lo que ya dijo `[guardada]`. Para que olvide todo, volvé a copiar `disco_teclado.img`.
 
 ## Qué se le contesta a la primera pregunta
 
@@ -56,14 +56,16 @@ Encontre una regla:
 ## Qué encuentra
 
 - **Con 1 a 3 datos:** sumas y productos con constantes, polinomios, potencias, restos, máximos y mínimos, topes, porcentajes, tarifas por tramos, "si pasa de tanto", bucles (factorial, 1+2+...+x), y tablas que se repiten. Si no le alcanza, arma métodos propios.
-- **Con una lista:** qué se junta (suma, cuántos, mayor, menor, promedio, primero, último, producto), de cuáles (los que pasan de tanto, los pares, los que suben, los primeros...), dos cuentas juntas, y dos casos según una condición ("si el total pasa de 100, 10% menos").
+- **Con una lista:** qué se junta (suma, cuántos, mayor, menor, promedio, primero, último, producto), de cuáles (los que pasan de tanto, los pares, los que suben, los primeros...), dos cuentas juntas, dos casos según una condición ("si el total pasa de 100, 10% menos"), y 0 si da menos que 0. Cada cuenta puede llevar su número ("35 por día y 3 por kilómetro").
+- **Un robot:** cuánto avanza con cada fuerza (y cuánto tiempo, o con dos motores), aunque mida con error. Con una perilla, también si depende de lo que hizo antes: patina, lleva envión, se cansa, se le va la batería, arrastra.
 - **Lo que ya sabe es una pieza más:** reconoce una cuenta que ya aprendió aunque los datos vengan en otro orden, la usa adentro de otras, y si solo cambian los números le sale con menos ejemplos.
 - **Se da cuenta** si un ejemplo está mal escrito, si los números son medidas con error, y si algo cambió desde la última vez.
 
 ## Límites
 
 - Números de 0 a 59999, sin negativos. Hasta 20 ejemplos. Listas de hasta 15 números.
-- Los bucles cuentan hasta 15 (el verificador no acepta más): desde tk73 no pregunta más allá de ahí, y si se lo pedís, avisa que puede estar mal.
+- Los bucles cuentan hasta 15 (el verificador no acepta más): no pregunta más allá de ahí, y si se lo pedís, avisa que puede estar mal.
+- El robot recuerda 15 fuerzas desde que descansó; después tiene que descansar otra vez. Con fuerza y tiempo, o con dos motores, todavía no aprende lo que depende de lo que hizo antes.
 - Recuerda hasta 16 nombres. Lleno, avisa: hay que olvidar alguno.
 - **Con listas no le salen** el segundo más grande, cuántos distintos hay, tres casos o más, ni contestar con otra lista (ordenar, filtrar).
 - Una regla puede dar bien todo lo que se le preguntó y estar mal en otro lado. En las mediciones con listas pasó entre 0 y 3 de cada 100 veces. Se corrige con "no".

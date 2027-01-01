@@ -7,7 +7,7 @@ Un sistema que se arma sus propios programas. Le das unos ejemplos (o un cuerpo 
 
 Todo eso (arranque, búsqueda, verificador, memoria) está en ensamblador, adentro de la imagen de un disco, para una máquina virtual de 32 bits muy chica. El programa anfitrión solo le da teclado, pantalla y disco. La misma imagen arranca en una PC sin sistema operativo.
 
-## Estado actual: tk73 (2026-12-31)
+## Estado actual: tk74 (2026-12-31)
 
 La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado/sistema_teclado/README.md).
 
@@ -18,6 +18,7 @@ La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado
 | Lo mismo con dos casos ("si el total pasa de 100, 10% menos") | 190 de 200, 1 equivocada (tk73; tk72 hacía 5) |
 | Junta lo que sabe en cuentas más grandes (`total = alquiler + luz`) | 16 de 16 escritas; 13 de 14 armadas con ejemplos solos (tk68) |
 | Un robot aprende a moverse probando, aunque mida con error | 956 de 960 metas (tk70) |
+| Un robot que patina, lleva envión, se cansa o gasta la batería, aunque mida con error: se acuerda de lo que hizo | 534 de 560 metas a la primera, y llega a 558 (tk74; tk73 hacía 155) |
 | Un robot con dos motores, en un cuarto, y le cambian una rueda sin avisar | 2380 de 2400 metas (tk71) |
 
 - Se corrige usándolo: "no", y cuánto tenía que dar. Si algo cambió, se da cuenta y lo aprende de nuevo.
@@ -33,7 +34,7 @@ Hace falta `gcc` y `python3`.
 ```bash
 cd teclado/sistema_teclado
 ./probar.sh                      # la lista de demostraciones
-./probar.sh condicion            # una de ellas (la primera vez arma el simulador y el disco)
+./probar.sh recuerda             # una de ellas (la primera vez arma el simulador y el disco)
 
 cp disco_teclado.img mi_memoria.img
 ./maquina_k mi_memoria.img       # para usarlo: lo que aprende queda en ese archivo
