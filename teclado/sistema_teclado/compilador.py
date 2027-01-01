@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+COMPILADOR  (herramienta de construccion; NO participa cuando el sistema corre)
+Traduce un C chico (vida.c) al ensamblador de la maquina.  El mismo archivo se puede compilar con gcc, y asi se comprueba que la traduccion hace lo mismo.
+
+Uso:  python3 compilador.py vida.c vida.asm BASE_DE_DATOS     (BASE_DE_DATOS: desde donde van las variables)
+
+Que entiende: todo son palabras sin signo de 32 bits.  W: variable que se guarda en el disco ; T: variable que no se guarda ; void.  Listas de tamano fijo, globales.
+Funciones sin recursion (sus variables tienen lugar fijo), if, else, while, for, break, continue, return, y las cuentas de C.
+De afuera: MEM[] (toda la memoria), sal(c) escribe un caracter, tecla(), espera(ms), reloj(), TX("texto") (a la linea que se arma), DI("texto") (derecho),
+K_NOMBRE: un nombre del kernel ; y las EXTERNAS (del kernel; reciben en r1).
+"""
+import re, sys
+EXTERNAS = {"disco": "ve_disco", "linea": "tk_linea", "dn": "putn", "borra": "ve_borra"}
+TOK = re.compile(r'\s+|//[^\n]*|/\*.*?\*/|("(?:[^"\\]|\\.)*")|(\'(?:[^\'\\]|\\.)\')|(0[xX][0-9a-fA-F]+|\d+)|([A-Za-z_]\w*)|(<<=|>>=|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^]=|[-+*/%&|^~!<>=?:;,(){}\[\]])', re.S)
+PREC = {"*": 10, "/": 10, "%": 10, "+": 9, "-": 9, "<<": 8, ">>": 8, "<": 7, ">": 7, "<=": 7, ">=": 7, "==": 6, "!=": 6, "&": 5, "^": 4, "|": 3, "&&": 2, "||": 1}
+MASC = 0xFFFFFFFF
+NMAX = 9                                   # r1 a r9 para las cuentas
+
+class Comp:
+    def __init__(s, txt):
+        s.defs = {}; out = []; salta = [False]
+        for l in txt.split("\n"):
+            m = re.match(r"\s*#\s*(\w+)\s*(.*)", l)
+            if not m: out.append("" if salta[-1] else l); continue
+            d, r = m[1], re.sub(r"/\*.*?\*/", "", m[2]).split(); out.append("")
+            if d == "ifndef": salta.append(salta[-1] or r[0] in s.defs)
+            elif d == "ifdef": salta.append(salta[-1] or r[0] not in s.defs)
+            elif d == "else": salta[-1] = not salta[-1]
+            elif d == "endif": salta.pop()
+            elif d == "define" and not salta[-1]: s.defs[r[0]] = " ".join(r[1:])
+        s.lin = out; txt = "\n".join(out); s.t = []; i = 0; ln = 1
+        while i < len(txt):
+            m = TOK.match(txt, i)
+            if not m: raise SyntaxError(f"linea {ln}: {txt[i:i+20]!r}")
+            for k, z in ((1, "s"), (2, "n"), (3, "n"), (4, "v"), (5, "o")):
+                if m[k] is not None:
+                    v = m[k]
+                    if k == 2: v = ord(eval(v))
+                    elif k == 3: v = int(v, 0)
+                    elif k == 1: v = eval(v)
+                    elif k == 4 and v in s.defs: v = int(s.defs[v], 0); z = "n"
+                    s.t.append((z, v, ln))
+            ln += m[0].count("\n"); i = m.end()
+        s.t.append(("f", "", ln)); s.p = 0; s.glob = {}; s.fun = {}; s.guar = []; s.temp = []; s.cod = []; s.txt = {}; s.n = 0; s.f = None; s.loc = {}; s.ult = 0; s.reg = {}
+    # --- lectura
+    def mira(s, *v): return s.t[s.p][0] == "o" and s.t[s.p][1] in v
+    def come(s, v=None):
+        t = s.t[s.p]
+        if v is not None and t[1] != v: raise SyntaxError(f"linea {t[2]}: esperaba {v!r} y hay {t[1]!r}")
+        s.p += 1; return t[1]
+    def si(s, v):
+        if s.mira(v): s.p += 1; return True
+        return False
+    def prim(s):
+        k, v, ln = s.t[s.p]
+        if s.si("("): e = s.expr(); s.come(")"); return e
+        for o in ("-", "~", "!"):
+            if s.si(o):
+                e = s.prim()
+                if e[0] == "n": return ("n", {"-": -e[1], "~": ~e[1], "!": int(not e[1])}[o] & MASC)
+                return ("u", o, e)
+        s.p += 1
+        if k == "n": return ("n", v & MASC)
+        if k == "s": return ("s", v)
+        if k == "v" and v[:2] == "K_": return ("k", v[2:])
+        if k != "v": raise SyntaxError(f"linea {ln}: {v!r}")
+        if s.si("("):
+            a = []
+            while not s.mira(")"):
+                a.append(s.expr())
+                if not s.si(","): break
+            s.come(")"); return ("c", v, a)
+        if s.si("["): e = s.expr(); s.come("]"); return ("i", s.dire(v, ln), e)
+        return ("v", s.dire(v, ln))
+    def dire(s, v, ln):
+        if v in s.loc: return s.loc[v]
+        if v in s.glob or v == "MEM": return v
+        raise SyntaxError(f"linea {ln}: no conozco {v}")
+    def expr(s, mn=1):
+        a = s.prim()
+        while s.t[s.p][0] == "o" and s.t[s.p][1] in PREC and PREC[s.t[s.p][1]] >= mn:
+            o = s.come(); b = s.expr(PREC[o] + 1)
+            if a[0] == "n" and b[0] == "n":
+                x, y = a[1], b[1]
+                a = ("n", {"*": lambda: x * y, "/": lambda: x // y, "%": lambda: x % y, "+": lambda: x + y, "-": lambda: x - y, "<<": lambda: x << y, ">>": lambda: x >> y, "<": lambda: int(x < y), ">": lambda: int(x > y),
+                           "<=": lambda: int(x <= y), ">=": lambda: int(x >= y), "==": lambda: int(x == y), "!=": lambda: int(x != y), "&": lambda: x & y, "^": lambda: x ^ y, "|": lambda: x | y, "&&": lambda: int(bool(x and y)), "||": lambda: int(bool(x or y))}[o]() & MASC)
+            else:
+                if a[0] == "n" and o in ("+", "*", "&", "|", "^"): a, b = b, a
+                a = ("b", o, a, b)
+        if mn == 1 and s.si("?"): b = s.expr(); s.come(":"); c = s.expr(); a = ("?", a, b, c)
+        return a
+    # --- escritura
+    def e(s, x):
+        s.cod.append("    " + x)
+    def et(s, l): s.cod.append(l + ":"); s.reg = {}
+    def nueva(s): s.n += 1; return f"vidz{s.n}"
+    def llama(s, e): return e[0] == "c" or any(s.llama(x) for x in e[1:] if isinstance(x, tuple)) or (e[0] == "c")
+    def carga(s, t, n):                       # r[t] = variable n
+        if s.reg.get(t) == n: return
+        s.e(f"LD r{t}, r0, {s.nom(n)}"); s.reg[t] = n
+    def usa(s, t): s.reg.pop(t, None)
+    def nom(s, n): return "VV_" + n
+    def num(s, t, v):
+        s.usa(t); v &= MASC
+        s.e(f"LI r{t}, {v}" if v < 65536 else f"LIW r{t}, {v}")
+    def indice(s, arr, ix, t):                # deja en r[t] lo que hay que sumar ; -> texto de la base
+        base = "0" if arr == "MEM" else s.nom(arr)
+        if ix[0] == "n": return "r0", (f"{base}+{ix[1]}" if ix[1] else base)
+        if ix[0] == "b" and ix[1] == "+" and ix[3][0] == "n" and ix[3][1] < 32768: s.ev(ix[2], t); return f"r{t}", f"{base}+{ix[3][1]}"
+        if ix[0] == "b" and ix[1] == "-" and ix[3][0] == "n" and ix[3][1] < 32768: s.ev(ix[2], t); return f"r{t}", f"{base}-{ix[3][1]}"
+        s.ev(ix, t); return f"r{t}", base
+    def dos(s, a, b, t):                      # a en r[t], b en r[t+1]
+        if t >= NMAX: raise SyntaxError("cuenta demasiado larga")
+        if s.llama(b):
+            s.ev(a, t); s.e(f"PUSH r{t}"); s.ev(b, t); s.e(f"MOV r{t+1}, r{t}"); s.usa(t + 1); s.e(f"POP r{t}"); s.usa(t)
+        else: s.ev(a, t); s.ev(b, t + 1)
+    def cmp(s, e, t):                         # deja 0/1 en r[t] ; -> si esta al reves
+        o, a, b = e[1], e[2], e[3]
+        if b[0] == "n" and b[1] < 65535:
+            k = b[1]; s.ev(a, t); s.usa(t)
+            if o in ("==", "!="): s.e(f"SEQI r{t}, {k}"); return o == "!="
+            if o in ("<", ">="): s.e(f"SLTI r{t}, {k}"); return o == ">="
+            s.e(f"SLTI r{t}, {k+1}"); return o == ">"
+        if o in (">", "<="): s.dos(b, a, t); s.usa(t); s.e(f"SLT r{t}, r{t+1}"); return o == "<="
+        s.dos(a, b, t); s.usa(t); s.e(("SEQ" if o in ("==", "!=") else "SLT") + f" r{t}, r{t+1}"); return o in ("!=", ">=")
+    def ev(s, e, t):
+        k = e[0]
+        if k == "n": s.num(t, e[1])
+        elif k == "v": s.carga(t, e[1])
+        elif k == "k": s.usa(t); s.e(f"LI r{t}, {e[1]}")
+        elif k == "i": r, b = s.indice(e[1], e[2], t); s.usa(t); s.e(f"LD r{t}, {r}, {b}")
+        elif k == "u":
+            s.ev(e[2], t); s.usa(t)
+            if e[1] == "!": s.e(f"SEQI r{t}, 0")
+            elif e[1] == "~": s.e(f"LIW r{t+1}, 0xFFFFFFFF"); s.usa(t + 1); s.e(f"XOR r{t}, r{t+1}")
+            else: s.e(f"MOV r{t+1}, r{t}"); s.usa(t + 1); s.e(f"LI r{t}, 0"); s.e(f"SUB r{t}, r{t+1}")
+        elif k == "c": s.pide(e); (t != 1) and s.e(f"MOV r{t}, r1"); s.usa(t)
+        elif k == "?" or (k == "b" and e[1] in ("&&", "||")):
+            l, f = s.nueva(), s.nueva(); c, x, y = (e[1], e[2], e[3]) if k == "?" else (e, ("n", 1), ("n", 0))
+            s.salto(c, l, False, t); s.ev(x, t); s.e(f"JMP {f}"); s.et(l); s.ev(y, t); s.et(f)
+        elif e[1] in ("<", ">", "<=", ">=", "==", "!="):
+            if s.cmp(e, t): s.e(f"XORI r{t}, 1")
+        else:
+            o, a, b = e[1:]
+            if b[0] == "n":
+                v = b[1]; n = (-v) & MASC
+                if o == "-" and n < 65536 and n < 32768: o, v = "+", n
+                if o == "-" and v <= 32768: s.ev(a, t); s.usa(t); s.e(f"ADDI r{t}, -{v}"); return
+                if o == "+" and (v < 32768 or v > MASC - 32768): s.ev(a, t); s.usa(t); s.e(f"ADDI r{t}, {v if v < 32768 else v - MASC - 1}"); return
+                im = {"*": "MULI", "/": "DIVI", "%": "MODI", "&": "ANDI", "|": "ORI", "^": "XORI", "<<": "SHLI", ">>": "SHRI"}.get(o)
+                if im and v < 65536: s.ev(a, t); s.usa(t); s.e(f"{im} r{t}, {v}"); return
+            s.dos(a, b, t); s.usa(t)
+            s.e({"+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "&": "AND", "|": "OR", "^": "XOR", "<<": "SHL", ">>": "SHR"}[o] + f" r{t}, r{t+1}")
+    def salto(s, e, l, si, t=1):              # salta a l si (e != 0) == si ; r[t] en adelante estan libres
+        k = e[0]
+        if k == "n":
+            if bool(e[1]) == si: s.e(f"JMP {l}")
+            return
+        if k == "u" and e[1] == "!": return s.salto(e[2], l, not si, t)
+        if k == "b" and e[1] in ("&&", "||"):
+            if (e[1] == "&&") != si: s.salto(e[2], l, si, t); s.salto(e[3], l, si, t)
+            else: x = s.nueva(); s.salto(e[2], x, not si, t); s.salto(e[3], l, si, t); s.et(x)
+            return
+        if k == "b" and e[1] in ("==", "!=") and e[3] == ("n", 0): s.ev(e[2], t); s.e(("JNZ" if (e[1] == "!=") == si else "JZ") + f" r{t}, {l}"); return
+        if k == "b" and e[1] in ("<", ">", "<=", ">=", "==", "!="): inv = s.cmp(e, t); s.e(("JNZ" if si != inv else "JZ") + f" r{t}, {l}"); return
+        s.ev(e, t); s.e(("JNZ" if si else "JZ") + f" r{t}, {l}")
+    def pide(s, e):
+        f, a = e[1], e[2]
+        if f == "sal": s.ev(a[0], 1); s.e("ST r1, r0, CON_OUT"); return
+        if f == "tecla": s.e("LD r1, r0, KEY"); s.reg = {}; return
+        if f == "espera": s.ev(a[0], 1); s.e("ST r1, r0, ESPERA"); return
+        if f == "reloj": s.e("ST r0, r0, CLOCK"); return
+        if f in ("TX", "DI"):
+            x = a[0][1]
+            if x not in s.txt: s.txt[x] = f"vidt{len(s.txt)+1}"
+            s.e(f"LI r1, {s.txt[x]}")
+            if f == "TX": s.e("ST r1, r0, VV_tx_p")
+            s.e("CALL vid_tx" if f == "TX" else "CALL puts"); s.reg = {}; return
+        if f in EXTERNAS:
+            if a: s.ev(a[0], 1)
+            s.e(f"CALL {EXTERNAS[f]}"); s.reg = {}; return
+        if f not in s.fun: raise SyntaxError(f"no conozco la funcion {f}")
+        P = s.fun[f]
+        if len(P) != len(a): raise SyntaxError(f"{f}: {len(a)} argumentos")
+        if any(s.llama(x) for x in a[1:]):
+            for x in a: s.ev(x, 1); s.e("PUSH r1")
+            for q in reversed(P): s.e("POP r1"); s.usa(1); s.e(f"ST r1, r0, {s.nom(q)}")
+        else:
+            for x, q in zip(a, P): s.pon(q, x)
+        s.e(f"CALL vid_{f}"); s.reg = {}
+    def pon(s, n, e):                         # variable n = e
+        if e == ("n", 0): s.e(f"ST r0, r0, {s.nom(n)}")
+        else: s.ev(e, 1); s.e(f"ST r1, r0, {s.nom(n)}")
+        s.reg = {r: v for r, v in s.reg.items() if v != n}
+        if e != ("n", 0): s.reg[1] = n
+    OPS = {"+=": "+", "-=": "-", "*=": "*", "/=": "/", "%=": "%", "&=": "&", "|=": "|", "^=": "^", "<<=": "<<", ">>=": ">>"}
+    def asigna(s):                            # una asignacion, x++, o una llamada
+        e = s.prim(); o = s.t[s.p][1] if s.t[s.p][0] == "o" else None
+        if e[0] == "c" and o not in ("=",): s.pide(e); return
+        if o in ("++", "--"): s.come(); v = ("b", o[0], e, ("n", 1))
+        elif o == "=": s.come(); v = s.expr()
+        elif o in s.OPS: s.come(); v = ("b", s.OPS[o], e, s.expr())
+        else: raise SyntaxError(f"linea {s.t[s.p][2]}: {o!r}")
+        if e[0] == "v": s.pon(e[1], v); return
+        if e[0] != "i": raise SyntaxError(f"linea {s.t[s.p][2]}: no se puede asignar")
+        if s.llama(e[2]): s.ev(v, 1); s.e("PUSH r1"); r, b = s.indice(e[1], e[2], 2); s.e("POP r1"); s.usa(1)
+        else:
+            if v == ("n", 0): r, b = s.indice(e[1], e[2], 2); s.e(f"ST r0, {r}, {b}"); return
+            s.ev(v, 1); r, b = s.indice(e[1], e[2], 2)
+        s.e(f"ST r1, {r}, {b}")
+        if e[1] == "MEM": s.reg = {}
+    def comenta(s):
+        ln = s.t[s.p][2]
+        if ln != s.ult and ln <= len(s.lin): s.ult = ln; s.cod.append("; " + s.lin[ln - 1].strip())
+    def sent(s, br, co):
+        s.comenta(); k, v, ln = s.t[s.p]
+        if s.si("{"):
+            while not s.si("}"): s.sent(br, co)
+            return
+        if s.si(";"): return
+        if v in ("W", "T") and k == "v":
+            s.p += 1
+            while True:
+                n = s.come(); s.local(n)
+                if s.si("="): s.pon(s.loc[n], s.expr())
+                if not s.si(","): break
+            s.come(";"); return
+        if v == "if" and k == "v":
+            s.p += 1; s.come("("); c = s.expr(); s.come(")"); l = s.nueva()
+            if s.t[s.p][1] in ("break", "continue") and s.t[s.p + 1][1] == ";" and (s.t[s.p][1] == "break" and br or s.t[s.p][1] == "continue" and co):
+                d = br if s.t[s.p][1] == "break" else co
+                if s.t[s.p + 2][1] != "else": s.p += 2; s.salto(c, d, True); return
+            s.salto(c, l, False); s.sent(br, co)
+            if s.t[s.p][1] == "else" and s.t[s.p][0] == "v": s.p += 1; f = s.nueva(); s.e(f"JMP {f}"); s.et(l); s.sent(br, co); s.et(f)
+            else: s.et(l)
+            return
+        if v == "while" and k == "v":
+            s.p += 1; s.come("("); c = s.expr(); s.come(")"); a, f = s.nueva(), s.nueva(); s.et(a); s.salto(c, f, False); s.sent(f, a); s.e(f"JMP {a}"); s.et(f); return
+        if v == "for" and k == "v":
+            s.p += 1; s.come("(")
+            if not s.mira(";"): s.asigna()
+            s.come(";"); c = s.expr() if not s.mira(";") else ("n", 1); s.come(";"); q = s.p; d = 0
+            while not (s.mira(")") and d == 0): d += s.mira("("); d -= s.mira(")"); s.p += 1
+            fin = s.p; s.p += 1; a, f, g = s.nueva(), s.nueva(), s.nueva(); s.et(a); s.salto(c, f, False); s.sent(f, g); s.et(g); z = s.p; s.p = q
+            if q != fin: s.asigna()
+            s.p = z; s.e(f"JMP {a}"); s.et(f); return
+        if v in ("break", "continue") and k == "v": s.p += 1; s.come(";"); s.e(f"JMP {br if v == 'break' else co}"); return
+        if v == "return" and k == "v":
+            s.p += 1
+            if not s.mira(";"): s.ev(s.expr(), 1)
+            s.come(";"); s.e("JMP @F"); return
+        s.asigna(); s.come(";")
+    def local(s, n): q = f"{s.f}_{n}"; s.loc[n] = q; (q in s.glob) or (s.glob.__setitem__(q, 1), s.temp.append(q))
+    def todo(s):
+        while s.t[s.p][0] != "f":
+            ti = s.come(); n = s.come()
+            if s.si("("):
+                s.loc = {}; s.f = n; P = []
+                while not s.si(")"): s.come("W"); x = s.come(); s.local(x); P.append(s.loc[x]); s.si(",")
+                s.fun[n] = P; ini = len(s.cod); s.cod.append(""); s.p -= 1; s.p += 1; s.comenta(); s.cod.append(f"vid_{n}:"); s.reg = {}; s.come("{"); a = len(s.cod)
+                while not s.si("}"): s.sent(None, None)
+                L = s.cod[a:]; hay = any(x.strip().startswith("CALL") for x in L); fin = s.nueva()
+                while L and L[-1].strip() == "JMP @F": L.pop()
+                sal = ["    POP lr", "    RET"] if hay else ["    RET"]
+                R = ["    PUSH lr"] if hay else []
+                for x in L: R += sal if x.strip() == "JMP @F" else [x]
+                s.cod[a:] = R + sal; s.loc = {}; continue
+            while True:
+                k = 1
+                if s.si("["): k = s.expr()[1]; s.come("]")
+                s.glob[n] = k; (s.guar if ti == "W" else s.temp).append(n)
+                if not s.si(","): break
+                n = s.come()
+            s.come(";")
+    def texto(s, base):
+        out = ["; ===== traducido de vida.c por compilador.py: no se toca a mano =====", "; --- lo que se guarda en el disco"]; d = base
+        for n in s.guar: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
+        g = d; out.append("; --- lo que no")
+        for n in s.temp: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
+        out += [f".equ VID_D0, 0x{base:04X}", f".equ VID_DG, 0x{g:04X}", f".equ VID_DF, 0x{d:04X}"]
+        C = []                                 # limpieza: saltos a la que sigue, y guardar y volver a leer lo mismo
+        for x in s.cod:
+            if C and x.endswith(":") and C[-1].strip() == f"JMP {x[:-1]}": C.pop()
+            C.append(x)
+        out += C; out += [f'{l}: .str "' + t.replace("\n", "\\n") + '"' for t, l in s.txt.items()]
+        return "\n".join(out) + "\n", g - base, d - base
+
+if __name__ == "__main__":
+    c = Comp(open(sys.argv[1], encoding="utf-8").read()); c.todo(); t, g, d = c.texto(int(sys.argv[3], 0)); open(sys.argv[2], "w", encoding="utf-8").write(t)
+    n = sum(2 if re.match(r"\s+(PUSH|POP|LIW)", x) else 1 for x in t.split("\n") if x.startswith("    ")); print(f"{sys.argv[2]}: unas {n} palabras de programa ; se guardan {g}, en total {d} de variables ; {len(c.txt)} textos")

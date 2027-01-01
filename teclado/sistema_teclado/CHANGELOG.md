@@ -2,6 +2,68 @@
 
 La más nueva, primero. Cómo se usa y qué límites tiene hoy: `README.md`. Lo que dice cada versión valía en ese momento.
 
+## tk75: un robot que vive solo (2027-01-01)
+Hasta ahora siempre había que traerle el problema. **Ahora hay un modo en el que nadie escribe nada**: se mira. Se entra escribiendo `vida`, o con `./probar.sh vida`.
+
+```
+  UN ROBOT QUE VIVE SOLO   mundo 7   casa 4   botones apretados: 700
+████████████████████████████████    bateria ███████░░░░░░░ 51
+██· · · · · ██· · · ██· · · · ██    lleva   k
+██· · · · · + · · · ██· ▼ · · ██
+██· · · · · ██· · · ██· · · · ██    quiere ver que hay mas alla
+██· · · · · ██· · · ██· · · · ██      para eso: abrir +
+...
+Lo que sabe de sus botones          Lo que sabe hacer
+3 avanza                            cargarse = ir a C, boton 5
+5 usa cosas                         abrir + = conseguir k, ir a +, boton 5
+6 gira a la derecha                 hacer p = conseguir m, ir a M, boton 5
+```
+
+- **No sabe qué hace cada botón, ni qué es cada cosa, ni qué hay que hacer.** Recibe ocho números (dónde está, para dónde mira, a qué distancia tiene algo y qué es, la batería, qué lleva, en qué casa está) y aprieta botones.
+- **Saca las leyes**: de todo lo que le pasó, se queda con las reglas más cortas que lo explican ("este botón avanza si no hay nada adelante"; "este, delante de esto y llevando aquello, lo abre"). Cada cosa que espera la compara con lo que pasa.
+- **Elige qué hacer**: mirar lo que no vio, probar lo que todavía no entiende (primero las cosas y los botones que nunca hicieron nada), cargarse, o irse a otra casa cuando ya no queda nada que le interese.
+- **Lo que aprende sirve para lo que sigue, por su nombre**: para abrir necesita la llave, para la llave tiene que ir hasta ella, y si algo tapa el camino, primero lo saca. Son hasta 10 niveles, y se arman solos con lo que sabe.
+- **La primera vez se queda sin batería.** Ahí aprende qué es eso, y después se carga a tiempo.
+- **Se lo puede molestar** mientras vive: `b` le cambia dos botones, `c` le mueve el cargador, `p` le pone una pared, `n` lo lleva a otra casa. No se le avisa. Si un botón hace otra cosa, se da cuenta porque es más corto decir "cambió" que explicarlo con las leyes de antes.
+- **Sigue otro día** donde quedó (sectores 300 a 316 del disco, con suma de control).
+- **Sirve para otro cuerpo**: con Enter en vez de un número, dice `> 3 : ` y espera los ocho números. Del otro lado puede haber una persona, otro programa o un robot.
+
+Con mundos que el kernel no trae (otro arquitecto, otros cuerpos, otras reglas; banco BH, 8 clases, 40 de cada una, escrito antes), 1500 botones cada vida:
+
+| | casas que pasa | vidas sin pasar ninguna | botones para la 1ª casa | la 2ª | la 6ª | se queda sin batería |
+|---|---|---|---|---|---|---|
+| botones norte, sur, este y oeste (`grua`) | 9,4 | 0 de 40 | 103 | 120 | 160 | 1,0 |
+| avanza, retrocede, y gira para un solo lado (`tanque`) | 6,0 | 0 de 40 | 152 | 187 | 246 | 1,1 |
+| las cosas se usan chocándolas (`pisar`) | 6,8 | 0 de 40 | 131 | 180 | 228 | 1,0 |
+| máquinas en cadena (con algo que no se ve) (`fabrica`) | 5,0 | 0 de 40 | 165 | 413 | 190 | 1,4 |
+| portales (`portal`) | 8,3 | 0 de 40 | 155 | 183 | 176 | 2,4 |
+| agua que se salta (`salto`) | 11,8 | 0 de 40 | 90 | 121 | 125 | 1,0 |
+| los botones fallan 8 de cada 100 veces (`torpe`) | 5,1 | 0 de 40 | 170 | 267 | 230 | 1,6 |
+| le cambian dos botones, dos veces (`cambia`) | 5,3 | 0 de 40 | 120 | 188 | 223 | 2,6 |
+| **todas** | **7,21** | **0 de 320** | | | | |
+
+**La bola de nieve.** Otra IA señaló que lo que aprende no se acumulaba. Medido: encima de algo aprendido solo probaba 24 números que le habíamos dado a mano, y una regla con nombre no servía como paso si no se la probaba antes. Arregladas las dos: en series donde cada cosa se hace sobre la anterior, llegaban al sexto piso 4 de 16; ahora, 14 de 16 (`./probar.sh pisos`).
+
+**`vida.c` y `compilador.py`.** Esta parte está escrita en un C chico, y un compilador propio la pasa al ensamblador de la máquina. El mismo archivo se compila con `gcc`: las dos versiones hacen lo mismo, botón por botón, en 40 vidas.
+
+**La máquina cambió** (`maquina.c` y `hw.c`): escribir 12 en la consola vuelve arriba a la izquierda, 16 a 31 cambian el color, y 0xFF32 espera unas milésimas. Los programas de antes andan igual.
+
+**Ojo al actualizar un pendrive**: el segundo `dd` ahora lleva `count=192`, para no borrar la vida guardada:
+
+```
+sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 count=320
+sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 skip=472 seek=472 count=192
+```
+
+**Lo de antes, igual que en tk74:**
+- 101 archivos de resultados (cuentas, listas, robots con y sin error, con y sin memoria, misiones con nombre, 699 sesiones grabadas): letra por letra, salvo dos. Con 12 cosas aprendidas, las mismas 50 de 50, con 4,1 preguntas en vez de 4,0, y el doble de pasos (698 millones, un segundo): ahora lo que tiene nombre también sirve como paso, y lo prueba. Y en una de 10 cosas que cambiaron, hizo falta una corrección más.
+- `probar.sh`: los 45 casos de antes, idénticos.
+- QEMU con BIOS, 3 arranques sobre el mismo disco, con la pantalla igual a la del simulador: con tk74 aprende una cuenta; **actualicé el programa sin borrar lo aprendido** (los dos `dd`); con tk75 la sigue sabiendo, y vive 500 botones; otro día, sigue donde quedó. En vivo, los colores y la espera andan en la pantalla VGA.
+- El verificador no cambió. La vida usa 9 palabras de pila.
+- Con `TECLADO=0` da la misma imagen que v6.2, y con `MODO=1` la misma que v3.
+
+`./probar.sh vida`, `vidas` y `pisos`. Pendiente de prueba en PC real.
+
 ## tk74: un robot que se acuerda de lo que hizo, aunque mida con error (2026-12-31)
 Hasta ahora, para el robot una fuerza avanzaba siempre lo mismo. Un cuerpo de verdad no es así: si venía fuerte patina, lleva envión, se cansa, se le va la batería, o las primeras veces rinde menos. Y además nada sale justo. **Nadie se lo dice: lo descubre, y lo aprende.**
 

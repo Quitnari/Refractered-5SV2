@@ -7,12 +7,13 @@ Un sistema que se arma sus propios programas. Le das unos ejemplos (o un cuerpo 
 
 Todo eso (arranque, búsqueda, verificador, memoria) está en ensamblador, adentro de la imagen de un disco, para una máquina virtual de 32 bits muy chica. El programa anfitrión solo le da teclado, pantalla y disco. La misma imagen arranca en una PC sin sistema operativo.
 
-## Estado actual: tk74 (2026-12-31)
+## Estado actual: tk75 (2027-01-01)
 
 La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado/sistema_teclado/README.md).
 
 | qué hace | medido con tareas que no se usaron para ajustar nada |
 |---|---|
+| **Un robot que vive solo**: no sabe qué hace cada botón ni qué es cada cosa; lo descubre, se carga, abre puertas y pasa de casa en casa | 7,21 casas en 1500 botones, en mundos que no había visto; al azar, 0,03 (tk75) |
 | Aprende una cuenta de 1 a 3 datos con 5 ejemplos, y pregunta el resto | 29 de 30 tareas, unas 6 preguntas (tk67) |
 | Aprende una cuenta con una lista (total, promedio, horas extra...) | 140 de 150, ninguna equivocada; armadas al azar, 178 de 200 (tk72) |
 | Lo mismo con dos casos ("si el total pasa de 100, 10% menos") | 190 de 200, 1 equivocada (tk73; tk72 hacía 5) |
@@ -34,7 +35,8 @@ Hace falta `gcc` y `python3`.
 ```bash
 cd teclado/sistema_teclado
 ./probar.sh                      # la lista de demostraciones
-./probar.sh recuerda             # una de ellas (la primera vez arma el simulador y el disco)
+./probar.sh vida                 # un robot que vive solo, para mirar (Enter termina)
+./probar.sh recuerda             # otra (la primera vez arma el simulador y el disco)
 
 cp disco_teclado.img mi_memoria.img
 ./maquina_k mi_memoria.img       # para usarlo: lo que aprende queda en ese archivo

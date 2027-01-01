@@ -4,6 +4,14 @@ La más nueva, primero. El detalle y las mediciones de cada una, en `teclado/sis
 
 ## Modo teclado
 
+### tk75 (2027-01-01): un robot que vive solo
+- Un modo para mirar: `./probar.sh vida`. Nadie le dice qué hace cada botón, ni qué es cada cosa, ni qué hay que hacer. Prueba, saca las leyes, se carga, abre puertas, arma herramientas, y cuando una casa ya no le interesa se va a otra.
+- En mundos que no había visto, 7,21 casas pasadas en 1500 botones, y en los 320 pasó por lo menos una. Apretando al azar: 0,03.
+- Se lo puede molestar (cambiarle botones, moverle el cargador, ponerle una pared): se da cuenta y lo aprende de nuevo. Sigue otro día donde quedó.
+- Lo que aprende con números ahora se acumula mejor: en series donde cada cosa se hace sobre la anterior, llegan al sexto piso 14 de 16 (antes, 4 de 16).
+
+Pendiente de prueba en PC real. Detalle en `teclado/sistema_teclado/CHANGELOG.md`.
+
 ### tk74 (2026-12-31): un robot que se acuerda de lo que hizo, aunque mida con error
 - Si lo que avanza depende de lo que hizo antes (patina, lleva envión, se cansa, se le va la batería, arranca en frío, arrastra), lo descubre solo y lo aprende, con unas 12 pruebas. Con cuerpos que no había visto, midiendo con error: 534 de 560 metas a la primera (tk73: 155 de 560).
 - También con números que no son redondos, y en otras escalas: una perilla hasta 255, y lo que avanza en milímetros.

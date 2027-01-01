@@ -8,14 +8,15 @@
  *   - Dispositivos (direcciones >= 0xFF00):
  *       0xFF00 DISK_CMD   (1 = leer sector, 2 = escribir sector)
  *       0xFF01 DISK_SEC   0xFF02 DISK_ADDR (DMA)
- *       0xFF10 CON_OUT    (escribir un carácter Unicode)
+ *       0xFF10 CON_OUT    (escribir un carácter Unicode ; 12 = vuelve arriba a la izquierda ; 16 a 31 = color: 16 + 0 negro, 1 rojo, 2 verde, 3 amarillo, 4 azul, 5 violeta, 6 celeste, 7 normal, y 8 a 15 los mismos más claros [tk75])
  *       0xFF20 POWER      (escribir = apagar)
+ *       0xFF32 ESPERA     (escribir = esperar esas milésimas de segundo, o hasta que toquen una tecla ; con --teclas no espera [tk75])
  *       0xFF30 CLOCK      (leer = instrucciones ejecutadas ; escribir = la cuenta vuelve a cero, y con ella el límite de pasos [tk63])
  *       0xFF40 KEY        (leer = siguiente tecla pulsada, o 0 si no hay; no bloquea. Enter = 10)
  *       0xFF41 KEY_WAIT   (leer = espera hasta que haya una tecla; cuenta como 1 instrucción; 0 solo si se cierra la entrada)
  *
  * Compilar:  gcc -O2 -o maquina maquina.c
- * Uso:       ./maquina disco.img [--max-pasos N]
+ * Uso:       ./maquina disco.img [--max-pasos N] [--teclas "texto": lee eso en vez del teclado] [--empezar "texto": lee eso primero, y después el teclado]
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +46,7 @@ static int term_cambiada = 0;
 static void term_restaurar(void) { if (term_cambiada) tcsetattr(0, TCSANOW, &term_orig); }
 static void term_senal(int sig) {      /* Ctrl-C / kill: atexit no corre, así que se restaura acá (tcsetattr es seguro en un manejador) */
     if (term_cambiada) tcsetattr(0, TCSANOW, &term_orig);
+    if (isatty(1) && write(1, "\x1b[0m\n", 5) < 0) { }     /* tk75: que no quede el color de la ultima letra */
     _exit(128 + sig);
 }
 static int term_listo = 0;
@@ -59,8 +61,10 @@ static void term_sin_eco(void) {     /* solo cuando el programa pide teclado: el
 }
 static const char *teclas = NULL;    /* --teclas "texto": entrada simulada (reproducible) */
 static size_t teclas_i = 0;
+static int sigue = 0;                /* --empezar "texto": cuando se termina, sigue el teclado */
 
 static uint32_t leer_tecla(int esperar) {   /* esperar=0: 0 si no hay; esperar=1: bloquea (0 solo si se cierra la entrada) */
+    if (teclas && sigue && !teclas[teclas_i]) teclas = NULL;
     if (teclas) return teclas[teclas_i] ? (uint32_t)(unsigned char)teclas[teclas_i++] : 0;
     if (!term_listo) term_sin_eco();
     if (esperar) fflush(stdout);        /* que el prompt sin salto de línea se vea antes de esperar */
@@ -108,8 +112,18 @@ static void disco_cmd(uint32_t cmd) {
     }
 }
 
+static void esperar_ms(uint32_t ms) {   /* tk75: para que se pueda mirar ; una tecla la corta (y queda para leer) */
+    if ((teclas && !sigue) || !isatty(1)) return;
+    if (!term_listo) term_sin_eco();
+    fflush(stdout);
+    struct pollfd p = { 0, POLLIN, 0 };
+    poll(&p, 1, ms < 10000 ? (int)ms : 10000);
+}
+
 static void putchar_utf8(uint32_t v) {
     if (v >= 0x110000) v = '?';
+    if (v == 12) { fputs("\x1b[H", stdout); return; }
+    if (v >= 16 && v < 32) { if (v == 23) fputs("\x1b[0m", stdout); else printf("\x1b[%um", v < 24 ? v + 14 : v + 66); return; }
     if (v < 0x80) putchar((int)v);
     else if (v < 0x800) { putchar(0xC0 | (v >> 6)); putchar(0x80 | (v & 0x3F)); }
     else if (v < 0x10000) { putchar(0xE0 | (v >> 12)); putchar(0x80 | ((v >> 6) & 0x3F)); putchar(0x80 | (v & 0x3F)); }
@@ -123,6 +137,7 @@ static void dev_escribir(uint32_t a, uint32_t v) {
         case 0xFF02: ddir = v & 0xFFFF; break;
         case 0xFF10: putchar_utf8(v); break;
         case 0xFF20: encendida = 0; break;
+        case 0xFF32: esperar_ms(v); break;
         default: break;
     }
 }
@@ -133,6 +148,7 @@ int main(int argc, char **argv) {
     for (int i = 2; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--max-pasos")) max_pasos = strtoull(argv[i + 1], NULL, 10);
         else if (!strcmp(argv[i], "--teclas")) teclas = argv[i + 1];
+        else if (!strcmp(argv[i], "--empezar")) { teclas = argv[i + 1]; sigue = 1; }
     ruta_disco = argv[1]; cargar(argv[1]);
 
     for (int i = 0; i < SECTOR; i++) mem[i] = (size_t)i < disco_n ? disco[i] : 0;

@@ -48,3 +48,12 @@ El simulador cambia el modo de la terminal solo cuando el programa pide una tecl
 - La tabla ocupa 0,8 MB arriba del primer megabyte (`.bss`, donde ya estaba la memoria de la máquina).
 - Medido: una búsqueda larga, 18,3 → 8,1 segundos en el simulador; `hw.c`, compilado como programa de 32 bits, 21,1 → 10,7.
 - El contrato no cambia: mismos dispositivos, mismo límite de pasos (`MAXP`), mismos mensajes. NO probado todavía en PC real.
+
+## La pantalla y la espera (tk75, 2027-01-01)
+Para que el modo `vida` se pueda mirar. Cambia `hw.c` (y el simulador, `../sistema_teclado/maquina.c`):
+- Consola (0xFF10): escribir **12** vuelve arriba a la izquierda sin borrar; **16 a 31** cambian el color de lo que sigue (16 + 0 negro, 1 rojo, 2 verde, 3 amarillo, 4 azul, 5 violeta, 6 celeste, 7 normal; 8 a 15, los mismos más claros).
+- **0xFF32 (ESPERA)**: escribir espera esas milésimas de segundo, hasta 10000. En la PC las cuenta con el reloj de la placa (canal 0 del 8254, leído, sin interrupciones).
+- Se dibujan también █ ░ · ▲ ► ▼ ◄.
+- Los programas de antes no usan ninguno de esos valores: hacen lo mismo. NO probado todavía en PC real.
+
+**Actualizar un pendrive sin borrar lo aprendido** (ahora también está la vida del robot, en los sectores 300 a 316 de la máquina): los dos pedazos son `count=320`, y `skip=472 seek=472 count=192`.

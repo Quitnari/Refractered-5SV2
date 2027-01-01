@@ -1,6 +1,6 @@
 # Modo teclado: le enseñás con ejemplos, y él arma el programa
 
-Versión tk74 (2026-12-31). Qué cambió en cada una, con sus mediciones: [`CHANGELOG.md`](CHANGELOG.md).
+Versión tk75 (2027-01-01). Qué cambió en cada una, con sus mediciones: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Probarlo
 
@@ -8,7 +8,8 @@ Hacen falta `gcc` y `python3`.
 
 ```bash
 ./probar.sh                 # la lista de demostraciones
-./probar.sh condicion       # una de ellas (la primera vez arma el simulador y el disco)
+./probar.sh vida            # un robot que vive solo, para mirar ; sigue donde quedó la última vez
+./probar.sh condicion       # otra (la primera vez arma el simulador y el disco)
 ```
 
 Para usarlo:
@@ -32,6 +33,7 @@ Usá siempre el mismo archivo: ahí queda lo que aprende. Se escribe en el momen
 | `total = alquiler + luz` | junta lo que sabe, con `+ - * /`, paréntesis y números; si le falta una parte, la pide |
 | `-alquiler` | lo olvida |
 | `robot` | mueve un cuerpo hasta donde le digan, y aprende solo cómo responde. Con un número, un mundo inventado; con Enter, el cuerpo lo ponés vos |
+| `vida` | un robot que vive solo, para mirar. Con un número, un mundo inventado; con Enter, el cuerpo lo ponés vos |
 | `0` | muestra lo que le salió practicando solo |
 
 Mientras aprende, pregunta: **Enter** = está bien; un número = lo que tenía que dar; **n** = no sé. Con cinco ejemplos alcanza: el resto lo pregunta él.
@@ -53,6 +55,16 @@ Encontre una regla:
 [guardada: compra]
 ```
 
+## Un robot que vive solo
+
+`./probar.sh vida` (o `vida` en la primera pregunta, y un número). Hace falta una ventana de 80 columnas por 25 renglones.
+
+Nadie le dice qué hace cada botón, qué es cada cosa ni qué hay que hacer. Arriba se ve la casa (en gris, lo que todavía no vio), lo que quiere, y para eso qué le hace falta. Abajo, lo que sabe de sus botones y lo que sabe hacer. `C` es el cargador, `S` la salida a otra casa, `+` una puerta, `k` una llave, `o` una roca, `p` un pico, `M` una máquina, `m` un mineral, `~` agua, `@` un portal. Él no lo sabe: para él son números.
+
+Mientras vive se lo puede molestar: `b` le cambia dos botones, `c` le mueve el cargador, `p` le pone una pared, `n` lo lleva a otra casa. `+` y `-` cambian la rapidez. Enter termina, y queda guardado.
+
+Con otro cuerpo (Enter en vez del número): dice qué botón aprieta y espera ocho números: `x y rumbo distancia cosa batería lleva casa`. Rumbo: 0 norte, 1 este, 2 sur, 3 oeste. Distancia y cosa: a cuántos lugares tiene algo adelante, y qué es (1 a 15; cada cosa con su número). Lleva: el número de lo que lleva, o 0. Casa: cambia cuando cambia el lugar. Hasta 8 botones, en un espacio de 16 por 16.
+
 ## Qué encuentra
 
 - **Con 1 a 3 datos:** sumas y productos con constantes, polinomios, potencias, restos, máximos y mínimos, topes, porcentajes, tarifas por tramos, "si pasa de tanto", bucles (factorial, 1+2+...+x), y tablas que se repiten. Si no le alcanza, arma métodos propios.
@@ -69,6 +81,7 @@ Encontre una regla:
 - Recuerda hasta 16 nombres. Lleno, avisa: hay que olvidar alguno.
 - **Con listas no le salen** el segundo más grande, cuántos distintos hay, tres casos o más, ni contestar con otra lista (ordenar, filtrar).
 - Una regla puede dar bien todo lo que se le preguntó y estar mal en otro lado. En las mediciones con listas pasó entre 0 y 3 de cada 100 veces. Se corrige con "no".
+- **El robot que vive solo** sabe de nacimiento dónde está, para dónde mira y a qué distancia tiene algo: lo que no sabe es qué hacen sus botones, qué es cada cosa ni qué conviene hacer. Las cosas no se mueven solas. Si algo depende de lo que no se ve (una máquina que a veces da una cosa y a veces otra), se puede trabar un rato; si no avanza, deja que se le acabe la batería, y le acomodan la casa.
 - En una PC real se probó hasta tk39. Lo demás, en el simulador y en QEMU.
 
 ## En una PC, con un pendrive
@@ -89,7 +102,7 @@ sudo dd if=arranque_teclado.img of=/dev/sdX bs=4M conv=fsync
 
 # para actualizar sin borrar lo que aprendió: los dos
 sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 count=320
-sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 skip=472 seek=472
+sudo dd if=arranque_teclado.img of=/dev/sdX bs=512 skip=472 seek=472 count=192
 sync
 ```
 
@@ -99,6 +112,8 @@ sync
 |---|---|
 | `kernel.asm` | todo el sistema |
 | `ensamblador.py` | lo pasa a una imagen de disco (`--mapa` muestra dónde queda cada cosa) |
+| `vida.c` | el robot que vive solo, en un C chico |
+| `compilador.py` | pasa `vida.c` al ensamblador de la máquina; el resultado ya está adentro de `kernel.asm` |
 | `maquina.c` | el simulador: la máquina de 32 bits, con teclado, pantalla y disco |
 | `probar.sh` | las demostraciones, con las respuestas ya escritas |
 | `banco_tareas_humanas.py` | 25 tareas: una persona simulada da 5 ejemplos, contesta lo que le preguntan, y prueba con datos que no se usaron. `python3 banco_tareas_humanas.py [semilla]` |
@@ -106,6 +121,6 @@ sync
 | `SHA256SUMS` | para controlar los archivos |
 
 - **Nada de lo que arma se ejecuta sin pasar por el verificador**: los módulos solo escriben en sus canales, saltan para adelante, y tienen a lo sumo un bucle con un tope demostrable. Al arrancar se prueba a sí mismo con 26 módulos, casi todos mal hechos a propósito.
-- **El disco**, en sectores de 256 palabras: 0 a 127, el programa; 128 a 203, lo que aprende (con suma de control); 204 en adelante, más programa, que se trae a memoria cuando hace falta.
+- **El disco**, en sectores de 256 palabras: 0 a 127, el programa; 128 a 203, lo que aprende (con suma de control); 204 a 270, más programa, que se trae a memoria cuando hace falta; 300 a 316, la vida del robot.
 - Con `TECLADO=0` (lo normal en v6.2) la imagen es idéntica byte a byte a la de v6.2, y con `MODO=1`, a la de v3.
 - La máquina corta a los 2.000 millones de instrucciones seguidas sin que el programa ponga el reloj en cero.
