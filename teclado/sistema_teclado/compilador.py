@@ -4,13 +4,14 @@
 COMPILADOR  (herramienta de construccion; NO participa cuando el sistema corre)
 Traduce un C chico (vida.c) al ensamblador de la maquina.  El mismo archivo se puede compilar con gcc, y asi se comprueba que la traduccion hace lo mismo.
 
-Uso:  python3 compilador.py vida.c vida.asm BASE_DE_DATOS     (BASE_DE_DATOS: desde donde van las variables)
+Uso:  python3 compilador.py vida.c vida.asm BASE_DE_DATOS [BASE_L]     (BASE_DE_DATOS: desde donde van las variables ; BASE_L: las de tipo L)
+      deja vida.asm (las variables, y la parte VID del programa) y vida_2.asm (la parte VI2: esta en otro lugar de la memoria)
 
 Que entiende: todo son palabras sin signo de 32 bits.  W: variable que se guarda en el disco ; N: lo mismo, pero va despues de las W
-(lo nuevo: asi sirve lo que guardo una version anterior) ; T: variable que no se guarda ; void.  Listas de tamano fijo, globales.
+(lo nuevo: asi sirve lo que guardo una version anterior) ; T: variable que no se guarda ; L: lo mismo, pero lejos (BASE_L) ; void.  Listas de tamano fijo, globales.
 Funciones sin recursion (sus variables tienen lugar fijo), if, else, while, for, break, continue, return, y las cuentas de C.
 De afuera: MEM[] (toda la memoria), sal(c) escribe un caracter, tecla(), espera(ms), reloj(), TX("texto") (a la linea que se arma), DI("texto") (derecho),
-K_NOMBRE: un nombre del kernel ; y las EXTERNAS (del kernel; reciben en r1).
+K_NOMBRE: un nombre del kernel ; #pragma parte VID o VI2: donde va el programa que sigue ; #pragma textos VI2: donde van los textos ; #pragma encima A B = C D: las listas C y D van en el lugar de A y B, que tienen que estar seguidas (controla que entren, y que ninguna funcion que use unas llame a otra que use las otras) ; y las EXTERNAS (del kernel; reciben en r1).
 """
 import re, sys
 EXTERNAS = {"disco": "ve_disco", "linea": "tk_linea", "dn": "putn", "borra": "ve_borra"}
@@ -21,8 +22,8 @@ NMAX = 9                                   # r1 a r9 para las cuentas
 
 class Comp:
     def __init__(s, txt):
-        s.defs = {}; out = []; salta = [False]
-        for l in txt.split("\n"):
+        s.defs = {}; out = []; salta = [False]; s.partes = [(0, "VID")]; s.textos = "VID"; s.encima = []; s.usan = {}; s.llaman = {}
+        for nl, l in enumerate(txt.split("\n"), 1):
             m = re.match(r"\s*#\s*(\w+)\s*(.*)", l)
             if not m: out.append("" if salta[-1] else l); continue
             d, r = m[1], re.sub(r"/\*.*?\*/", "", m[2]).split(); out.append("")
@@ -31,6 +32,10 @@ class Comp:
             elif d == "else": salta[-1] = not salta[-1]
             elif d == "endif": salta.pop()
             elif d == "define" and not salta[-1]: s.defs[r[0]] = " ".join(r[1:])
+            elif d == "pragma" and not salta[-1]:
+                if r[0] == "parte": s.partes.append((nl, r[1]))
+                elif r[0] == "textos": s.textos = r[1]
+                elif r[0] == "encima": k = r.index("="); s.encima.append((r[1:k], r[k + 1:]))
         s.lin = out; txt = "\n".join(out); s.t = []; i = 0; ln = 1
         while i < len(txt):
             m = TOK.match(txt, i)
@@ -44,7 +49,7 @@ class Comp:
                     elif k == 4 and v in s.defs: v = int(s.defs[v], 0); z = "n"
                     s.t.append((z, v, ln))
             ln += m[0].count("\n"); i = m.end()
-        s.t.append(("f", "", ln)); s.p = 0; s.glob = {}; s.fun = {}; s.guar = []; s.nuev = []; s.temp = []; s.cod = []; s.txt = {}; s.n = 0; s.f = None; s.loc = {}; s.ult = 0; s.reg = {}
+        s.t.append(("f", "", ln)); s.p = 0; s.glob = {}; s.fun = {}; s.guar = []; s.nuev = []; s.temp = []; s.lejo = []; s.cod = []; s.txt = {}; s.n = 0; s.f = None; s.loc = {}; s.ult = 0; s.reg = {}
     # --- lectura
     def mira(s, *v): return s.t[s.p][0] == "o" and s.t[s.p][1] in v
     def come(s, v=None):
@@ -72,12 +77,12 @@ class Comp:
             while not s.mira(")"):
                 a.append(s.expr())
                 if not s.si(","): break
-            s.come(")"); return ("c", v, a)
+            s.come(")"); s.llaman.setdefault(s.f, set()).add(v); return ("c", v, a)
         if s.si("["): e = s.expr(); s.come("]"); return ("i", s.dire(v, ln), e)
         return ("v", s.dire(v, ln))
     def dire(s, v, ln):
         if v in s.loc: return s.loc[v]
-        if v in s.glob or v == "MEM": return v
+        if v in s.glob or v == "MEM": s.usan.setdefault(s.f, set()).add(v); return v
         raise SyntaxError(f"linea {ln}: no conozco {v}")
     def expr(s, mn=1):
         a = s.prim()
@@ -221,7 +226,7 @@ class Comp:
             while not s.si("}"): s.sent(br, co)
             return
         if s.si(";"): return
-        if v in ("W", "T", "N") and k == "v":
+        if v in ("W", "T", "N", "L") and k == "v":
             s.p += 1
             while True:
                 n = s.come(); s.local(n)
@@ -264,7 +269,7 @@ class Comp:
                 while not s.si(")"): s.come("W"); x = s.come(); s.local(x); P.append(s.loc[x]); s.si(",")
                 s.fun[n] = P
                 if s.si(";"): s.loc = {}; continue                                                    # (solo el encabezado: esta mas abajo)
-                ini = len(s.cod); s.cod.append(""); s.p -= 1; s.p += 1; s.comenta(); s.cod.append(f"vid_{n}:"); s.reg = {}; s.come("{"); a = len(s.cod)
+                ini = len(s.cod); s.cod.append(""); s.p -= 1; s.p += 1; s.cod.append(";@@" + [p for l, p in s.partes if l < s.t[s.p][2]][-1]); s.comenta(); s.cod.append(f"vid_{n}:"); s.reg = {}; s.come("{"); a = len(s.cod)
                 while not s.si("}"): s.sent(None, None)
                 L = s.cod[a:]; hay = any(x.strip().startswith("CALL") for x in L); fin = s.nueva()
                 while L and L[-1].strip() == "JMP @F": L.pop()
@@ -275,27 +280,49 @@ class Comp:
             while True:
                 k = 1
                 if s.si("["): k = s.expr()[1]; s.come("]")
-                s.glob[n] = k; (s.guar if ti == "W" else s.nuev if ti == "N" else s.temp).append(n)
+                s.glob[n] = k; (s.guar if ti == "W" else s.nuev if ti == "N" else s.lejo if ti == "L" else s.temp).append(n)
                 if not s.si(","): break
                 n = s.come()
             s.come(";")
-    def texto(s, base):
+    def texto(s, base, lejos):
         out = ["; ===== traducido de vida.c por compilador.py: no se toca a mano =====", "; --- lo que se guarda en el disco"]; d = base
         for n in s.guar: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
         nu = d
         for n in s.nuev: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
         g = d; out.append("; --- lo que no")
-        for n in s.temp: out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
+        so = [b for a, v in s.encima for b in v]; en = {}
+        for n in s.temp:
+            if n not in so: en[n] = d; out.append(f".equ VV_{n}, 0x{d:04X}"); d += s.glob[n]
+        for a, v in s.encima:
+            q = en[a[0]]; fin = en[a[-1]] + s.glob[a[-1]]
+            if any(en[x] + s.glob[x] != en[y] for x, y in zip(a, a[1:])): raise SyntaxError(f"encima: {a} no estan seguidas")
+            for b in v: out.append(f".equ VV_{b}, 0x{q:04X}"); q += s.glob[b]
+            if q > fin: raise SyntaxError(f"encima: {v} ocupan {q - en[a[0]]} palabras, y en {a} hay {fin - en[a[0]]}")
+            for x, y in ((set(a), set(v)), (set(v), set(a))):
+                for f in s.fun:
+                    if not s.usan.get(f, set()) & x: continue
+                    va, ya = [f], set()
+                    while va:
+                        z = va.pop()
+                        if z in ya: continue
+                        ya.add(z); va += s.llaman.get(z, ())
+                        if s.usan.get(z, set()) & y: raise SyntaxError(f"encima: {f} usa {sorted(x)}, y llama a {z}, que usa {sorted(y)}")
+        s.le = lejos
+        for n in s.lejo: out.append(f".equ VV_{n}, 0x{s.le:04X}"); s.le += s.glob[n]
         out += [f".equ VID_D0, 0x{base:04X}", f".equ VID_DN, 0x{nu:04X}", f".equ VID_DG, 0x{g:04X}", f".equ VID_DF, 0x{d:04X}"]
         C = []                                 # limpieza: saltos a la que sigue, y guardar y volver a leer lo mismo
         for x in s.cod:
             if C and x.endswith(":") and C[-1].strip() == f"JMP {x[:-1]}": C.pop()
             C.append(x)
-        out += achica(C); out += [f'{l}: .str "' + t.replace("\n", "\\n") + '"' for t, l in s.txt.items()]
-        return "\n".join(out) + "\n", g - base, d - base
+        P = {"VID": out, "VI2": []}; q = "VID"
+        for x in achica(C):
+            if x.startswith(";@@"): q = x[3:]
+            else: P[q].append(x)
+        P[s.textos] += [f'{l}: .str "' + t.replace("\n", "\\n") + '"' for t, l in s.txt.items()]
+        return ["\n".join(P[q]) + "\n" for q in ("VID", "VI2")], g - base, d - base
 
 def achica(C):                                 # si una funcion solo llama a otras al final, va de un salto y no guarda lr ; y saca lo que nunca corre
-    F = [i for i, x in enumerate(C) if x.startswith("vid_") and x.endswith(":")] + [len(C)]; out = C[:F[0]]
+    F = [i for i, x in enumerate(C) if x.startswith(";@@")] + [len(C)]; out = C[:F[0]]      # (cada funcion empieza con la marca de su parte)
     for k in range(len(F) - 1):
         L = C[F[k]:F[k + 1]]; I = [i for i in range(len(L)) if L[i].strip() and not L[i].strip().startswith(";")]
         fin = [(a, b, c) for a, b, c in zip(I, I[1:], I[2:]) if L[a].strip().startswith("CALL ") and L[b].strip() == "POP lr" and L[c].strip() == "RET"]
@@ -311,5 +338,8 @@ def achica(C):                                 # si una funcion solo llama a otr
     return out
 
 if __name__ == "__main__":
-    c = Comp(open(sys.argv[1], encoding="utf-8").read()); c.todo(); t, g, d = c.texto(int(sys.argv[3], 0)); open(sys.argv[2], "w", encoding="utf-8").write(t)
-    n = sum(2 if re.match(r"\s+(PUSH|POP|LIW)", x) else 1 for x in t.split("\n") if x.startswith("    ")); print(f"{sys.argv[2]}: unas {n} palabras de programa ; se guardan {g}, en total {d} de variables ; {len(c.txt)} textos")
+    c = Comp(open(sys.argv[1], encoding="utf-8").read()); c.todo(); t, g, d = c.texto(int(sys.argv[3], 0), int(sys.argv[4], 0) if len(sys.argv) > 4 else 0)
+    for f, x in zip((sys.argv[2], sys.argv[2].replace(".asm", "_2.asm")), t):
+        open(f, "w", encoding="utf-8").write(x); n = sum(2 if re.match(r"\s+(PUSH|POP|LIW)", y) else 1 for y in x.split("\n") if y.startswith("    "))
+        print(f"{f}: unas {n} palabras de programa")
+    print(f"se guardan {g}, en total {d} palabras de variables, hasta 0x{int(sys.argv[3], 0) + d:04X} ; las de lejos, hasta 0x{c.le:04X}")

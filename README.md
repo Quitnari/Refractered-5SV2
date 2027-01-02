@@ -7,7 +7,7 @@ Un sistema que se arma sus propios programas. Le das unos ejemplos (o un cuerpo 
 
 Todo eso (arranque, búsqueda, verificador, memoria) está en ensamblador, adentro de la imagen de un disco, para una máquina virtual de 32 bits muy chica. El programa anfitrión solo le da teclado, pantalla y disco. La misma imagen arranca en una PC sin sistema operativo.
 
-## Estado actual: tk76 (2027-01-01)
+## Estado actual: tk77 (2027-01-01)
 
 La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado/sistema_teclado/README.md).
 
@@ -15,6 +15,7 @@ La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado
 |---|---|
 | **Un robot que vive solo**: no sabe qué hace cada botón ni qué es cada cosa; lo descubre, se carga, abre puertas y pasa de casa en casa | 7,21 casas en 1500 botones, en mundos que no había visto; al azar, 0,03 (tk75) |
 | **Lo mismo, con motores**: cada botón lleva una fuerza, nada sale justo, el piso cambia; descubre qué mueve cada uno y cuánto | 7,38 casas en 1500 acciones; al azar, 0,03 (tk76) |
+| **Lo mismo, sin decirle dónde está**: se ubica con lo que cree que anduvo y lo que ve, en el mapa que él mismo hace | 4,74 casas en 1500 acciones; al azar, 0,00 (tk77) |
 | Aprende una cuenta de 1 a 3 datos con 5 ejemplos, y pregunta el resto | 29 de 30 tareas, unas 6 preguntas (tk67) |
 | Aprende una cuenta con una lista (total, promedio, horas extra...) | 140 de 150, ninguna equivocada; armadas al azar, 178 de 200 (tk72) |
 | Lo mismo con dos casos ("si el total pasa de 100, 10% menos") | 190 de 200, 1 equivocada (tk73; tk72 hacía 5) |
@@ -25,7 +26,7 @@ La versión vigente es el **modo teclado**: [`teclado/sistema_teclado/`](teclado
 
 - Se corrige usándolo: "no", y cuánto tenía que dar. Si algo cambió, se da cuenta y lo aprende de nuevo.
 - Lo que no le sale queda pendiente: practica solo, y vuelve a probar cuando aprende algo nuevo.
-- **En una PC real se probó tk75** (2027-01-01): arranca del pendrive, aprende, recuerda después de apagar, y el robot vivió 44.679 botones seguidos. tk76, por ahora, en el simulador y en QEMU.
+- **En una PC real se probó tk76** (2027-01-01): arranca del pendrive, aprende, recuerda después de apagar, se actualiza sin olvidar, y el robot con motores vive igual que en el simulador. tk77, por ahora, en el simulador y en QEMU.
 
 Qué cambió en cada versión: [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -36,7 +37,7 @@ Hace falta `gcc` y `python3`.
 ```bash
 cd teclado/sistema_teclado
 ./probar.sh                      # la lista de demostraciones
-./probar.sh vida                 # un robot que vive solo, para mirar (Enter termina) ; ./probar.sh vida 107: con motores
+./probar.sh vida                 # un robot que vive solo, para mirar (Enter termina) ; ./probar.sh vida 107: con motores ; ./probar.sh vida 210: sin decirle dónde está
 ./probar.sh recuerda             # otra (la primera vez arma el simulador y el disco)
 
 cp disco_teclado.img mi_memoria.img

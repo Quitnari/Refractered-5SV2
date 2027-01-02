@@ -4,6 +4,14 @@ La más nueva, primero. El detalle y las mediciones de cada una, en `teclado/sis
 
 ## Modo teclado
 
+### tk77 (2027-01-01): nadie le dice dónde está
+- El robot que vive solo ya no necesita que le digan dónde está ni para dónde mira: lo calcula con lo que cree que anduvo, y lo corrige con lo que ve, en el mapa que él mismo hace. Para verlo: `./probar.sh vida 210`.
+- En mundos que no había visto, 4,74 casas pasadas en 1500 acciones, y 834 de 840 vidas pasaron por lo menos una. Apretando al azar: 0,00. Diciéndole dónde está: 7,62.
+- Si lo levantan y lo dejan en otro lado, se da cuenta y busca dónde está.
+- Con motores, ya casi no cree que le cambiaron un botón cuando no fue así.
+
+Detalle en `teclado/sistema_teclado/CHANGELOG.md`.
+
 ### tk76 (2027-01-01): el robot que vive solo, con motores
 - El cuerpo ya no tiene que ser perfecto: cada botón lleva una fuerza, no arranca con poca, no da siempre lo mismo, y el piso puede resbalar. Descubre qué mueve cada uno y cuánto, mientras vive. Para verlo: `./probar.sh vida 107`.
 - En mundos que no había visto, 7,38 casas pasadas en 1500 acciones, y en los 280 pasó por lo menos una. Apretando al azar: 0,03.

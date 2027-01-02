@@ -62,3 +62,8 @@ Para que el modo `vida` se pueda mirar. Cambia `hw.c` (y el simulador, `../siste
 - **tk75 anduvo en una PC real** (2027-01-01, desde un pendrive, con INT 13h): las 26 comprobaciones, aprender y recordar después de apagar, y `vida` en colores, con las pantallas iguales a las del simulador.
 - El cursor de la BIOS quedaba quieto arriba de una letra. Ahora `hw.c` lo maneja (registros 0x0A, 0x0B, 0x0E y 0x0F del 6845): se ve donde va la próxima letra mientras espera que escriban, y se esconde cuando se dibuja desde arriba (12 en la consola).
 - La vida del robot ocupa ahora los sectores 300 a 317. Para actualizar un pendrive sirven los mismos dos pedazos: `count=320`, y `skip=472 seek=472 count=192`.
+
+## Actualizar un pendrive: ahora son tres pedazos (tk77, 2027-01-01)
+- **tk76 anduvo en una PC real** (2027-01-01): actualizado con los dos pedazos, siguió todo lo aprendido, y `vida 107` muestra lo mismo que el simulador.
+- En tk77 el programa ocupa también los sectores 320 a 341 de la máquina, después de la vida del robot. Para actualizar sin borrar lo aprendido: `count=320` ; `skip=472 seek=472 count=192` ; `skip=704 seek=704 count=44`.
+- `hw.c` no cambia.
