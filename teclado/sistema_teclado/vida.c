@@ -22,7 +22,8 @@ W FB[9];
 W MUERE, NMU, NBI, NTO, NSA;   /* ya sabe lo que es quedarse sin bateria ; cuantas veces ; aciertos y total al predecir ; cuando aprendio algo por ultima vez */
 W DR[4], MK[16], PES[16];
 W E0, E1, E2;
-T LC[448], LE[1344], LU[448], LN[448];
+T LC[448], LE[1344], LU[448], LN[448];     /* (esto se usa solo al aprender, y DI, DE, CO solo al decidir: en la maquina van en el mismo lugar) */
+#pragma encima DI DE CO = LC LE LU LN
 T DI[1024], DE[1024], CO[1024], NCO;   /* recorrido en la imaginacion: distancia + 1 ; de donde viene << 4 | boton ; la cola */
 T PG[36], PM[576];                /* (PM: de a dos por palabra) */
 W NJ, NJB;                 /* la pose mas cercana desde la que un boton lo lleva a un lugar que no conoce (+ 1), y ese boton */
@@ -49,6 +50,22 @@ N OTM, OTN;                     /* el boton que hizo lo de otro, y que hizo */
 T NEG, CORTE, UB, UF, AVA, RPT;  /* boton de la mente -> de verdad ; la resta dio negativa ; paso algo (sin bateria, otra casa) ; */
 N NC[9];                   /* veces seguidas que no se movio */
 void a_la_vista();
+/* (tk77) nadie le dice donde esta: lugar.c (ahi, al final, estan las que se guardan) */
+extern N UBI;
+extern N CONF;
+extern N MALAS;
+extern N XMI;
+extern N YMI;
+extern N EA;
+extern N EG;
+extern N QC;
+extern N QH;
+T HX[3], M1, M2, GTO, NS, SG[10], SD[20], SC[10];     /* una vuelta mirando: donde creia que estaba al empezar ; lo que giro desde entonces, y a cuanto vio que */
+T AL;                      /* la alarma: cuantas cosas vio hace poco que no explica ninguno de sus granos */
+T REPE;                    /* veces seguidas que no cambio nada */
+T AV, AVN, GI, GIN;        /* lo que siente de si mismo: cuanto anduvo (AVN: para atras), cuanto giro (0 a 359, a la derecha ; GIN: si fue a la izquierda) */
+T RD, RC, DUDA;            /* lo que encontro un rayo: a cuanto, y que ; cuanto se separan los granos en el rumbo (en 1/8 de grado) */
+void mira_u();
 W afuera_f(W b, W f);
 N CUE;                     /* tk76: 1 = tiene motores: los botones 1 a 3 de la mente son un lugar adelante, derecha, izquierda (cuerpo.c) */
 W REI;                     /* lo apreto de nuevo, a ver */
@@ -157,6 +174,7 @@ void olvida(W b) {         /* ese boton ahora hace otra cosa: lo que sabia no va
 }
 void mira() {              /* lo que ve va al mapa: libre hasta lo que tiene adelante */
     W c = S[1] * 16 + S[0], d = DR[S[2] & 3], i;
+    if (UBI) { mira_u(); return; }
     if (MA[c] == 0) { MA[c] = 1; MO[c] = 1; NVI++; }
     MT[c] = NAC;
     for (i = 1; i <= S[3]; i++) {
@@ -188,7 +206,7 @@ W entiende(W b) {          /* compara con lo que esperaba, y aprende ; -> 1 si p
     W c0 = A0[1] * 16 + A0[0], c = S[1] * 16 + S[0], g, f, q, d, r, k, i, e, nada, otra, v, z, lej, tap, n0, nul;
     if (S[7] != A0[7]) { for (i = 0; i < 256; i++) { MA[i] = 0; MO[i] = 0; MT[i] = 0; MJ[i] = 0; } nota(4, 0, 0, 0); }
     if (A0[5] == 0) {      /* sin bateria nada anda, hasta que alguien lo levanta, lo carga y le acomoda la casa */
-        if (S[5]) { NMU++; MUERE = 1; NSB = NAC; nota(2, 0, 0, 0); for (i = 0; i < 256; i++) if (MO[i]) MA[i] = MO[i]; }
+        if (S[5]) { NMU++; MUERE = 1; NSB = NAC; nota(2, 0, 0, 0); for (i = 0; i < 256; i++) if (MO[i]) MA[i] = MO[i]; else if (UBI && MA[i] == 17) { MA[i] = 0; MT[i] = 0; } }
         mira(); return 0;
     }
     g = (S[2] - A0[2]) & 3; d = (c - c0) & 255; US[b]++; otra = S[7] != A0[7];
@@ -254,7 +272,7 @@ W entiende(W b) {          /* compara con lo que esperaba, y aprende ; -> 1 si p
             if (!T0[b]) T0[b] = NAC;
             v = 0;
             for (i = 0; i < NCX; i++) if ((CX[i] >> 11) == b && CU[i] >= T0[b]) v++;
-            z = v < 2 ? 9999 : cuesta(b, 0, T0[b]) + cuesta(b, T0[b], 0xFFFFFFFF) + 3;
+            z = v < 2 ? 9999 : cuesta(b, 0, T0[b]) + cuesta(b, T0[b], 0xFFFFFFFF) + 8;
             if (z < cuesta(b, 0, 0xFFFFFFFF)) {        /* es mas corto decir que cambio: lo de antes no vale */
                 v = 0;
                 for (i = 0; i < NCX; i++) if ((CX[i] >> 11) != b || CU[i] >= T0[b]) { CX[v] = CX[i]; CR[v] = CR[i]; CU[v] = CU[i]; v++; }
@@ -321,7 +339,7 @@ W tapa(W c) {              /* dejar algo en c, ¿corta el paso, o tapa algo? (al
     return n > 1;
 }
 void cerca() {             /* de todo lo que recorrio: lo mas cercano de cada cosa */
-    W i, p, c, d, n, v;
+    W i, p, c, d, n, v, k, m = 9999;
     for (i = 0; i < 18; i++) { NP[i] = 0; DN[i] = 999; }
     NF = 0; NO = 0;
     for (i = 0; i < NCO; i++) {
@@ -329,8 +347,9 @@ void cerca() {             /* de todo lo que recorrio: lo mas cercano de cada co
         if (DI[p] < DN[v]) { DN[v] = DI[p]; NP[v] = p + 1; }
         if (n == 1) {
             if (!NO && !tapa(c)) NO = p + 1;
-            if (!NF || DI[p] < DI[NF - 1]) { while (MA[c] == 1) c = (c + d) & 255; if (MA[c] == 0) NF = p + 1; }
-        } else if (n == 0 && (!NF || DI[p] < DI[NF - 1])) NF = p + 1;
+            if (DI[p] < m) { k = 0; while (MA[c] == 1 && k < 16) { c = (c + d) & 255; k++; } k = DI[p] + (UBI && k > 2 ? (k - 2) * 2 : 0); if (MA[c] == 0 && k < m) { NF = p + 1; m = k; } }      /* (de lejos, sin saber bien para donde mira, por ahi no lo ve) */
+        } else if (n == 0 && DI[p] < m) { NF = p + 1; m = DI[p]; }
+        else if (UBI && n && MJ[c] && DI[p] + 15 < m) { NF = p + 1; m = DI[p] + 15; }       /* (lo que vio de refilon: que lo mire bien) */
     }
 }
 W donde(W b, W v, W lug) {  /* la pose mas cercana desde la que ese boton (que puede girar antes) queda delante de v, o de ese lugar (+ 1) ; + 1 */
@@ -511,6 +530,8 @@ W repasa() {               /* no se le ocurre nada nuevo: vuelve a mirar lo que 
     if (v > 40 && c) { hasta(c - 1); if (PL) { PL--; PB = PA[PL]; return 1; } }
     MOT = 7; PL = 0; PI = 0; PB = azar(NB) + 1; return 1;
 }
+void seguro(W c);
+W sigue(W c, W d) { W k; for (k = 0; k < 16; k++) { c = (c + d) & 255; if (MA[c] != 1) break; } return c; }      /* desde ahi, para ese lado: lo primero que no esta libre */
 W decide() {               /* -> que boton apretar ahora */
     W b, c, i, u;
     if (S[5] == 0) { PL = 0; PB = 0; PI = 0; GA = 0; return 1; }
@@ -527,13 +548,18 @@ W decide() {               /* -> que boton apretar ahora */
         }
         c = resuelve(GB, GV, GW); MOT = GM;
         if (CUE && GV == 17 && c && NF) {          /* ¿cuantas veces quiso mirar ese lugar, y no pudo? (sus pasos pueden ser muy largos): que mire otra cosa */
-            b = DR[(NF - 1) & 3]; u = ((NF - 1 >> 2) + b) & 255; while (MA[u] == 1) u = (u + b) & 255;
-            if (MA[u] == 0) { MT[u]++; if (MT[u] > 8) MA[u] = 17; }
+            b = DR[(NF - 1) & 3]; u = sigue(NF - 1 >> 2, b);
+            if (MA[u] == 0 && !UBI) { MT[u]++; if (MT[u] > 8) MA[u] = 17; }
         }
         if (!c) { veta(GM, GB, GV, GW); GA = 0; PL = 0; PB = 0; continue; }
         if (!GT) GT = NAC + 4 * c + 30;
         if (hambre()) { MOT = 4; continue; }
-        if (MOT != 4) { resuelve(GB, GV, GW); if (GM == 2 && QN < 2) { GT = GT | 0x80000000; if (PL == 0) { GA = 0; veta(2, 0, 17, 16); } } }
+        if (MOT != 4) { resuelve(GB, GV, GW); if (GM == 2 && QN < 2) { GT = GT | 0x80000000; if (PL == 0) { GA = 0;
+            if (UBI && GV == 17 && NF) {      /* (ya esta mirando para ahi, y no lo ve: que mire apenas mas al costado) */
+                b = DR[(NF - 1) & 3]; u = sigue(NF - 1 >> 2, b);
+                if (MA[u] == 0) { MT[u] = MT[u] > 8 ? 2 : MT[u] + 2; if (MT[u] > 8) MA[u] = 17; } else if (MJ[u]) { MT[u] = MT[u] > 8 ? 2 : MT[u] + 2; if (MT[u] > 8) seguro(u); } return 0;
+            }
+            veta(2, 0, 17, 16); } } }
     }
     MOT = 7; PL = 0; PB = 0; QN = 0;
     return azar(NB) + 1;
@@ -543,7 +569,7 @@ void siguio(W bien) {
     W nada = S[0] == A0[0] && S[1] == A0[1] && S[2] == A0[2] && S[3] == A0[3] && S[4] == A0[4] && S[6] == A0[6] && S[7] == A0[7] && S[5] <= A0[5];
     if (S[7] != A0[7] || NVI != NV0) { NSB = NAC; NV0 = NVI; }
     if (ETA && nada && !REI) { if (GA) veta(GM, GB, GV, GW); GA = 0; }
-    ETA = 0;
+    ETA = 0; REPE = nada ? REPE + 1 : 0;
     if (!bien) { PL = 0; PI = 0; PB = 0; }
 }
 /* ===== un mundo inventado: casas, una atras de otra.  Nada de esto lo sabe el robot: el solo recibe los ocho numeros ===== */
@@ -675,6 +701,7 @@ W seno(W g) {              /* de 0 a 359 grados, por 1024 ; el signo en NEG */
     a = g / 10; NEG = n;
     return g == 90 ? 1024 : SEN[a] + (SEN[a + 1] - SEN[a]) * (g % 10) / 10;
 }
+void rayo(W x, W y, W a, W real);
 void w_centra() { PX = (WX & 15) * 640 + 320; PY = (WX >> 4) * 640 + 320; }
 void w_motores(W n) {      /* el cuerpo de un mundo con motores */
     W b, t;
@@ -682,18 +709,23 @@ void w_motores(W n) {      /* el cuerpo de un mundo con motores */
     NR = NB; t = wa(3); WF = t == 0 ? 60 : t == 1 ? 100 : 255;
     for (b = 1; b <= NR; b++) { t = WB[b]; if (t == 8) WB[b] = 7; WA[b] = WF / 24 + wa(WF / 8); WV[b] = t == 2 || t == 3 ? 180 + wa(150) : 50 + wa(60); WU[b] = wa(4); }
     for (b = 0; b < 6; b++) if (WT[b] == 3) WT[b] = 2;      /* (no salta: no hay agua) */
+    if (UBI) { EA = wa(81); EG = wa(61); for (b = 0; b < 6; b++) if (WT[b] == 4) WT[b] = 2; }     /* tk77: cuanto se equivoca al medir lo que anda (4 por ciento) y lo que gira (3) ; no viaja */
     WN = 0; w_nueva();
     RESB = 0; FMX = WF; w_centra(); ANG = WH * 90;
 }
 void w_toma() {            /* los ocho numeros, en centimetros y grados */
     W h, p, c, d = 0;
     WH = (ANG + 45) / 90 & 3; WX = PY / 640 * 16 + PX / 640; c = WX; w_siente();
+    if (UBI) {             /* no le dice donde esta: solo a cuanto tiene algo derecho adelante (mas o menos), y que es */
+        rayo(PX / 4, PY / 4, ANG * 8, 1); d = RD + wa(4); R[3] = d > 2 ? d - 2 : 0; R[4] = WC[RC - 1]; for (h = 5; h < 8; h++) R[h] = S[h]; return;
+    }
     h = WH; p = (h & 1 ? PX : PY) / 64; c = h & 1 ? c & 15 : c >> 4;
     d = h == 1 || h == 2 ? (c + S[3]) * 10 - p : p - (c - S[3]) * 10 - 10;
     R[0] = PX / 64; R[1] = PY / 64; R[2] = ANG; R[3] = d; R[4] = S[4]; R[5] = S[5]; R[6] = S[6]; R[7] = S[7];
 }
 void w_fuerza(W b, W f) {  /* aprieta ese boton, con esa fuerza */
     W t = WB[b], v, u, i, c, x, y, sx, sy, nx, ny, k = WX, h = WH, w = WN;
+    AV = 0; AVN = 0; GI = 0; GIN = 0;
     if (WE == 0 || (t != 1 && t != 2 && t != 3 && t != 9)) {
         v = (ANG + 45) % 90;
         if (WE && (v < 25 || v > 65)) { WE--; w_toma(); return; }      /* (torcido: no le pega a nada) */
@@ -721,7 +753,9 @@ void w_fuerza(W b, W f) {  /* aprieta ese boton, con esa fuerza */
             }
             PX = nx; PY = ny; WX = c;
         }
+        if (UBI) { AV = i * (960 + EA) / 1000; if (AV > 2) AV = AV + wa(3) - 1; AVN = t == 9; }        /* (lo que contaron sus ruedas) */
     }
+    if (UBI && v && (t == 2 || t == 3)) { u = v * (970 + EG) / 1000 + wa(3); u = (u ? u - 1 : 0) % 360; GIN = t == 3 && u; GI = GIN ? 360 - u : u; }
     if (WE) WE--;
     w_toma();
 }
@@ -733,6 +767,10 @@ void w_molesta(W t) {      /* alguien le cambia el mundo, y no le avisa: b dos b
     }
     else if (t == 'n') { w_nueva(); w_siente(); if (CUE) { w_centra(); ANG = WH * 90; w_toma(); } }
     else if (t == 'f' && CUE) RESB = 1 - RESB;
+    else if (t == 'l' && UBI) {        /* lo levanta, y lo deja por ahi, mas o menos derecho */
+        for (i = 0; i < 60; i++) { c = (WX + DR[wa(4)]) & 255; if (WM[c] == 0) WX = c; }
+        PX = (WX & 15) * 640 + 128 + wa(384); PY = (WX >> 4) * 640 + 128 + wa(384); ANG = wa(4) * 90 + 350; ANG = (ANG + wa(21)) % 360;
+    }
     else if (t == 'p') {
         c = (WX + DR[WH]) & 255; k = 0;
         for (i = 0; i < 4; i++) if (WM[(c + DR[i]) & 255] == 0) k++;
@@ -743,12 +781,24 @@ void w_molesta(W t) {      /* alguien le cambia el mundo, y no le avisa: b dos b
 }
 /* ===== un cuerpo con motores: cada boton de moverse lleva una fuerza.  Aprende que mueve cada uno y cuanto, y le da a la mente tres movimientos: un lugar adelante, derecha, izquierda ===== */
 W resta(W a, W b) { NEG = a < b; return NEG ? b - a : a - b; }
+void rayo(W x, W y, W a, W real);
+void traduce_u();
+void ubica();
+void lugar_nuevo();
+void empezo();
+void busca_lugar();
+void mira_todos(W fuerte);
+void mapa_nuevo();
+void repone();
+void al_inicio();
 void traduce() {           /* de centimetros y grados a lugares */
     W h = (R[2] + 45) / 90 & 3, p = h & 1 ? R[0] : R[1], c = p / 10;
+    S[5] = R[5]; S[6] = R[6]; S[7] = R[7];
+    if (UBI) { traduce_u(); return; }
     S[0] = R[0] / 10 & 15; S[1] = R[1] / 10 & 15; S[2] = h;
     S[3] = h == 1 || h == 2 ? (p + R[3] + 1) / 10 - c : c + 1 - (p - R[3]) / 10;
     if (S[3] == 0 || S[3] > 15) S[3] = 1;
-    S[4] = R[4]; S[5] = R[5]; S[6] = R[6]; S[7] = R[7];
+    S[4] = R[4];
 }
 W torcido() { W d = (R[2] + 45) % 90; return resta(d, 45); }
 W avance() {               /* cuanto se movio para donde miraba (NEG: para atras) */
@@ -756,36 +806,45 @@ W avance() {               /* cuanto se movio para donde miraba (NEG: para atras
     if (h == 0 || h == 3) NEG = !NEG;
     return d;
 }
+W gir() { return UBI ? GI : (R[2] + 360 - R0[2]) % 360; }      /* cuanto giro */
 W recto() {                /* ¿se movio derecho? 1 para adelante, 4 para atras (cuanto: en AVA) ; 0: no se movio, o fue otra cosa (un portal) */
     W d = avance(), n = NEG, e = (R0[2] + 45) / 90 & 1 ? resta(R[1], R0[1]) : resta(R[0], R0[0]);
+    if (UBI) { AVA = AV; return AV == 0 ? 0 : AVN ? 4 : 1; }
     AVA = d + e / 4;
     if (e > d * 3 / 4 + 2 || (!n && d > R0[3] + 1)) { AVA = 0; return 0; }
     return d == 0 ? 0 : n ? 4 : 1;
 }
+W fuerza(W b, W o);
 W motor(W t) { W b; for (b = 1; b <= NR; b++) if (TM[b] == t) return b; return 0; }
 void otro_motor(W b) {     /* ¿hizo lo que hace ese boton? si hizo lo de otro, se los cambiaron: los cambia tambien en la memoria */
-    W g = (R[2] + 360 - R0[2]) % 360, t = 0, o, i, x;
+    W g = gir(), t = 0, o, i, x;
     if (!CUE) return;
-    if (g > 5 && g < 355) { t = g < 180 ? 2 : 3; if (TM[b] == 5 - t && g > 120 && g < 240) return; }
+    if (g > 5 && g < 355) { t = (UBI ? !GIN : g < 180) ? 2 : 3; if (TM[b] == 5 - t && !UBI && (g > 120 && g < 240 || UF > fuerza(b, 120))) return; }       /* (con mucha fuerza puede haber dado mas de media vuelta) */
     else { t = recto(); if (AVA < 4) t = 0; }
     if (!t || TM[b] == t) { if (t && OTM / 8 == b) OTM = 0; return; }
     if (OTM != b * 8 + t) { OTM = b * 8 + t; OTN = R0[4]; return; }      /* (una sola vez puede ser otra cosa: un portal, un empujon) */
     if ((t == 1 || t == 4) && OTN < 64 && (OTN & 15) == R0[4]) { OTN = OTN + 16; return; }      /* (y si siempre iba para la misma cosa, tambien) */
     OTM = 0; o = motor(t);
-    if (!o) { TM[b] = t; MN[b] = 0; nota(1, b, 0, 0); return; }
+    if (!o) { TM[b] = t; MN[b] = 0; nota(1, b + 16, 0, 0); return; }
     x = TM[b]; TM[b] = TM[o]; TM[o] = x; x = MN[b]; MN[b] = MN[o]; MN[o] = x;
     for (i = 0; i < 12; i++) { x = MF[b * 12 + i]; MF[b * 12 + i] = MF[o * 12 + i]; MF[o * 12 + i] = x; x = MD[b * 12 + i]; MD[b * 12 + i] = MD[o * 12 + i]; MD[o * 12 + i] = x; }
     for (i = 4; i <= NB; i++) { if (VB[i] == b) VB[i] = o; else if (VB[i] == o) VB[i] = b; }
     nota(8, b, o, 0);
 }
 void toca(W b, W f) {      /* aprieta de verdad */
-    W i;
+    W i, n;
+    if (SALIR && AFU) { CORTE = 1; return; }          /* (le dijeron que termine: no aprieta nada mas) */
     for (i = 0; i < 8; i++) R0[i] = R[i];
     if (b != UB) RPT = 0;
     if (RPT > 5) { RPT = 3; f = azar(FMX) + 1; }     /* (lo mismo muchas veces, y nada: con otra fuerza) */
     NAC++; UB = b; UF = f;
     if (AFU) { if (!afuera_f(b, f)) SALIR = 1; } else w_fuerza(b, f);
     if (R0[5] == 0 || R[7] != R0[7] || SALIR) CORTE = 1;
+    if (UBI && !SALIR) {
+        if (R[7] != R0[7]) lugar_nuevo();
+        else if (R0[5] == 0) { if (R[5]) { repone(); al_inicio(); } }
+        else if (AV || GI) { n = AV; if (!AVN && AV > R0[3] + 1) AV = R0[3] + 1; ubica(); AV = n; }      /* (no pudo pasar de lo que tenia adelante) */
+    }
     traduce();
     for (i = 0; i < 8; i++) if (i != 5 && R[i] != R0[i]) break;
     RPT = i < 8 ? 0 : RPT + 1;
@@ -815,6 +874,10 @@ W fuerza(W b, W o) {       /* que fuerza hace falta para eso: entre las dos mas 
         f = MF[k + i]; d = MD[k + i];
         if (d <= o) { if (f > lo) { lo = f; dl = d; } } else if (!hi || f < hi) { hi = f; dh = d; }
     }
+    if (hi && lo && dl == 0 && dh > 30 && (hi - lo) * 3 < hi) {       /* de nada a mucho, casi con la misma fuerza: esas veces no se movio porque no podia */
+        for (i = 0; i < MN[b]; i++) if (MD[k + i] == 0) { MN[b]--; MF[k + i] = MF[k + MN[b]]; MD[k + i] = MD[k + MN[b]]; i--; }
+        lo = 0;
+    }
     if (hi && lo >= hi) f = (lo + hi) / 2;
     else if (hi) { f = lo + (hi - lo) * (o - dl) / (dh - dl); if (dl == 0 && f < lo + (hi - lo) / 3) f = lo + (hi - lo) / 3; }
     else if (dl) f = lo + (lo * (o - dl) / dl + 1) * 2 / 3;
@@ -840,7 +903,7 @@ W cero(W b, W f) {         /* no se movio: si con esa o menos se habia movido, p
     if (NC[b] > 12) { TM[b] = 5; NC[b] = 0; }
     return NC[b] > 1;
 }
-W giro(W b) { return TM[b] == 2 ? (R[2] + 360 - R0[2]) % 360 : (R0[2] + 360 - R[2]) % 360; }
+W giro(W b) { return TM[b] == 2 ? gir() : (360 - gir()) % 360; }
 W mirar_g(W g, W tol) {     /* deja el rumbo en g grados, tol mas o menos ; 1 si pudo */
     W i, d, e, b, c, f;
     for (i = 0; i < 6 && !SALIR; i++) {
@@ -849,6 +912,7 @@ W mirar_g(W g, W tol) {     /* deja el rumbo en g grados, tol mas o menos ; 1 si
         b = motor(2); c = motor(3);
         if (!b || (c && e < d)) { b = c; d = e; }
         if (!b) return 0;
+        if (UBI && DUDA > 32 && d > 60 && d < 130) d = d / 2;      /* (no esta seguro de su rumbo: para a mitad de camino y mira de costado, que es cuando se nota) */
         f = fuerza(b, d); e = TM[b]; toca(b, f); if (CORTE) return 0;
         if (TM[b] != e) continue;
         f = UF;
@@ -858,19 +922,21 @@ W mirar_g(W g, W tol) {     /* deja el rumbo en g grados, tol mas o menos ; 1 si
     }
     return 0;
 }
-W mirar_a(W h) { mirar_g(h * 90, 10); return torcido() < 16 && S[2] == h && !CORTE; }
-W falta(W h, W c) { W p = h & 1 ? R[0] : R[1], q = (h & 1 ? c & 15 : c >> 4) * 10 + 5, d = resta(q, p); if (h == 0 || h == 3) NEG = !NEG; return d; }     /* centimetros hasta el medio del lugar c, mirando para h (NEG: se paso) */
+W mirar_a(W h) { mirar_g(h * 90, UBI ? 5 : 10); return torcido() < 16 && S[2] == h && !CORTE; }
+W falta(W h, W q) { W d = resta(q, h & 1 ? R[0] : R[1]); if (h == 0 || h == 3) NEG = !NEG; return d; }     /* centimetros hasta q, mirando para h (NEG: se paso) */
+W medio(W h) { return (h & 1 ? R[0] : R[1]) / 10 * 10 + 5; }      /* el medio del lugar donde esta, en esa direccion */
+W pegado() { return R[3] <= (UBI ? 4 : 1); }      /* contra algo (si no le dicen donde esta, tampoco mide justo) */
 W ir(W o) {                /* avanza o centimetros ; anota cuanto dio, si no choco ; 0: no se movio */
     W b = motor(1), f, d, l = S[2] & 1 ? 0 : 1, a, g, x = (R[2] + 540 - S[2] * 90) % 360;
     if (!b) return 0;
-    a = falta(l, S[1] * 16 + S[0]); g = (l == ((S[2] + 1) & 3)) != NEG;
+    a = falta(l, medio(l)); g = (l == ((S[2] + 1) & 3)) != NEG;
     a = a > 3 && x != 180 && (x > 180) != g;                 /* (pegado a una pared, y va para ella: puede rasparla) */
     f = fuerza(b, o); toca(b, f); if (CORTE || TM[b] != 1) return 0;
     f = UF;
     l = recto(); d = AVA; if (l != 1 && resta(R[0], R0[0]) + resta(R[1], R0[1]) > 1) return 1;
-    if (d == 0 && R[3] > 1) { if (a) return 0; if (o > 4) { l = cero(b, f); if (!l || CORTE || TM[b] != 1) return 0; } }      /* (raspando una pared, o puede haber fallado) */
+    if (d == 0 && !pegado()) { if (a) return 0; if (o > 4) { l = cero(b, f); if (!l || CORTE || TM[b] != 1) return 0; } }      /* (raspando una pared, o puede haber fallado) */
     if (d) NC[b] = 0;
-    if (R[3] <= 1) {           /* choco: dio por lo menos eso ; si ya sabia que da mas, no le dice nada */
+    if (pegado()) {            /* choco: dio por lo menos eso ; si ya sabia que da mas, no le dice nada */
         if (d + 2 <= o) return d;
         for (l = b * 12; l < b * 12 + MN[b]; l++) if (MF[l] <= f && MD[l] >= d) return d;
     }
@@ -878,10 +944,11 @@ W ir(W o) {                /* avanza o centimetros ; anota cuanto dio, si no cho
     return d;
 }
 W mover(W n) {             /* n lugares para adelante, hasta el medio: apunta al medio aunque este corrido para un costado */
-    W h = S[2], c = S[1] * 16 + S[0], m = (c + n * DR[h]) & 255, l = h & 1 ? 0 : 1, i, d, e, g, a, x, z = 0;
+    W h = S[2], l = h & 1 ? 0 : 1, c = medio(l), m = medio(h), f = (S[1] * 16 + S[0] + n * DR[h]) & 255, i, d, e, g, a, x, z = 0;
+    m = h == 1 || h == 2 ? m + n * 10 : m - n * 10;
     for (i = 0; i < 8; i++) {
         d = falta(h, m);
-        if (d < 3) break;
+        if (d < 3 || (UBI && MALAS > 2)) break;
         if (NEG) {
             l = motor(4); if (!l || d < 5) break;
             g = fuerza(l, d); toca(l, g); if (CORTE) return 0;
@@ -899,21 +966,48 @@ W mover(W n) {             /* n lugares para adelante, hasta el medio: apunta al
         } else a = 0;
         if (!ir(d + d * a * a / 6500)) { if (CORTE) return 0; z++; if (z > 2) break; }
     }
-    return S[1] * 16 + S[0] == m;
+    return S[1] * 16 + S[0] == f;
+}
+W centra() {               /* esta muy contra un costado: se pone en el medio (y queda mirando para donde miraba) */
+    W h = S[2], l = h & 1 ? 0 : 1, a = falta(l, medio(l)), n;
+    if (a < 3) return 0;
+    l = NEG ? l + 2 : l; if (!mirar_a(l & 3)) return 0;
+    n = ir(a); if (!CORTE) mirar_a(h);
+    return n;
+}
+T UEN;                     /* cuando se enderezo por ultima vez */
+T CIEGO, NACE;             /* (1: no anota en los mapas ; 1: es la primera vuelta de todas) */
+void mira_vuelta();
+W vuelta(W n, W g) {       /* da una vuelta mirando: n miradas, cada g grados ; 1 si pudo */
+    W i;
+    for (i = 0; i < 2; i++) HX[i] = R[i] * 16 + 8;
+    HX[2] = R[2]; GTO = 0; NS = 0;
+    while (NS < n) { SG[NS] = GTO; SD[NS] = R[3]; SC[NS] = R[4];
+        NS++; if (NS < n) { mirar_g((NACE ? HX[2] + NS * g : R[2] + g) % 360, NACE ? 180 / n : g / 2 - 3); if (CORTE || SALIR) return 0; } }
+    return 1;
+}
+void endereza() {          /* no esta seguro de para donde mira: mira a los costados y vuelve (girando igual para los dos lados, lo que se equivoca al medir se cancela) */
+    W g = R[2];
+    UEN = NAC;
+    if (!motor(2) || !motor(3)) return;
+    mirar_g((g + 50) % 360, 14); if (CORTE) return;
+    mirar_g((g + 310) % 360, 14); if (CORTE) return;
+    mirar_g(g, 10);
 }
 void nace_cuerpo() {       /* prueba cada boton con poca fuerza, y despues con mas, hasta ver que mueve */
-    W b, f, v, g, n, k;
+    W b, f, v, g, n, k, d;
     for (v = 1; v < 5; v++) for (b = 1; b <= NR; b++) {
         if (TM[b]) continue;
         if (TM[b] == 0 && v == 4) { TM[b] = 5; continue; }
         for (f = FMX * v / 5; f; f = 0) {
             toca(b, f); if (CORTE) { CORTE = 0; break; }
-            g = (R[2] + 360 - R0[2]) % 360; n = recto();
+            g = gir(); n = recto();
             if (g > 2 && g < 358) { TM[b] = g < 181 ? 2 : 3; anota(b, f, giro(b)); break; }
-            if (n) { TM[b] = n; if (R[3] > 1) anota(b, f, AVA); break; }
+            if (n) { TM[b] = n; if (!pegado()) anota(b, f, AVA); break; }
         }
         k = motor(2) ? motor(2) : motor(3); if (k && R[3] < 15) mirar_a((S[2] + 1) & 3);
     }
+    if (UBI) { NACE = 1; vuelta(7, 102); NACE = 0; CORTE = 0; }       /* dos vueltas enteras, a pasos grandes: si al volver a mirar lo mismo no coincide, aprende cuanto se equivoca al medir lo que gira */
     CUE = 1; NB = 3; for (b = 1; b <= NR; b++) if (TM[b] == 5) { NB++; VB[NB] = b; }
     for (b = 0; b < 4; b++) {  /* lo que ya sabe, mire para donde mire: un lugar adelante, derecha, izquierda */
         CX[b] = 1 << 11 | b << 9; CR[b] = (DR[b] & 255) | 31 << 10; CX[b + 4] = 2 << 11 | b << 9; CR[b + 4] = 1 << 8; CX[b + 8] = 3 << 11 | b << 9; CR[b + 8] = 3 << 8;
@@ -921,18 +1015,32 @@ void nace_cuerpo() {       /* prueba cada boton con poca fuerza, y despues con m
     NCX = 12;
     for (b = 1; b < 4; b++) { US[b] = 20; aprende_todo(b); }
 }
+void ubicate() {           /* no sabe donde esta: da una vuelta mirando, y busca donde veria todo eso ; si en ningun lado, empieza otro mapa */
+    W n;
+    nota(10, 0, 0, 0); MOT = 8; PL = 0; PI = 0; PB = 0; GA = 0; CORTE = 0;
+    CIEGO = 1; n = vuelta(6, 63); CIEGO = 0; if (!n) return;
+    busca_lugar();
+    if (M1 < 13) { nota(11, 0, 0, 0); return; }
+    mapa_nuevo(); nota(12, 0, 0, 0);
+}
 void actua2(W b) {
     W n, c, i, bien;
     for (i = 0; i < 8; i++) A0[i] = S[i];
     CORTE = 0;
-    if (b == 2 || b == 3) bien = mirar_a((S[2] + (b == 2 ? 1 : 3)) & 3);
+    if (b == 0) { if (!centra() && !CORTE) mirar_g((R[2] + 348 + azar(25)) % 360, 3); b = 2; bien = 1; }
+    else if (b == 2 || b == 3) bien = mirar_a((S[2] + (b == 2 ? 1 : 3)) & 3);
     else if (b == 1 && S[3] > 1) {
         n = 1; while (PI + n - 1 < PL && PA[PI + n - 1] == 1 && n + 1 < S[3] && n < 6) n++;
         c = (S[1] * 16 + S[0] + n * DR[S[2]]) & 255; bien = mover(n); if (bien) PI = PI + n - 1;
     } else {
         mirar_a(S[2]); for (i = 0; i < 8; i++) A0[i] = S[i];
         if (!CORTE && (torcido() > 18 || (b == 1 && S[3] != 1))) { siguio(0); return; }     /* (asi no le pega a nada) */
-        if (!CORTE) { if (b == 1) { toca(motor(1), fuerza(motor(1), R[3] + 9)); } else toca(VB[b], FMX); }
+        if (UBI && !CORTE && S[3] == 1) {      /* lo que tiene adelante, ¿es lo que dice el mapa? si no, esta mirando de costado a otra cosa: se acomoda ; y si no, el mapa esta mal */
+            c = MA[(S[1] * 16 + S[0] + DR[S[2]]) & 255];
+            if (c && c < 17 && c != R[4] + 1) { if (!centra() && !CORTE) { mira_todos(1); traduce(); } REPE++; siguio(0); return; }
+        }
+        if (!CORTE) { if (b == 1) { toca(motor(1), fuerza(motor(1), R[3] + 9)); } else toca(VB[b], UBI && TM[VB[b]] != 5 ? 0 : FMX); }       /* (si resulto ser un motor: asi no hace nada, y la mente aprende que no le sirve) */
+        if (UBI) for (i = 0; i < 3; i++) A0[i] = S[i];        /* (ninguno de esos lo mueve: si ahora cree que esta al lado, es que se ubico mejor) */
         siguio(entiende(b)); return;
     }
     if (CORTE) { A0[5] = R0[5]; if (R0[5] == 0) A0[7] = S[7]; entiende(b); bien = 0; }
@@ -941,9 +1049,322 @@ void actua2(W b) {
 void actua(W b) {          /* lo que decidio la mente, con el cuerpo */
     W n = NAC;
     if (!motor(1) || (!motor(2) && !motor(3))) { for (n = 1; n <= NR; n++) { TM[n] = 0; MN[n] = 0; } nace_cuerpo(); return; }      /* (perdio un motor: los prueba de nuevo) */
-    actua2(b);
-    if (NAC == n) { CORTE = 0; toca(azar(NR) + 1, azar(FMX) + 1); }      /* (no habia nada que hacer: algo) */
+    if (UBI && REPE > 6) { REPE = 0; veta(GM, GB, GV, GW); GA = 0; PL = 0; PB = 0; MOT = 7; CORTE = 0; if (!centra() && !CORTE) { n = motor(azar(3) + 1); toca(n ? n : motor(1), azar(FMX) + 1); } return; }      /* (da vueltas sin que pase nada) */
+    if (UBI && (MALAS > 2 || CONF < 40)) ubicate(); else { if (UBI && DUDA > 48 && NAC > UEN + 20) endereza(); actua2(b); }
+    if (NAC == n) { CORTE = 0; n = azar(NR) + 1; toca(n, azar(FMX) + 1); }      /* (no habia nada que hacer: algo) */
 }
+#pragma parte VI2
+/* ===== ¿donde esta?  Nadie se lo dice.  Siente cuanto anduvo y cuanto giro (mas o menos), y a cuanto tiene algo derecho adelante, y que es.
+   Lleva muchas suposiciones de donde puede estar (granos).  Cada una se mueve como el, y quedan las que explican lo que ve en el mapa que el mismo hizo ===== */
+#define NG 135             /* cuantos granos */
+extern N PERD;
+extern N NMA;
+extern N INI;
+extern N HGUA;
+extern N NOA;
+extern N NOC;
+extern N GEM;
+extern N NLI;
+extern N GUM;
+T PESO[16];
+T LIB, MEJ, BUENO, RARO;
+T GRX[NG], GRA[NG];        /* cada grano: x << 16 | y (en 1/16 de centimetro) ; el rumbo (en 1/8 de grado) | cuanto se equivoca al medir lo que gira << 12, y lo que anda << 16 (8: nada ; de a medio por ciento) | lo que le costo explicar lo ultimo << 20 */
+T PAT, EGM, NOSE, FUERTE;
+          /* (NOSE: cuanto le cuesta que eso este donde el mapa no dice nada) */
+W seno8(W a) {             /* lo mismo que seno, en octavos de grado: de 0 a 2879 */
+    W n = 0, k;
+    a = a % 2880; if (a >= 1440) { a = a - 1440; n = 1; } if (a > 720) a = 1440 - a;
+    k = a / 80; NEG = n;
+    return a == 720 ? 1024 : SEN[k] + (SEN[k + 1] - SEN[k]) * (a % 80) / 80;
+}
+void rayo(W x, W y, W a, W real) {     /* desde ahi (en 1/16 de centimetro), para ese lado (octavos de grado): a cuanto hay algo (RD), y que (RC: cosa + 1 ; 0: no sabe) ; real: en la casa de verdad */
+    W dx = seno8(a) * 4, dy, c;
+    if (NEG) dx = 0 - dx;
+    dy = seno8(a + 720) * 4; if (!NEG) dy = 0 - dy;
+    x = x << 8 | 128; y = y << 8 | 128; RD = 0;
+    while (RD < 250) {
+        c = (y / 40960 * 16 + x / 40960) & 255; RC = real ? WM[c] + 1 : MA[c];
+        if (RC != 1) return;
+        x = x + dx; y = y + dy; RD++;
+    }
+}
+void grano(W i, W x, W y, W a, W n, W g) { x = x + azar(n * 2 + 1) - n; y = y + azar(n * 2 + 1) - n; GRX[i] = x << 16 | y; GRA[i] = (GRA[i] & 0xFF000) | (a + 2880 + azar(g * 2 + 1) - g) % 2880; }
+void granos_en(W x, W y, W a) { W i; for (i = 0; i < NG; i++) grano(i, x, y, a, 16, 16); }
+T GMA[NG * 32 + 32];       /* el mapa de cada grano: 8 lugares por palabra: 0 no sabe ; 1 a 3 libre (cuan seguro esta) ; 4 en adelante: que cosa (IDC) y cuan seguro */
+T SNA[32], SNB[32], GUA[64];     /* el mapa de hace un rato, y el de hace otro rato ; el que tenia cuando se perdio */
+T SNT;
+T RUI;
+T CE[40], CL[41], CB[40], NCE, KB, SEG[NG];     /* (CB: a cuanto del borde de ese lugar entra) */
+L IDC[256];                  /* que cosas se vieron en cada lugar (hasta 3, en cualquiera de los mapas) */
+W gm(W i, W c) {           /* -> cosa + 1 (0: no sabe ; 1: libre), y cuan seguro esta (0 a 3) << 5 */
+    i = GMA[i * 32 + (c >> 3)] >> (c & 7) * 4 & 15;
+    if (i == 0) return 0;
+    if (i < 4) return i << 5 | 1;
+    return IDC[c] >> ((i >> 2) - 1) * 8 & 31 | (i & 3) << 5;
+}
+void gp(W i, W c, W v) {
+    W k = i * 32 + (c >> 3), s = (c & 7) * 4, e = v >> 5, n;
+    if (e > 3) e = 3;
+    v = v & 31;
+    if (v == 1) v = e ? e : 1;
+    else if (v) { for (n = 0; n < 2; n++) { i = IDC[c] >> n * 8 & 31; if (i == v || i == 0) break; } IDC[c] = IDC[c] & (0xFFFFFFFF ^ 31 << n * 8) | v << n * 8; v = (n + 1) * 4 + e; }
+    GMA[k] = GMA[k] & (0xFFFFFFFF ^ 15 << s) | v << s;
+}
+W mirada(W i, W x, W y, W a) {     /* en el mapa de ese grano, estando ahi: ¿que tan raro es ver lo que ve? ; deja por que lugares pasa (CE, entra a CL), y cual es el que ve (KB) */
+    W dx = seno8(a) * 4, dy, c, u = 999, d, v, e, p = 0, m = 99, r = R[3], z, p2;
+    if (NEG) dx = 0 - dx;
+    dy = seno8(a + 720) * 4; if (!NEG) dy = 0 - dy;
+    x = x << 8 | 128; y = y << 8 | 128; NCE = 0; KB = 0; z = r + 6;
+    for (d = 0; d < z; d++) {
+        c = (y / 40960 * 16 + x / 40960) & 255;
+        if (c != u) { CE[NCE] = c; CL[NCE] = d; e = resta(((x >> 8) + 80) % 160, 80); v = resta(((y >> 8) + 80) % 160, 80); CB[NCE] = e > v ? e : v; if (NCE < 39) NCE++; u = c; }
+        x = x + dx; y = y + dy;
+    }
+    CL[NCE] = z;
+    for (d = 0; d < NCE; d++) {
+        v = gm(i, CE[d]); z = v >> 5; z = z > 2 ? 8 : z * 2 + 2; v = v & 31;        /* (z: cuanto cuesta que no sea lo que sabia: segun cuantas veces lo vio) */
+        if (d) {
+            e = resta(r * 2 + 1, CL[d] * 2);
+            if (e < 11 && CL[d + 1] - CL[d] > 1) {
+                e = e * 50 / (50 + r); p2 = 3 * RUI / 8; e = e < p2 ? 0 : e - p2 + 1; e = e * (e + 1) / 2;
+                e = e + p + (v == 0 ? NOSE : v == 1 ? z : v == R[4] + 1 ? 0 : CB[d] < 12 + r / 4 ? 2 : z > 5 ? 5 : z);
+                if (e < m) { m = e; KB = d; }
+            }
+        }
+        if (v > 1 && v < 17 && CL[d + 1] - CL[d] > 1) p = p + (CL[d + 1] - CL[d] > 3 || z < 3 ? z : 3);      /* (pasa a traves de algo) */
+        if (p >= m) break;
+    }
+    return m > 14 ? 14 : m;
+}
+void pone(W i, W fuerte) { /* lo que vio, a su mapa */
+    W k, v, n, c;
+    if (!KB) return;
+    for (k = 0; k <= KB; k++) {
+        if (CL[k + 1] - CL[k] < 2) continue;             /* (apenas lo roza) */
+        c = CE[k]; n = gm(i, c); v = k == KB ? R[4] + 1 : 1;
+        if (k == KB && CB[k] < 12 + R[3] / 4) { if (n == 0 || (fuerte && (n & 31) != v)) gp(i, c, v); continue; }       /* (justo entre dos: por ahi es el de al lado) */
+        if (fuerte || n == 0) n = v | 32;
+        else if ((n & 31) == v) { if (n < 96) n = n + 32; }
+        else if (n < 64) n = v; else n = n - 64;
+        gp(i, c, n);
+    }
+}
+void copia(W a, W b) { W k; a = a * 32; b = b * 32; for (k = 0; k < 32; k++) GMA[a + k] = GMA[b + k]; }
+void al_mapa() {           /* el mapa del grano elegido es el que usa la mente */
+    W c, v;
+    for (c = 0; c < 256; c++) {
+        v = gm(MEJ, c); MJ[c] = v > 1 && v < 32; v = v & 31;      /* (MJ: lo vio, pero justo entre dos: por ahi no es eso) */
+        if (v == MA[c] || (v == 0 && MA[c] == 17)) continue;
+        if (MA[c] == 0) NVI++;
+        if (!(FUERTE && MA[c])) MO[c] = v;               /* (como estaba, para cuando se lo acomoden) */
+        MA[c] = v; MT[c] = NAC;
+    }
+}
+W pesa(W i) { i = GRA[i] >> 20; return PESO[i > 15 ? 15 : i]; }
+void cree() {              /* donde cree que esta: el medio de los granos que estan juntos ; CONF: cuanto pesan, de cada 100 */
+    W i, k, j, x, y, a, n, sx, sy, sa, u, v, w, p, tot = 0, mejor = 0, am = 0;
+    EGM = 0; for (i = 0; i < NG; i++) { tot = tot + pesa(i); EGM = EGM + (GRA[i] >> 12 & 15); }
+    for (k = 0; k < 4; k++) {
+        j = k ? azar(NG) : MEJ; x = GRX[j] >> 16; y = GRX[j] & 0xFFFF; a = GRA[j] & 4095; n = 0; sx = 0; sy = 0; sa = 0;
+        for (i = 0; i < NG; i++) {
+            u = (GRX[i] >> 16) + 192 - x; v = (GRX[i] & 0xFFFF) + 192 - y; w = ((GRA[i] & 4095) + 3040 - a) % 2880;
+            if (u < 385 && v < 385 && w < 321) { p = pesa(i); n = n + p; sx = sx + u * p; sy = sy + v * p; sa = sa + w * p; }
+        }
+        if (n > mejor + mejor / 4) { mejor = n; BUENO = j; R[0] = (x + sx / n - 192) / 16; R[1] = (y + sy / n - 192) / 16; am = (a + sa / n + 2720) % 2880; R[2] = ((am + 4) % 2880) / 8; }
+        if (mejor * 100 > tot * 60) break;
+    }
+    CONF = tot ? mejor * 100 / tot : 0; n = 0; sa = 0;
+    for (i = 0; i < NG; i++) { w = ((GRA[i] & 4095) + 3040 - am) % 2880; if (w < 321) { p = pesa(i); n = n + p; sa = sa + resta(w, 160) * p; } }
+    DUDA = n ? sa / n : 0; MEJ = BUENO;
+}
+void ubica() {             /* despues de apretar: mueve los granos como se movio el, los pesa con lo que ve, y quedan los que lo explican */
+    W i, j, x, y, a, v, n, w, c, g, u, tot = 0, cuad = 0, m = 9999;
+    if (GI) { w = (GIN ? 360 - GI : GI) * (1040 * NG - EGM * 5) / (1000 * NG); GTO = (GIN ? GTO + 720 - w : GTO + w) % 360; }
+    PAT = 0; RARO = 99; RUI = NOC > 7 ? NOA * 2 / NOC / 3 : 8; if (RUI < 8) RUI = 8; if (RUI > 20) RUI = 20;      /* (cuanto se equivoca al medir, contra lo comun: 8) */
+    if (AV > 4) {              /* ¿lo que tenia adelante se acerco lo mismo que lo que cree que anduvo? si no, puede haber patinado */
+        PAT = 1; n = R0[3] - R[3]; if (AVN) n = 0 - n;
+        if (R[4] == R0[4] && n < 250) PAT = resta(n, AV) < 4 + AV / 16 ? 0 : n + 2;
+    }
+    for (i = 0; i < NG; i++) {
+        x = GRX[i] >> 16; y = GRX[i] & 0xFFFF; a = GRA[i] & 4095; g = GRA[i] >> 12 & 15; u = GRA[i] >> 16 & 15;
+        if (azar(200) == 0) { g = azar(2) ? g + (g < 15) : g - (g > 0); u = azar(2) ? u + (u < 15) : u - (u > 0); }      /* (y de a poco aprende cuanto se equivoca) */
+        if (GI) {
+            w = GIN ? 360 - GI : GI; v = w * 8 * (1040 - g * 5) / 1000; n = (10 + w / 40) * RUI / 8;
+            a = ((GIN ? a + 5760 - v : a + v) + 2880 + azar(n * 2 + 1) - n) % 2880;
+        }
+        if (AV) {
+            n = (12 + AV / 4) * RUI / 8; v = AV * 16 * (1040 - u * 5) / 1000 + azar(n * 2 + 1); v = v > n ? v - n : 0; if (PAT && i % 4 == 0) v = PAT > 1 ? (PAT - 2) * 16 + azar(33) : azar(v + 1);      /* (algunos, por si patino) */
+            a = (a + 2879 + azar(3)) % 2880;
+            w = seno8(a) * v / 1024; x = NEG == AVN ? x + w : x - w;
+            w = seno8(a + 720) * v / 1024; y = NEG == AVN ? y - w : y + w;
+        }
+        v = mirada(i, x, y, a); if (v < RARO) RARO = v; GRX[i] = x << 16 | y; GRA[i] = a | g << 12 | u << 16 | GRA[i] >> 20 << 20; SEG[i] = v;
+    }
+    if (RARO >= 6) AL = AL > 12 ? 18 : AL + 5; else if (AL) AL--;
+    MALAS = AL / 3;      /* (ninguno lo explica) */
+    for (i = 0; i < NG; i++) {
+        c = (GRA[i] >> 20) + SEG[i]; if (c > 99) c = 99; if (c < m) { m = c; j = i; }
+        GRA[i] = GRA[i] & 0xFFFFF | c << 20; if (RARO < 6 && !CIEGO) { mirada(i, GRX[i] >> 16, GRX[i] & 0xFFFF, GRA[i] & 4095); pone(i, 0); }
+    }
+    if ((GRA[MEJ] >> 20) > m + 3) MEJ = j;
+    for (i = 0; i < NG; i++) { GRA[i] = GRA[i] - (m << 20); w = pesa(i); tot = tot + w; cuad = cuad + w * w; }
+    if (tot * tot / cuad < NG / 2) {          /* pocos se llevan casi todo el peso: esos se repiten, y los demas se van (si no, mejor no tocar: se perderian posibilidades) */
+        n = 0; c = azar(tot);
+        for (i = 0; i < NG; i++) { n = n + pesa(i) * NG; for (v = 0; c < n; c = c + tot) v++; SEG[i] = v; }
+        j = 0; for (i = 0; i < NG; i++) if (SEG[i] == 0) { while (j < NG && SEG[j] < 2) j++; if (j == NG) break; SEG[j]--; SEG[i] = 1; copia(i, j); GRX[i] = GRX[j]; GRA[i] = GRA[j]; if (i == MEJ) MEJ = j; }
+        for (i = 0; i < NG; i++) GRA[i] = GRA[i] & 0xFFFFF;
+    }
+    cree(); if (RARO < 6 && !CIEGO) { al_mapa(); if (AL == 0 && NAC > SNT + 20) { SNT = NAC; for (i = 0; i < 32; i++) { SNB[i] = SNA[i]; SNA[i] = GMA[MEJ * 32 + i]; } } }      /* (cada tanto guarda el mapa: por si lo levantan, y tarda en darse cuenta) */
+}
+void empezo() { granos_en(25688, 25688, 0); R[0] = 1605; R[1] = 1605; R[2] = 0; CONF = 100; MALAS = 0; AL = 0; MEJ = 0; }      /* lo cargaron: lo mas probable es que este donde empezo */
+void limpia() { W i; for (i = 0; i < 32; i++) { SNA[i] = 0; SNB[i] = 0; } SNT = NAC; for (i = 0; i < NG * 32; i++) GMA[i] = 0; for (i = 0; i < 256; i++) { IDC[i] = 0; MA[i] = 0; MO[i] = 0; MT[i] = 0; } }
+void mira_todos(W fuerte) { W i; for (i = 0; i < NG; i++) { mirada(i, GRX[i] >> 16, GRX[i] & 0xFFFF, GRA[i] & 4095); pone(i, fuerte); } FUERTE = fuerte; al_mapa(); FUERTE = 0; }
+void lugar_nuevo() {       /* otra casa (o no reconoce nada): empieza un mapa, y ahi es el medio */
+    empezo(); XMI = 160; YMI = 160; INI = 1; HGUA = 0; NLI = NAC; limpia(); mira_todos(1);
+    if (!AFU) { QC = WX; QH = (ANG + 45) / 90 & 3; }
+}
+void todos_como(W j) {     /* todos los granos, con el mapa de ese ; y el de hace un rato, tambien */
+    W i;
+    for (i = 0; i < NG; i++) if (i != j) copia(i, j);
+    for (i = 0; i < 32; i++) { SNA[i] = GMA[j * 32 + i]; SNB[i] = SNA[i]; }
+    SNT = NAC;
+}
+void al_inicio() {          /* se quedo sin bateria: lo llevaron adonde empezo.  Si tenia un mapa de esta casa que empezaba ahi, vuelve a ese */
+    W i, k;
+    if (NAC > NLI + 1000) { lugar_nuevo(); return; }          /* (hace mucho que esta en esta casa: por ahi su mapa esta mal ; lo hace de nuevo) */
+    if (INI) { empezo(); return; }
+    if (!HGUA) { lugar_nuevo(); return; }
+    for (k = 0; k < 256; k++) { IDC[k] = 0; gp(0, k, GUA[k >> 2] >> (k & 3) * 8 & 255); }
+    todos_como(0);
+    INI = 1; HGUA = 0; empezo(); al_mapa();
+}
+void repone() { W i, c; for (c = 0; c < 256; c++) if (MO[c] && MA[c] != MO[c] && MA[c] != 17) for (i = 0; i < NG; i++) if ((gm(i, c) & 31) == MA[c]) gp(i, c, MO[c] | 32); }      /* (le acomodaron la casa) */
+T ENM;                     /* en que mapa busca: el de un grano, o NG: el de hace un rato */
+W suma(W x, W y, W a, W tope) {        /* estando ahi, ¿que tan rara seria la vuelta entera que dio mirando? */
+    W i, s = 0;
+    for (i = 0; i < NS && s <= tope; i++) { R[3] = SD[i]; R[4] = SC[i]; s = s + mirada(ENM, x, y, (a + SG[i]) % 360 * 8); }
+    return s > tope ? 999 : s;
+}
+T H1[4], H2[4], OTRO;       /* (el cuarto: con que mapa la encontro) */
+void prueba(W x, W y, W a, W mas) {     /* guarda la mejor explicacion, y la mejor de las que son en otro lado */
+    W s = M2 < mas ? 999 : suma(x, y, a, M2 - mas) + mas, i, lejos;
+    if (s >= M2) return;
+    lejos = resta(x, H1[0]) > 190 || resta(y, H1[1]) > 190 || (a + 390 - H1[2]) % 360 > 60;
+    if (s < M1) { if (lejos) { M2 = M1; for (i = 0; i < 4; i++) H2[i] = H1[i]; } M1 = s; H1[0] = x; H1[1] = y; H1[2] = a; H1[3] = ENM; }
+    else if (lejos) { M2 = s; H2[0] = x; H2[1] = y; H2[2] = a; H2[3] = ENM; }
+}
+void siembra(W i, W otra) {        /* ese grano, en la mejor explicacion o en la otra: cada una con el mapa con que la encontro */
+    if (otra) { copia(i, H2[3]); grano(i, H2[0], H2[1], (H2[2] + GTO) % 360 * 8, 32, 32); }
+    else { copia(i, H1[3]); grano(i, H1[0], H1[1], (H1[2] + GTO) % 360 * 8, 32, 32); }
+}
+void mira_vuelta() {       /* todo lo que vio en la vuelta, a los mapas: es asi */
+    W n, i, g, r = R[3], t = R[4];
+    for (n = 0; n < NS; n++) {
+        R[3] = SD[n]; R[4] = SC[n]; g = (GTO + 360 - SG[n]) % 360 * 8;
+        for (i = 0; i < NG; i++) { mirada(i, GRX[i] >> 16, GRX[i] & 0xFFFF, ((GRA[i] & 4095) + 2880 - g) % 2880); pone(i, 1); }
+    }
+    R[3] = r; R[4] = t; al_mapa();
+}
+void afina(W x, W y, W a) { W i, j, k; for (i = 0; i < 5; i++) for (j = 0; j < 5; j++) for (k = 0; k < 7; k++) prueba(x + i * 20 - 40, y + j * 20 - 40, (a + 351 + k * 3) % 360, 5); }
+void busca_lugar() {       /* con lo que vio en la vuelta: ¿donde estaba? cerca de donde creia, o en cualquier lugar de su mapa (pero tiene que explicarlo bastante mejor) */
+    W c, h, i, j, k, x, y, r = R[3], t = R[4], px = HX[0], py = HX[1], a = HX[2];
+    M1 = 998; M2 = 998; H1[0] = 0; H1[1] = 0; H1[2] = 0; H1[3] = MEJ; ENM = MEJ;
+    for (i = 0; i < 7; i++) for (j = 0; j < 7; j++) for (k = 0; k < 7; k++) prueba(px + i * 48 - 144, py + j * 48 - 144, (a + 336 + k * 8) % 360, 0);
+    a = M1; NOSE = 5; ENM = NG;                        /* (en otro lado: con el mapa de hace un rato, que seguro esta bien) */
+    for (c = 0; c < 32; c++) GMA[NG * 32 + c] = SNB[c];
+    for (c = 0; c < 256; c++) {
+        if ((gm(NG, c) & 31) != 1) continue;
+        x = XMI + ((c - XMI) & 15); y = YMI + (((((c - x) & 255) >> 4) - YMI) & 15);
+        for (h = 0; h < 4; h++) for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (k = 0; k < 5; k++) prueba(x * 160 + 32 + i * 48, y * 160 + 32 + j * 48, (h * 90 + 348 + k * 6) % 360, 5);
+    }
+    OTRO = M1 < a;                                     /* (gano otro lado) */
+    if (OTRO) {        /* los dos mejores, mas finito */
+        for (c = 0; c < 3; c++) { HX[c] = H1[c]; SD[c + 14] = H2[c]; }
+        h = M2; M1 = 998; M2 = 998; if (h < 998) afina(SD[14], SD[15], SD[16]);
+        h = M1; for (c = 0; c < 3; c++) SD[c + 14] = H1[c];
+        M1 = 998; M2 = 998; afina(HX[0], HX[1], HX[2]); M2 = h; for (c = 0; c < 3; c++) H2[c] = SD[c + 14];
+        if (M2 < M1) { h = M1; M1 = M2; M2 = h; for (c = 0; c < 3; c++) { h = H1[c]; H1[c] = H2[c]; H2[c] = h; } }
+        H1[3] = NG; H2[3] = NG;
+    }
+    NOSE = 2; R[3] = r; R[4] = t; PERD++;
+    h = M2 < M1 + 5;       /* (dos lugares parecidos: le quedan los dos) */
+    for (i = 0; i < NG; i++) if (i != MEJ) siembra(i, h && i % 3 == 0);
+    siembra(MEJ, h && MEJ % 3 == 0);                   /* (al final: los otros copian de el) */
+    MEJ = 1; cree(); MALAS = 0; AL = 0;
+    if (M1 < 13 && !OTRO) mira_vuelta(); else al_mapa();
+}
+W alinea(W prior) {        /* sin mapa: ¿para donde estan las paredes? busca el rumbo y el lugar (adentro de una baldosa) con los que todo lo que vio en la vuelta cae en bordes ; -> el rumbo al empezar la vuelta, entre 0 y 89 */
+    W a, x, y, s, r = R[3], t = R[4], m = 9999, ba = 0;
+    ENM = NG; for (a = 0; a < 32; a++) GMA[NG * 32 + a] = 0;
+    for (a = 0; a < 90; a = a + 2) for (x = 0; x < 10; x = x + 2) for (y = 0; y < 10; y = y + 2) {
+        s = (a + 90 - prior) % 90; if (s > 45) s = 90 - s;
+        s = s / 4; s = s + suma(25608 + x * 16, 25608 + y * 16, a, 998);
+        if (s < m) { m = s; ba = a; H1[0] = 25608 + x * 16; H1[1] = 25608 + y * 16; }
+    }
+    R[3] = r; R[4] = t; return ba;
+}
+void mapa_nuevo() {        /* nada de lo que ve es de su mapa: empieza otro, derecho con las paredes */
+    W a = alinea(HX[2] % 90), n;
+    if (INI) { for (n = 0; n < 32; n++) GMA[NG * 32 + n] = SNB[n]; for (n = 0; n < 64; n++) GUA[n] = gm(NG, n * 4) | gm(NG, n * 4 + 1) << 8 | gm(NG, n * 4 + 2) << 16 | gm(NG, n * 4 + 3) << 24; HGUA = 1; }
+    limpia();
+    NMA++; XMI = 160; YMI = 160; INI = 0; granos_en(H1[0], H1[1], (a + GTO) % 360 * 8); MEJ = 0; cree(); MALAS = 0; AL = 0; mira_vuelta(); traduce(); if (!AFU) { QC = WX; QH = (ANG + 360 - (a + GTO) % 360 + 45) / 90 & 3; }
+}
+W mide_de(W rx, W ry, W ra, W m) {     /* estando ahi, ¿en que lugar de su renglon esta lo que ve? (cuantos lugares adelante ; 0: el rayo se va para un costado antes) ; LIB: hasta donde seguro esta libre ; m: margen */
+    W h = (ra + 45) / 90 & 3, p = (h & 1 ? rx : ry) % 10, q = (h & 1 ? ry : rx) % 10, x = (ra + 540 - h * 90) % 360, i, k, s, l, n;
+    if (h == 0 || h == 3) p = 9 - p;
+    if (h == 2 || h == 3) q = 9 - q;
+    s = seno(x + 180); LIB = 0;                       /* (x > 180: se va para la derecha) */
+    for (i = 1; i < 16; i++) {
+        k = i * 10 - p; l = s * k / 1024; l = x > 180 ? 100 + q + l : 100 + q - l;      /* donde cruza el borde de ese lugar: 100 a 109 es su renglon */
+        n = k * m / 456; if (l < 100 + n || l + n > 109) return 0;
+        if (resta(k, R[3]) < 5) return i;
+        if (k > R[3]) return 0;
+        LIB = i;
+    }
+    return 0;
+}
+W mide() { return mide_de(R[0], R[1], R[2], DUDA); }
+void traduce_u() {
+    W c = (R[1] / 10 * 16 + R[0] / 10) & 255, h = (R[2] + 45) / 90 & 3, i, n;
+    S[0] = c & 15; S[1] = c >> 4; S[2] = h; S[3] = mide(); S[4] = R[4];
+    if (S[3] == 0) {       /* (no lo ve derecho: lo que dice el mapa) */
+        for (i = 1; i < 15; i++) { n = MA[(c + i * DR[h]) & 255]; if (n != 1) break; }
+        S[3] = i; S[4] = n > 1 && n < 17 ? n - 1 : 0;
+    }
+}
+void mira_u() {            /* (moverse ya lo llevo a los mapas) si no se movio y lo que ve es otra cosa, lo hizo el */
+    W d = resta(R[3], R0[3]);
+    if (AV || GI || CIEGO) return;
+    if (R[4] == R0[4] && d < 7) { NOA = NOA + d * 16; NOC++; if (NOC > 99) { NOA = NOA / 2; NOC = NOC / 2; } return; }      /* (no cambio nada: pero asi sabe cuanto se equivoca al medir) */
+    mira_todos(1); traduce();                        /* (y ahora si, que tiene adelante) */
+}
+void lugar_ini() {
+    PESO[0] = 100; PESO[1] = 60; PESO[2] = 36; PESO[3] = 22; PESO[4] = 13; PESO[5] = 8; PESO[6] = 5; PESO[7] = 3; PESO[8] = 2; PESO[9] = 1; PESO[10] = 1;
+    RUI = 8; NOSE = 2; for (MEJ = 0; MEJ < NG; MEJ++) GRA[MEJ] = azar(256) << 12;
+    SEN[0] = 0; SEN[1] = 178; SEN[2] = 350; SEN[3] = 512; SEN[4] = 658; SEN[5] = 784; SEN[6] = 887; SEN[7] = 962; SEN[8] = 1008; SEN[9] = 1024;
+}
+void seguro(W c) { W i, v; for (i = 0; i < NG; i++) { v = gm(i, c); if (v > 1 && v < 32) gp(i, c, v | 32); } MJ[c] = 0; }      /* (lo miro y lo miro: es eso) */
+void duerme() {            /* antes de guardar: lo que aprendio de sus errores al medir */
+    W i; GEM = 0; GUM = 0;
+    for (i = 0; i < NG; i++) { GEM = GEM + (GRA[i] >> 12 & 15); GUM = GUM + (GRA[i] >> 16 & 15); }
+}
+void despierta() {         /* sigue una vida guardada: los granos, donde creia que estaba, y con su mapa */
+    W i, k;
+    lugar_ini();
+    for (k = 0; k < NG * 32; k++) GMA[k] = 0;
+    for (k = 0; k < 256; k++) { IDC[k] = 0; if (MA[k] && MA[k] < 17) gp(0, k, MA[k] | 64); }
+    todos_como(0);
+    for (i = 0; i < NG; i++) { k = (GEM * 4 / NG + azar(4)) / 4 & 15; GRA[i] = k << 12; k = (GUM * 4 / NG + azar(4)) / 4 & 15; GRA[i] = GRA[i] | k << 16; grano(i, R[0] * 16 + 8, R[1] * 16 + 8, R[2] * 8, 16, 12); }
+    HGUA = 0; cree(); traduce();
+}
+/* lo nuevo que se guarda, despues de todo lo de antes (asi sirve lo que guardo tk75 o tk76) */
+N UBI;                     /* 1: nadie le dice donde esta */
+N CONF, MALAS, PERD, NMA;  /* de cada 100 granos, cuantos estan juntos ; cuanto de lo que ve no es lo que esperaba ; cuantas veces se perdio ; y cuantas empezo otro mapa */
+N XMI, YMI, INI, HGUA;     /* por donde empieza lo que conoce ; 1: su mapa empieza donde empieza la casa ; 1: tiene guardado el de antes de perderse */
+N NOA, NOC;                /* lo que cambia la distancia sin moverse: cuanto en total, y en cuantas veces */
+N NLI;                     /* cuando empezo el mapa de esta casa */
+N GEM, GUM;                /* (guardado) cuanto se equivoca al medir, sumado */
+N QC, QH, EA, EG;          /* (la casa inventada: donde empezo su mapa, mirando para donde ; cuanto se equivoca al medir lo que anda y lo que gira) */
 /* ===== lo que se ve ===== */
 T LB[80], LX, COL, HL[24], FIL;     /* la linea que se arma ; su color ; una cuenta de lo que hay en cada linea de la pantalla, para no escribir lo que no cambio */
 W VEL, AFU, MUN;                    /* rapidez ; 1: el cuerpo es de verdad ; que mundo es */
@@ -1000,6 +1421,7 @@ void meta() {              /* que quiere, y para eso que */
     else if (MOT == 6) TX("repasar lo que sabe");
     else if (MOT == 7) TX("probar cualquier cosa");
     else if (MOT == 5) TX("irse a otra casa");
+    else if (MOT == 8) TX("saber donde esta");
     else hacer(GB, GV, GW);
 }
 void boton(W b) {          /* lo que sabe de un boton */
@@ -1060,32 +1482,39 @@ W habilidad(W k) {         /* la que sigue de las cosas que sabe hacer */
     }
     return 0;
 }
+W cu(W c) {                /* (no le dicen donde esta) ese lugar de la casa, en su mapa: que empezo donde estaba, mirando para donde miraba */
+    W x = (c & 15) + 16 - (QC & 15), y = (c >> 4) + 16 - (QC >> 4), i, t;
+    for (i = 0; i < QH; i++) { t = x; x = y; y = 32 - t; }
+    return ((y + 144) * 16 + x + 144) & 255;
+}
+void flecha(W h) { pc(h == 0 ? 0x25B2 : h == 1 ? 0x25BA : h == 2 ? 0x25BC : 0x25C4); pc(32); }
 void dibuja() {
-    W x, y, c, n, v, i;
+    W x, y, c, n, v, i, u, q = S[1] * 16 + S[0], d = UBI && !AFU;      /* (d: se ve donde esta de verdad, y donde cree) */
     FIL = 0; LX = 0; sal(12);
     COL = 15; TX("  UN ROBOT QUE VIVE SOLO"); COL = 7; if (!AFU) { TX("   mundo "); pn(MUN); } TX("   casa "); pn(S[7]); TX("   botones apretados: "); pn(NAC); baja();
     for (y = 0; y < 11; y++) {
         for (x = 0; x < 16; x++) {
-            c = y * 16 + x; n = MA[c]; v = n ? n - 1 : 0;
-            if (c == S[1] * 16 + S[0]) { COL = 10; pc(S[2] == 0 ? 0x25B2 : S[2] == 1 ? 0x25BA : S[2] == 2 ? 0x25BC : 0x25C4); pc(32); continue; }
+            c = y * 16 + x; u = d ? cu(c) : UBI ? ((YMI + y) * 16 + XMI + x) & 255 : c; n = MA[u]; v = n ? n - 1 : 0;
+            if (d ? c == WX : u == q) { COL = 10; flecha(d ? WH : S[2]); continue; }
+            if (d && u == q) { COL = 13; flecha((S[2] + QH) & 3); continue; }
             if (AFU) { if (n == 0) { COL = 7; pc(32); pc(32); continue; } COL = n == 1 ? 8 : 11; pc(n == 1 ? 0xB7 : n == 17 ? '?' : 96 + v); pc(32); continue; }
             v = WM[c]; COL = n ? SCO[v] : 8; pc(SIM[v]); if (v == 1) pc(SIM[1]); else pc(32);    /* (lo que todavia no vio va en gris) */
         }
         hasta_col(36);
         if (y == 0) { TX("bateria "); n = S[5] / 7; COL = S[5] < 25 ? 9 : 11; for (i = 0; i < 14; i++) pc(i < n || i == 0 && S[5] ? 0x2588 : 0x2591); COL = 7; pc(32); pn(S[5]); }
-        if (y == 1) { TX("lleva   "); cosa(S[6]); }
+        if (y == 1) { TX("lleva   "); cosa(S[6]); if (d) { hasta_col(52); COL = 13; if (cu(WX) == q) { COL = 8; TX("sabe donde esta"); } else TX("cree que esta en lo rosa"); COL = 7; } }
         if (y == 2 && FMX && UB) { TX("aprieta "); pn(UB); if (TM[UB] < 5) { TX(" con fuerza "); pn(UF); } }
         if (y == 3) { COL = 15; TX("quiere "); meta(); }
         if (y > 3 && y < 8 && QN > y - 3) { TX("  para eso: "); i = y - 3; if (QV[i] == 0 && QW[i] < 16 && QW[i]) { TX("soltar "); cosa(QW[i]); } else hacer(QB[i], QV[i], QW[i]); }
         if (y == 8) { TX("lo que espera le sale "); n = NTO ? NBI * 100 / NTO : 0; pn(n > 100 ? 100 : n); TX(" de cada 100 veces"); }
-        if (y == 9) { TX("se quedo sin bateria: "); pn(NMU); }
+        if (y == 9) { TX("se quedo sin bateria: "); pn(NMU); if (UBI) { TX("   se perdio: "); pn(PERD); } }
         if (y == 10 && !AFU && NPH > 1) { TX("botones por casa:"); i = NPH > 7 ? NPH - 6 : 1; while (i < NPH) { pc(32); pn(PH[i % 6]); i++; } }
         baja();
     }
     COL = 14;
     if (NOV) {
         pc(32); pc(32); pn(NOVT); TX(": ");
-        if (NOV == 1) { TX("el boton "); pn(NOVB); TX(" ya no hace lo de antes: se dio cuenta, y lo aprende de nuevo"); }
+        if (NOV == 1) { TX("el boton "); pn(NOVB > 15 ? NOVB - 16 : bot(NOVB)); TX(" ya no hace lo de antes: se dio cuenta, y lo aprende de nuevo"); }
         else if (NOV == 2) TX("se quedo sin bateria: alguien lo cargo y le acomodo la casa");
         else if (NOV == 3) { TX("le salio algo nuevo: "); hacer(NOVB, NOVV, NOVW); }
         else if (NOV == 4) TX("paso a otra casa");
@@ -1093,25 +1522,31 @@ void dibuja() {
         else if (NOV == 6) TX("(le moviste el cargador, y no lo sabe)");
         else if (NOV == 8) { TX("se dio cuenta: le cambiaron el boton "); pn(NOVB); TX(" por el "); pn(NOVV); }
         else if (NOV == 9) TX("(le cambiaste el piso, y no lo sabe)");
+        else if (NOV == 10) TX("no reconoce lo que ve: mira alrededor, a ver donde esta");
+        else if (NOV == 11) TX("se dio cuenta de donde esta");
+        else if (NOV == 12) TX("eso no lo conoce: empieza otro mapa");
+        else if (NOV == 13) TX("(lo levantaste y lo dejaste en otro lado, y no lo sabe)");
         else TX("(le pusiste una pared)");
     }
     baja();
     COL = 15; TX("Lo que sabe de sus botones"); hasta_col(36); COL = 15; TX("Lo que sabe hacer"); baja();
     for (y = 0; y < 9; y++) { if (y < (CUE ? NR : NB)) boton(y + 1); hasta_col(36); habilidad(y); baja(); }
     COL = 8;
-    if (AFU) TX("Enter: terminar"); else if (CUE) TX("Enter: terminar | molestarlo: b botones c cargador p pared n casa f piso | + -");
+    if (AFU) TX("Enter: terminar"); else if (UBI) TX("Enter: terminar | l levantarlo b botones c cargador p pared n casa f piso | + -"); else if (CUE) TX("Enter: terminar | molestarlo: b botones c cargador p pared n casa f piso | + -");
     else TX("Enter: terminar | para molestarlo: b botones  c cargador  p pared  n casa | + -");
     baja();
 }
 /* ===== la union con el kernel ===== */
 #ifndef NATIVO
+#pragma parte VID
 W MARCA, SUMA;             /* para saber si lo que hay en el disco es de una vida, y esta entero */
+T MENOS;                   /* el ultimo que leyo tenia un - */
 W num_de(W k) {            /* el numero k de la linea que escribieron ; 99999: no hay */
     W i = 0, n = MEM[K_TK_LEN], v, c;
     while (i < n) {
         c = MEM[K_TKB + i];
         if (c < '0' || c > '9') { i++; continue; }
-        v = 0;
+        v = 0; MENOS = i && MEM[K_TKB + i - 1] == '-';
         while (i < n) { c = MEM[K_TKB + i]; if (c < '0' || c > '9') break; v = v * 10 + c - '0'; i++; }
         if (k == 0) return v;
         k--;
@@ -1121,6 +1556,13 @@ W num_de(W k) {            /* el numero k de la linea que escribieron ; 99999: n
 W ocho() {                 /* los ocho numeros que manda el cuerpo de verdad ; 0: no los mando */
     W i;
     if (linea() > 60) return 0;
+    if (UBI) {             /* tk77: siete: cuanto anduvo, cuanto giro, distancia cosa bateria lleva casa */
+        for (i = 0; i < 7; i++) if (num_de(i) == 99999) return 0;
+        AV = num_de(0); AVN = MENOS; GI = num_de(1) % 360; GIN = MENOS && GI; if (GIN) GI = 360 - GI;
+        for (i = 3; i < 8; i++) R[i] = num_de(i - 1);
+        if (R[3] > 250) R[3] = 250;
+        R[4] = R[4] & 15; R[6] = R[6] & 15; return 1;
+    }
     for (i = 0; i < 8; i++) if (num_de(i) == 99999) return 0;
     if (FMX) { for (i = 0; i < 8; i++) R[i] = num_de(i); R[2] = R[2] % 360; if (R[0] > 159) R[0] = 159; if (R[1] > 159) R[1] = 159; R[4] = R[4] & 15; R[6] = R[6] & 15; traduce(); return 1; }
     for (i = 0; i < 8; i++) S[i] = num_de(i);
@@ -1131,11 +1573,11 @@ W ocho() {                 /* los ocho numeros que manda el cuerpo de verdad ; 0
 W afuera(W b) { DI("> "); dn(b); DI(" : "); return ocho(); }
 W afuera_f(W b, W f) { DI("> "); dn(b); DI(" "); dn(f); DI(" : "); return ocho(); }
 W cuenta(W h) { W i, s = 7; SUMA = 0; for (i = K_VID_D0; i < h; i++) s = s * 31 + MEM[i]; return s; }
-void guarda() { MARCA = 0x56494432; SUMA = cuenta(K_VID_DG); disco(2); }
-W recuerda() {             /* (lo de tk75 sirve: es el principio de lo de ahora) */
+void guarda() { if (UBI) duerme(); MARCA = 0x56494433; SUMA = cuenta(K_VID_DG); disco(2); }
+W recuerda() {             /* (lo de tk75 y lo de tk76 sirve: es el principio de lo de ahora) */
     W s, h;
     disco(1); s = SUMA; h = K_VID_DG;
-    if (MARCA == 0x56494431) h = K_VID_DN; else if (MARCA != 0x56494432) return 0;
+    if (MARCA == 0x56494431) h = K_VID_DN; else if (MARCA == 0x56494432) h = K_VV_UBI; else if (MARCA != 0x56494433) return 0;
     if (cuenta(h) != s) return 0;
     while (h < K_VID_DG) { MEM[h] = 0; h++; }
     return 1;
@@ -1148,7 +1590,8 @@ void teclas() {            /* lo que tocan mientras vive */
     if (t == '+') VEL = VEL / 2;
     if (t == '-') VEL = VEL < 1000 ? VEL * 2 + 10 : VEL;
     if (t) w_molesta(t);
-    if (t == 'b') nota(5, 0, 0, 0); else if (t == 'c') nota(6, 0, 0, 0); else if (t == 'p') nota(7, 0, 0, 0); else if (t == 'f' && CUE) nota(9, 0, 0, 0);
+    if (t == 'n' && UBI) lugar_nuevo();
+    if (t == 'b') nota(5, 0, 0, 0); else if (t == 'c') nota(6, 0, 0, 0); else if (t == 'p') nota(7, 0, 0, 0); else if (t == 'f' && CUE) nota(9, 0, 0, 0); else if (t == 'l' && UBI) nota(13, 0, 0, 0);
 }
 void a_la_vista() { reloj(); if (AFU) return; if (!VMAX) { dibuja(); espera(VEL); } teclas(); }
 void vida_motores(W max) {
@@ -1184,8 +1627,8 @@ void vida_empieza() {
     if (linea() > 60) return;
     n = num_de(0); max = num_de(1); if (max == 99999) max = 0;
     if (n != 99999) {
-        if (recuerda() && MUN == n && !AFU) DI("(sigo donde quede)\n");
-        else { borra(K_VID_DG); MUN = n; VEL = 120; AZ = 12345 + n; mente_ini(); w_nace(n); if (n > 99) { w_motores(n); w_toma(); } else w_siente(); mira(); }
+        if (recuerda() && MUN == n && !AFU) { if (UBI) despierta(); DI("(sigo donde quede)\n"); }
+        else { borra(K_VID_DG); MUN = n; VEL = 120; AZ = 12345 + n; mente_ini(); w_nace(n); UBI = n > 199; if (n > 99) { w_motores(n); w_toma(); if (UBI) { lugar_ini(); lugar_nuevo(); traduce(); } } else w_siente(); mira(); }
     } else {
         AFU = 1; AZ = 12345; mente_ini();
         DI("Cuantos botones tengo? (1 a 8): ");
@@ -1194,9 +1637,12 @@ void vida_empieza() {
         DI("Hasta que fuerza? (Enter = son botones, sin fuerza): ");
         if (linea() > 60) return;
         max = num_de(0); FMX = max == 99999 ? 0 : max; max = 0; NR = NB;
-        if (FMX) DI("Cada vez digo que boton aprieto y con cuanta fuerza, y me contestas: x y (centimetros: cada lugar mide 10) rumbo (grados: 0 norte, 90 este) distancia (cm) cosa bateria lleva casa ; Enter = terminar\nAhora: ");
+        if (FMX) { DI("Me vas a decir donde estoy? (1 = si ; Enter = no: me ubico solo): "); if (linea() > 60) return; UBI = num_de(0) != 1; }
+        if (UBI) DI("Cada vez digo que boton aprieto y con cuanta fuerza, y me contestas: cuanto anduve (cm, con - si fue para atras) cuanto gire (grados, con - si fue a la izquierda) a cuanto tengo algo adelante (cm) que cosa bateria lleva casa ; Enter = terminar\nAhora: ");
+        else if (FMX) DI("Cada vez digo que boton aprieto y con cuanta fuerza, y me contestas: x y (centimetros: cada lugar mide 10) rumbo (grados: 0 norte, 90 este) distancia (cm) cosa bateria lleva casa ; Enter = terminar\nAhora: ");
         else DI("En cada vuelta digo que boton aprieto, y me contestas ocho numeros: x y rumbo(0 norte, 1 este, 2 sur, 3 oeste) distancia cosa bateria lleva casa ; Enter = terminar\nAhora: ");
         if (!ocho()) return;
+        if (UBI) { lugar_ini(); lugar_nuevo(); traduce(); }
         mira();
     }
     simbolos();

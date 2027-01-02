@@ -129,7 +129,7 @@ case "$caso" in
      for t in $'3\n5 2 9 142\n1 11 4 179\n8 0 6 134\n3 7 13 177\n12 5 1 175\n0 9 8 169\n7 3 2 143\n10 14 5 238\n2 6 11 162\n14 1 0 153\n6 12 7 212\n4 8 3 168\n\n4 11 6\n\n\n' $'3\n6 3 10 155\n2 13 1 191\n9 4 0 154\n0 5 12 149\n11 8 6 202\n15 2 3 170\n3 10 14 200\n7 7 9 185\n1 0 5 104\n13 6 2 188\n8 15 4 235\n5 9 11 195\n\n4 11 6\n\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/Buscando/,$p'
      done; exit 0 ;;
-  vida) # tk75: un robot que vive solo, para mirar: no sabe que hace cada boton, ni que es cada cosa.  Sigue donde quedo la vez pasada (vida.img).  ./probar.sh vida 12 : otro mundo ; desde el 100, con motores (./probar.sh vida 107)
+  vida) # tk75: un robot que vive solo, para mirar: no sabe que hace cada boton, ni que es cada cosa.  Sigue donde quedo la vez pasada (vida.img).  ./probar.sh vida 12 : otro mundo ; desde el 100, con motores (./probar.sh vida 107) ; desde el 200, sin decirle donde esta (./probar.sh vida 210)
      [ "$(tput cols 2>/dev/null || echo 80)" -ge 80 ] && [ "$(tput lines 2>/dev/null || echo 25)" -ge 25 ] || { echo "Agranda la ventana (80 columnas por 25 renglones) y proba de nuevo."; exit 1; }
      if [ ! -f vida.img ]; then cp disco_teclado.img vida.img
      elif [ disco_teclado.img -nt vida.img ]; then cp disco_teclado.img "$IMG"; dd if=vida.img of="$IMG" bs=1024 skip=300 seek=300 count=20 conv=notrunc status=none; cp "$IMG" vida.img; fi     # programa nuevo, la misma vida
@@ -138,6 +138,8 @@ case "$caso" in
      for n in 60 400 1500; do echo "----- $n botones -----"; ./maquina_k "$IMG" --teclas "$(printf 'vida\n7 %s\n.' $n)" | tr -d '\033' | sed 's/\[[0-9;]*[mH]//g' | sed -n '/UN ROBOT QUE VIVE/,/^Enter/p'; done; exit 0 ;;
   motores) # tk76: un cuerpo con motores (mundo 107): despues de 17, de 60, de 400 y de 1500 botones ; y otro dia, sigue
      for n in 17 60 400 1500; do echo "----- $n botones -----"; ./maquina_k "$IMG" --teclas "$(printf 'vida\n107 %s\n.' $n)" | tr -d '\033' | sed 's/\[[0-9;]*[mH]//g' | sed -n '/UN ROBOT QUE VIVE/,/^Enter/p'; done; exit 0 ;;
+  ubica) # tk77: nadie le dice donde esta (mundo 210): despues de 40, de 300 y de 1500 botones ; verde: donde esta ; rosa: donde cree ; y otro dia, sigue
+     for n in 40 300 1500; do echo "----- $n botones -----"; ./maquina_k "$IMG" --teclas "$(printf 'vida\n210 %s\n.' $n)" | tr -d '\033' | sed 's/\[[0-9;]*[mH]//g' | sed -n '/UN ROBOT QUE VIVE/,/^Enter/p'; done; exit 0 ;;
   pisos) # tk75: tres sesiones, cada cosa hecha sobre la anterior: semana (a div 7), precio (11 por semana, mas 15), resto (lo que sobra de precio al partirlo en 90) ; la tercera, sola, no la encuentra
      for t in $'1\n924 132\n1198 171\n895 127\n931 133\n86 12\n1493 213\n1053 150\n1380 197\n1374 196\n969 138\n1378 196\n1392 198\n1418 202\n708 101\n\n\nsemana\n' $'1\n759 1203\n949 1500\n798 1269\n410 653\n609 972\n109 180\n857 1357\n487 774\n577 917\n618 983\n898 1423\n1003 1588\n474 752\n171 279\n\n\nprecio\n' $'1\n518 19\n668 70\n405 12\n493 65\n396 1\n236 18\n599 50\n976 14\n1143 8\n1253 4\n488 54\n298 27\n1139 87\n1292 59\n\n\nresto\n' $'resto\n100\n1000\n\n'; do
        echo "----- sesion -----"; ./maquina_k "$IMG" --teclas "$t" | sed -n '/^Encontre\|^resto:/,$p'
@@ -150,6 +152,6 @@ case "$caso" in
      ./maquina_k "$IMG" --teclas $'1\n0 7\n1 10\n2 13\n3 16\n4 19\n5 22\n6 25\n7 28\n\n\n\n\n\n\n9\n\n\n' | sed -n '/Encontre/,$p'
      echo "----- segunda sesion: la misma regla con otros ejemplos -----"
      ./maquina_k "$IMG" --teclas $'1\n10 37\n11 40\n12 43\n13 46\n14 49\n15 52\n16 55\n17 58\n\n\n20\n\n\n' | sed -n '/== modo teclado/,$p'; exit 0 ;;
-  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 robot3 robot4 cuerpo cuarto lista condicion viatico recuerda vida vidas motores pisos vela grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
+  *) echo "Pruebas disponibles: doble mayor suma3 impar menor corregir factorial sumatoria memoria reconoce metodos modulo larga cortes porcentaje tramos tarifa pieza muchas orden cadena metodo practica malescrito hasta pocos charla nombre corrige distancia forma robot robot2 robot3 robot4 cuerpo cuarto lista condicion viatico recuerda vida vidas motores ubica pisos vela grande cambio armar"; echo "Ejemplo:  ./probar.sh mayor"; exit 0 ;;
 esac
 ./maquina_k "$IMG" --teclas "$T" | sed -n '/== modo teclado/,$p'

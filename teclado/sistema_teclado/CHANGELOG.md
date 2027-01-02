@@ -2,6 +2,39 @@
 
 La más nueva, primero. Cómo se usa y qué límites tiene hoy: `README.md`. Lo que dice cada versión valía en ese momento.
 
+## tk77: nadie le dice dónde está (2027-01-01)
+Hasta ahora, en `vida`, el robot recibía en cada paso en qué lugar estaba y para dónde miraba. Un robot común no lo sabe. **Ahora puede no saberlo, y se ubica solo, con el mapa que él mismo va haciendo.** `./probar.sh vida 210` (del mundo 200 en adelante).
+
+Siente cuatro cosas, y ninguna justa: cuánto cree que anduvo, cuánto cree que giró (cada robot tiene su propio error, hasta 4 y 3 por ciento, y además un poco al azar), a cuánto tiene algo derecho adelante, y qué es. En la pantalla, **verde es donde está, y rosa donde cree que está**.
+
+- **135 suposiciones a la vez, cada una con su propio mapa.** Cada suposición se mueve como se movió él, con un poco de error distinto; las que no explican lo que ve se van, y las que lo explican se repiten. Con un solo mapa para todas, un error de rumbo al principio lo ensuciaba y no se recuperaba más: pasaba 1,0 casas en 1200 acciones. Ese fue el paso importante.
+- **Aprende cuánto se equivoca.** Al nacer da casi dos vueltas, a pasos grandes: si al volver a mirar lo mismo no coincide, es que gira más o menos de lo que mide.
+- **Si lo levantan y lo dejan en otro lado** (`l`), nadie le avisa. Cuando ve cosas que ninguna suposición explica, da una vuelta mirando y busca en su mapa dónde se ve todo eso. Si no es ningún lugar que conozca, empieza otro mapa, y guarda el de antes: vuelve a usarlo cuando lo recargan, porque ahí lo ponen donde empezó.
+- **Mira distinto.** Torcido unos grados, de lejos ya no ve derecho por el pasillo: se endereza más, se acerca para mirar, y si lo que tiene adelante no es lo que dice su mapa, primero se pone en el medio.
+- **Para un cuerpo de afuera**: `vida`, Enter, cuántos botones, hasta qué fuerza, y ahora pregunta `Me vas a decir donde estoy?`. Con Enter, los números son siete: cuánto anduvo (con `-` si fue para atrás), cuánto giró (con `-` si fue a la izquierda), distancia, cosa, batería, lleva, casa.
+
+En mundos que no había visto (banco BJ, escrito antes; 7 clases, 120 vidas de cada una, 1500 acciones):
+
+| | casas que pasa | vidas sin pasar ninguna | se queda sin batería |
+|---|---|---|---|
+| avanza, y gira para los dos lados (`comun`) | 6,46 | 1 de 120 | 1,5 |
+| gira para un solo lado (`un_lado`) | 5,30 | 1 de 120 | 2,1 |
+| a veces patina, y si empuja contra algo cree que anduvo (`patina`) | 3,60 | 0 de 120 | 3,6 |
+| cada 250 a 400 acciones lo levantan y lo dejan en otro lado (`levantan`) | 4,15 | 1 de 120 | 3,5 |
+| máquinas en cadena (con algo que no se ve) (`fabrica`) | 5,10 | 0 de 120 | 1,6 |
+| el motor falla 8 de cada 100 veces (`torpe`) | 5,18 | 0 de 120 | 1,6 |
+| el doble de error en todo (`ruido`) | 3,40 | 3 de 120 | 3,7 |
+| **todas** | **4,74** | **6 de 840** | |
+| al azar | 0,00 | 840 de 840 | |
+
+Diciéndole dónde está, con los mismos cuerpos, 7,62.
+
+**También mejora con motores y posición.** "El botón 7 ya no hace lo de antes" salía sin que nadie hubiera tocado nada (se vio en la PC real). Había dos causas: un motor que con mucha fuerza da más de media vuelta parecía girar para el otro lado (unas 11 veces por vida; ahora 0), y creía demasiado rápido que un botón había cambiado (ahora la mitad de veces). Además decía el número que usa la mente, y no el del botón. Y si un motor chocaba sin darse cuenta, anotaba que con esa fuerza no anda: esos ceros falsos ahora se van. En el banco de tk76, de 7,38 a 7,62 casas; en semillas nuevas, de 7,51 a 7,69.
+
+**Actualizar un pendrive**: ahora son tres pedazos, porque el programa creció: `count=320` ; `skip=472 seek=472 count=192` ; `skip=704 seek=704 count=44`. Lo aprendido y la vida guardada siguen (también la de tk76).
+
+`./probar.sh vida 210` y `ubica`. Pendiente de prueba en PC real.
+
 ## tk76: el robot que vive solo, con motores (2027-01-01)
 Hasta ahora, en `vida`, un botón era un lugar justo o un cuarto de vuelta justo. Un robot de verdad no anda así: a cada motor se le da una **fuerza**, no arranca con poca, no da siempre lo mismo, y el piso cuenta. **Ahora el cuerpo puede ser así, y tampoco se lo explica nadie.** `./probar.sh vida 107` (del mundo 100 en adelante, con motores).
 
